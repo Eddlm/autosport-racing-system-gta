@@ -850,8 +850,11 @@ namespace ARS
 
             int entranceNode = laneApex != null ? CornerEntranceNode(laneApex, laneApex.Node) : -1;
             float toEntrance = entranceNode >= 0 ? SignedMetresToNode(entranceNode) : 0f;
+            // A corner already inside the prep's own horizon has no room for the out-and-back: its
+            // run-in is behind or under the car, so the shape is refused and the lean owns the corner.
             bool following = ARS.AbsoluteLaneEnabled && Lap > 0
                 && lineCorner != null && SignedMetresToNode(lineCorner.Node) > 0f
+                && toApex > speedMps * ARS.LanePrepMinApexSeconds
                 && entranceNode >= 0 && toEntrance <= speedMps * ARS.LanePrepSeconds
                 && _laneApexNode >= 0 && ARS.TrackPoints[_laneApexNode].LaneShapeStart >= 0;
 
