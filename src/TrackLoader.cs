@@ -566,14 +566,10 @@ namespace ARS
                     if (step <= LaneShapeApexHoldNodes) share = inside;
                     else if (travelled <= apexHalfLength)
                     {
-                        // Gated apex: the outer extreme is the centre, so the cubic is half as long
-                        // (same crossing angle at half the travel) and reaches the centre here.
+                        float u = ARS.Clamp(1f - travelled / (2f * apexHalfLength), 0f, 1f);
                         float nodeOutside = apexRoad ? outside : 0f;
-                        float span = apexRoad ? 2f * apexHalfLength : apexHalfLength;
-                        float u = ARS.Clamp(1f - travelled / span, 0f, 1f);
                         share = nodeOutside + (inside - nodeOutside) * LaneSmoothStep(u);
                     }
-                    else if (!apexRoad) share = 0f;
                     else
                     {
                         float z = Math.Min(travelled - apexHalfLength, outsideHalfLength);
@@ -616,13 +612,10 @@ namespace ARS
                     float outShare;
                     if (outTravelled <= apexHalfLength)
                     {
-                        // Mirrors the run-in: a gated apex leaves toward the centre, not the outer edge.
+                        float u = ARS.Clamp(1f - outTravelled / (2f * apexHalfLength), 0f, 1f);
                         float nodeOutside = apexRoad ? outside : 0f;
-                        float span = apexRoad ? 2f * apexHalfLength : apexHalfLength;
-                        float u = ARS.Clamp(1f - outTravelled / span, 0f, 1f);
                         outShare = nodeOutside + (inside - nodeOutside) * LaneSmoothStep(u);
                     }
-                    else if (!apexRoad) outShare = 0f;
                     else
                     {
                         float z = Math.Min(outTravelled - apexHalfLength, outsideHalfLength);
@@ -670,9 +663,7 @@ namespace ARS
                     + " | exit hold " + hold
                     + " | apex " + ARS.TrackPoints[probe.Node].LaneLineShare.ToString("0.00")
                     + " +20 " + ARS.TrackPoints[ArcNode(probe.Node, 20, count)].LaneLineShare.ToString("0.00")
-                    + " +60 " + ARS.TrackPoints[ArcNode(probe.Node, 60, count)].LaneLineShare.ToString("0.00")
-                    + (ApexAllowsOutsideApproach(probe) ? ""
-                        : " | NO OUT-IN (" + (probe.IsChicane ? "chicane" : "apex window off road") + ")"));
+                    + " +60 " + ARS.TrackPoints[ArcNode(probe.Node, 60, count)].LaneLineShare.ToString("0.00"));
                 if (intoApex + 2 < rampNodes[c])
                     ARS.Log(ARS.LogImportance.Info, "lane field: apex " + probe.Node + " ramp cut to " + intoApex
                         + " of " + rampNodes[c] + " nodes (gap to previous apex " + gapFromPrevious + ")");
