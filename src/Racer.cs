@@ -778,6 +778,7 @@ namespace ARS
             _brakeAnalysisArmed = false;
             _brakeAnalysisFired = false;
             _laneHeldCorner = null;
+            _laneApproachRefused = false;
             _laneTurnSign = 0;
 
             Car.Repair();
@@ -818,6 +819,11 @@ namespace ARS
                         "apex passed · lap " + Lap + " · node " + CurrentTrackPoint.Node);
                 }
                 _laneHeldCorner = candidate;
+                // One decision per corner, taken here and never re-taken: a corner born inside the
+                // prep's own horizon keeps no outside preparation for its whole life, and one born
+                // with room keeps it all the way to the apex.
+                _laneApproachRefused = candidate != null
+                    && SignedMetresToNode(candidate.Node) <= speedMps * ARS.LanePrepMinApexSeconds;
                 if (_laneHeldCorner != null)
                     LogApexEvent("Lane", true, _laneHeldCorner.Node, null);
             }
@@ -850,11 +856,11 @@ namespace ARS
 
             int entranceNode = laneApex != null ? CornerEntranceNode(laneApex, laneApex.Node) : -1;
             float toEntrance = entranceNode >= 0 ? SignedMetresToNode(entranceNode) : 0f;
-            // A corner already inside the prep's own horizon has no room for the out-and-back: its
-            // run-in is behind or under the car, so the shape is refused and the lean owns the corner.
+            // The approach is respected or refused once, at selection (`_laneApproachRefused`), never
+            // re-decided per tick: a corner either keeps its outside preparation to the apex or never gets one.
             bool following = ARS.AbsoluteLaneEnabled && Lap > 0
                 && lineCorner != null && SignedMetresToNode(lineCorner.Node) > 0f
-                && toApex > speedMps * ARS.LanePrepMinApexSeconds
+                && !_laneApproachRefused
                 && entranceNode >= 0 && toEntrance <= speedMps * ARS.LanePrepSeconds
                 && _laneApexNode >= 0 && ARS.TrackPoints[_laneApexNode].LaneShapeStart >= 0;
 
@@ -1228,6 +1234,9 @@ const float RequirementLookaheadSeconds = 3.95f;
             corner != null && corner.DetectedRadius < IdealLineMaxRadiusMeters;
 
         CornerPoint _laneHeldCorner;
+
+        // Latched when a corner is selected: true = this corner keeps no outside preparation.
+        bool _laneApproachRefused;
 
         float _shapeErrSum;
         int _shapeErrCount;
