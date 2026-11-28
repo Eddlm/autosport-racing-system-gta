@@ -555,6 +555,7 @@ namespace ARS
                 float apexHalfLength = 0.75f * 2f * halfTraverse / crossTan;
                 float outsideHalfLength = 2f * halfTraverse / crossTan;
                 bool apexRoad = ApexAllowsOutsideApproach(corner);
+                bool laned = Racer.CornerIsLaned(corner);
                 float travelled = 0f;
                 int previousNode = corner.Node;
                 for (int step = 0; step <= intoApex; step++)
@@ -563,7 +564,8 @@ namespace ARS
                     if (step > 0) travelled += Vector3.Distance(ARS.TrackPoints[previousNode].Position, ARS.TrackPoints[node].Position);
                     previousNode = node;
                     float share;
-                    if (step <= LaneShapeApexHoldNodes) share = inside;
+                    if (!laned) share = 0f;
+                    else if (step <= LaneShapeApexHoldNodes) share = inside;
                     else if (travelled <= apexHalfLength)
                     {
                         float u = ARS.Clamp(1f - travelled / (2f * apexHalfLength), 0f, 1f);
@@ -577,8 +579,11 @@ namespace ARS
                         share = inside * (1f - outward / halfTraverse);
                     }
                     ARS.TrackPoints[node].LaneLineShare = share;
-                    ARS.TrackPoints[node].LaneShaped = true;
-                    ARS.TrackPoints[node].LaneShapeApex = corner.Node;
+                    if (laned)
+                    {
+                        ARS.TrackPoints[node].LaneShaped = true;
+                        ARS.TrackPoints[node].LaneShapeApex = corner.Node;
+                    }
                     if (travelled >= runIn) break;
                 }
 
@@ -599,6 +604,7 @@ namespace ARS
                 float runIn = runIns[c];
 
                 bool apexRoad = ApexAllowsOutsideApproach(corner);
+                bool laned = Racer.CornerIsLaned(corner);
                 float outTravelled = 0f;
                 int outPrevious = corner.Node;
                 int outWritten = 0;
@@ -610,7 +616,8 @@ namespace ARS
                     outTravelled += Vector3.Distance(ARS.TrackPoints[outPrevious].Position, ARS.TrackPoints[node].Position);
                     outPrevious = node;
                     float outShare;
-                    if (outTravelled <= apexHalfLength)
+                    if (!laned) outShare = 0f;
+                    else if (outTravelled <= apexHalfLength)
                     {
                         float u = ARS.Clamp(1f - outTravelled / (2f * apexHalfLength), 0f, 1f);
                         float nodeOutside = apexRoad ? outside : 0f;
@@ -623,8 +630,11 @@ namespace ARS
                         outShare = inside * (1f - outward / halfTraverse);
                     }
                     ARS.TrackPoints[node].LaneLineShare = outShare;
-                    ARS.TrackPoints[node].LaneShaped = true;
-                    ARS.TrackPoints[node].LaneShapeApex = corner.Node;
+                    if (laned)
+                    {
+                        ARS.TrackPoints[node].LaneShaped = true;
+                        ARS.TrackPoints[node].LaneShapeApex = corner.Node;
+                    }
                     shapedEnds[c] = node;
                     outWritten++;
                     if (outTravelled >= runIn) break;

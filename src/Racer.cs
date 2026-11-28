@@ -1221,7 +1221,8 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float LaneLeanMinRadius = 200f;
         const float LaneLeanMaxDegrees = 20f;
 
-        bool CornerIsLaned(CornerPoint corner) => corner.DetectedRadius < IdealLineMaxRadiusMeters;
+        internal static bool CornerIsLaned(CornerPoint corner) =>
+            corner != null && corner.DetectedRadius < IdealLineMaxRadiusMeters;
 
         CornerPoint _laneHeldCorner;
 
