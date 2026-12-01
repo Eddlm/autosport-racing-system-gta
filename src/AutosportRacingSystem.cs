@@ -834,7 +834,7 @@ namespace ARS
             };
             creatorMenu.Add(startCreatorItem);
 
-            NativeCheckboxItem v2CreatorItem = new NativeCheckboxItem("V2 Track Creator", "Experimental: route from sparse anchors with biarc spans instead of node-by-node drawing. No saving yet — the feel is being tuned.", UseV2Creator);
+            NativeCheckboxItem v2CreatorItem = new NativeCheckboxItem("V2 Track Creator", "Experimental: route from sparse anchors with biarc spans instead of node-by-node drawing. Saves a Version 2 file that expands on load.", UseV2Creator);
             v2CreatorItem.CheckboxChanged += (sender, args) =>
             {
                 UseV2Creator = v2CreatorItem.Checked;

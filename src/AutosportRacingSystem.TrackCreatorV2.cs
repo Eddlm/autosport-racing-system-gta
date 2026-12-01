@@ -27,6 +27,7 @@ namespace ARS
         List<float> _v2SpanWidths = new List<float>();   // half-width the span was committed with
         Vector3[] _v2SpanNodes = new Vector3[BiarcGenerator.MaxNodes + 1];
         Vector3[] _v2SpanNodesB = new Vector3[BiarcGenerator.MaxNodes + 1];
+        Vector3[] _v2SpanNodesC = new Vector3[BiarcGenerator.MaxNodes + 1];   // the closing span, always its own buffer
         List<Vector3> _v2SurgeryNodes = new List<Vector3>();   // reused insert buffer (commits only)
 
         // Stage 2 knobs (drive-tuned constants; ini KeySpecs once values settle).
@@ -358,7 +359,7 @@ namespace ARS
                 int last = _v2Anchors.Count - 1;
                 _v2Anchors[last] = _v2Anchors[0];
                 _v2AnchorDirs[last] = _v2AnchorDirs[0];
-                spanC = BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodes);
+                spanC = BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodesC);
                 okC = V2SpanOk(spanC);
             }
 
@@ -366,7 +367,7 @@ namespace ARS
             DrawV2RouteSpine();
             if (k >= 1) DrawV2SpanPreview2(spanA, _v2SpanNodes, _v2Anchors[k - 1], _v2Anchors[k], okA);
             if (k + 1 < _v2Anchors.Count) DrawV2SpanPreview2(spanB, _v2SpanNodesB, _v2Anchors[k], _v2Anchors[k + 1], okB);
-            if (k == 0 && _v2CircuitClosed) DrawV2SpanPreview2(spanC, _v2SpanNodes, _v2Anchors[_v2Anchors.Count - 2], _v2Anchors[0], okC);
+            if (k == 0 && _v2CircuitClosed) DrawV2SpanPreview2(spanC, _v2SpanNodesC, _v2Anchors[_v2Anchors.Count - 2], _v2Anchors[0], okC);
 
             // release edge, with the lost-edge watchdog: if the release frame was consumed
             // (frame hitch, press-and-release in one sample) Attack reads as not pressed —
@@ -442,8 +443,8 @@ namespace ARS
             if (hasC)
             {
                 int last = _v2Anchors.Count - 1;
-                spanC = BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodesB);
-                SnapV2BufferRange(_v2SpanNodesB, 1, spanC.NodeCount - 1);
+                spanC = BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodesC);
+                SnapV2BufferRange(_v2SpanNodesC, 1, spanC.NodeCount - 1);
             }
 
             // checks: solvable, inside the node cap, and every affected span keeps the pitch floor
@@ -463,7 +464,7 @@ namespace ARS
             {
                 int last = _v2Anchors.Count - 1;
                 _v2SurgeryNodes.Clear();
-                for (int i = 1; i <= spanC.NodeCount; i++) _v2SurgeryNodes.Add(_v2SpanNodesB[i]);   // includes the seam node; pinned to the anchor below
+                for (int i = 1; i <= spanC.NodeCount; i++) _v2SurgeryNodes.Add(_v2SpanNodesC[i]);   // the closing span always owns buffer C — no path can alias it
                 RouteNodes.RemoveRange(V2Base(last - 1) + 1, _v2SpanCounts[last - 1]);
                 RouteNodes.InsertRange(V2Base(last - 1) + 1, _v2SurgeryNodes);
                 _v2SpanCounts[last - 1] = spanC.NodeCount;

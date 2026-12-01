@@ -15,8 +15,14 @@ per-span counts and max |dXY| 5.2e-5 m; 200-shape differential sweep has ZERO
 creator/loader disagreements and bounded 0.25 mm drift (not accumulating);
 1000/1000 realistic click sequences produce usable routes; lattice audit shows
 uniform 0.98-1.00 m pitch, windowed chains 20 m except a 19-node band at the
-closure seam that every circuit shares. REMAINING: in-game smoke tests (below),
-and POC 1 (Z re-derivation on a stripped shipped track) still needs his drive. Stage 2b
+closure seam that every circuit shares. Save also logs a Z-CONFIDENCE line
+(`ReportV2ZConfidence`, TrackFile.cs) — creation raycast-snapped every node, load
+interpolates anchor Zs, and the report names the worst node + a good/acceptable/
+ROUGH verdict so a rough span announces itself at save. REMAINING: in-game smoke
+tests (below), the grid is still placed by 10-NODE stride (Stage 3 item not yet
+built — emergent spacing can stack it, see the grid-stride bullet), the
+glm-designed test ceremony, and POC 1 (Z re-derivation on a stripped shipped
+track) still needs his drive. Stage 2b
 rulings (pre-hook deleg_89e6e738 R1-R6 + review deleg_aead4e5c F1-F6, all
 folded at 2171): phantom-anchor model (last anchor = anchor 0's twin →
 lattice invariant holds with no special cases); closure zone = aim within
@@ -55,11 +61,14 @@ own recon of the wiring points.
 ## Decisions pending HIS call (block nothing before the POCs, block Stage 1 after)
 
 - **SETTLED 2026-12-01 (his ruling): even redivision — many subpar nodes, never one
-  ugly stub.** Error dilutes across all 10 intervals (a 9.7 m span = 0.97 m pitch,
-  −3% everywhere) instead of concentrating one 0.7 m remainder next to an anchor.
-  Rationale: uniform stretch reads as a gently wrong ruler downstream (node-count
-  windows); a stub is a local anomaly the detectors misread; and the count-stable
-  lattice (anchor k = node 10k) survives only under even redivision.
+  ugly stub.** Error dilutes across ALL intervals of the span (under ruling 7's
+  variable lattice: a 9.7 m span = 10 nodes ≈ 0.97 m pitch) instead of
+  concentrating one remainder next to an anchor. Rationale: uniform stretch reads
+  as a gently wrong ruler downstream (node-count windows); a stub is a local
+  anomaly the detectors misread. ⚠️ superseded detail: this ruling predates the
+  variable lattice — its original "all 10 intervals / anchor k = node 10k" wording
+  described the fixed-10 lattice, which ruling 7 replaced; the EVEN-REDIVISION
+  principle survives unchanged.
 
 - **D1 — SETTLED (his ruling 2026-12-01): store per-anchor Z, interpolate node Z
   along the 3D biarc — with a vertical-sanity law.** The direction's vertical
@@ -151,10 +160,12 @@ draw path; thin the spine to every 2nd–3rd node if it shows.
    frozen (ruling 12's no-cascade holds: moving them would break G1 with the span
    behind and restart the measured ±45° tail wobble). Still exactly two flanking
    spans. Revert restores the original direction.
-2. **Grab-vs-apply = click-on-sphere grabs, click-on-ground applies**, with a 4 m
-   minimum-span pitch floor: any anchor within the 3 m XY grab radius on Attack press →
+2. **Grab-vs-apply = click-on-sphere grabs, click-on-ground applies**, with a
+   minimum-span pitch floor (`BiarcGenerator.MinSpanMetres`, currently 3.5 m — ONE
+   constant read by the creator AND the loader, see the lattice-assumption audit):
+   any anchor within the 3 m XY grab radius on Attack press →
    drag (release without moving = no-op, the safety valve for accidental grabs);
-   otherwise ≥ 4 m from the last anchor → apply; < 4 m → refused "too short" (also
+   otherwise ≥ 3.5 m from the last anchor → apply; shorter → refused "too short" (also
    kills the sub-3 m hook bug). Trade-off accepted: while extending the route, a click
    that lands within 3 m of an OLD anchor steals the apply into a grab — recoverable
    (release without moving = nothing happens), radius is a drive knob.
@@ -182,21 +193,27 @@ draw path; thin the spine to every 2nd–3rd node if it shows.
    count = 1 + Σ N_span, each N derived deterministically from its span length
    (no extra storage — the minimum-storage law survives). Costs accepted: drag
    commits become list surgery (flanking spans may change node count → the committed
-   tail shifts indices; node VALUES and snapped Zs untouched, widths re-keyed);
-   the invariant guard re-solves all spans to compute the expected count (arithmetic,
-   trivial per tick). Even redivision holds with variable N (rounding remainder
+   tail shifts indices; node VALUES and snapped Zs untouched; the width dict is
+   REBUILT from the per-span cache, never re-keyed in place, so a width cannot
+   lose its key);
+   the invariant guard reads the CACHED counts only — it must never re-solve live
+   geometry (a drag changes its dragged span's length every frame, and a re-solve
+   would fire the guard mid-drag and wipe the draft; the cache updates at commit
+   only). Even redivision holds with variable N (rounding remainder
    dilutes across N nodes). Anchors + directions stay the file format for Stage 3.
 
-## Stage 2 — anchor editing (original plan text, amended by the rulings above)
+## Stage 2 — anchor editing (⚠️ original plan text, kept for the record — the
+## rulings above and Stage 2b supersede its mechanics; do not edit against it)
 
 Point-drag: grab nearest-anchor (crosshair ray, D3), regenerate exactly the two
-flanking spans, apex rebuild ON RELEASE only. The drag architecture depends on
-POC 4: if the full-rebuild pass is expensive, split a GEOMETRY-ONLY rebuild out of
-`RebuildRouteInfo` — ⚠️ this edits a shared V1 file (first quarantine leak; needs
-his explicit OK, alternative is a V2-only rebuild path that calls the same
-primitives). Circuit closure: final span snaps onto node 0 when the aim is within
-one span (a lattice span can't be partial, so V1's <2 m test would never fire).
+flanking spans, apex rebuild ON RELEASE only. ⚠️ superseded by ruling 3: no apex
+rebuild EVER in V2. The drag architecture depends on POC 4: if the full-rebuild
+pass is expensive, split a GEOMETRY-ONLY rebuild out of `RebuildRouteInfo` —
+⚠️ MOOT: V2 never calls RebuildRouteInfo (ruling 3). Circuit closure: final span
+snaps onto node 0 when the aim is within one span. ⚠️ superseded by Stage 2b: the
+trigger is the 10 m disc + ≥4 anchors, and a lattice span still can't be partial.
 Soft-lattice gate: log per-span pitch at save; refuse or auto-split spans > ~15 m.
+⚠️ DISSOLVED by ruling 7 (see below).
 
 **Ruling 7 update for this section: the soft-lattice gate is DISSOLVED.** With N =
 max(4, round(span length)) the pitch is ~1 m by construction, so long spans no longer
@@ -229,12 +246,20 @@ were checked one by one:
   each, and only INTERIOR nodes get geometry at all — at 102 nodes that is exactly
   one node, so the AI would have almost no route to read. Under 150 the loader
   refuses and the creator refuses to save. Circuits are exempt (they wrap).
-- **Sub-2 m spans refused at load.** The creator's 4 m floor makes them
-  unrepresentable, so one in a file means hand-edited or corrupted data; a 2 m span
-  would floor to 4 nodes = 0.25 m pitch and shred the node windows.
+- **Sub-`MinSpanMetres` spans refused at load (3.5 m, one constant with the
+  creator).** The creator's own floor makes them unrepresentable, so one in a file
+  means hand-edited or corrupted data. The ORIGINAL guard (2 m) was mis-derived —
+  its comment claimed it stopped "a 1 m span → 0.25 m pitch" but a 2 m span floors
+  to 4 nodes = 0.5 m pitch; the real shredding threshold is the audit's 3.5 m
+  (below it the N=4 floor gives pitch < 0.875 m). See the lattice-assumption audit.
 - **`DensifyRoute` verified a no-op on any V2 lattice**: the threshold is 1.5 m and
   a chord is always shorter than its arc pitch (≤1.001 m), so nothing is inserted
-  and no arc is ever polygonised. The pipeline pin holds.
+  and no arc is ever polygonised. The pipeline pin holds. ⚠️ bounded, not absolute:
+  the gap test is 3D `DistanceTo`, so a span on an extreme grade (>~100% climb
+  between anchors) could exceed 1.5 m in 3D and get densified — the verticality law
+  keeps real grades far below that, and the load path's 3.5 m span floor bounds it
+  further, but it is the one case where the pin could flex. There is no "0 inserted"
+  log to observe; DensifyRoute is silent on a no-op.
 
 ## Stage 3 — save/load against the frozen law
 
@@ -251,12 +276,18 @@ V1 parser before any node is read.
 - Format: sparse anchors (`Version="2"` root attribute; REFUSE unknown Version with
   a player notification — fall-through would parse 10× fewer points as dense).
   Heading-not-vector storage candidate (~10× vs ~6× file cut, scout 2).
-- **`ExpandRoute` — ONE expansion entry, THREE callers, not two**: loader path,
-  creator preview, AND `TrackRepository.ComputeTrackStartInfo` (re-parses
-  `//Route/Point` itself, reads positions[±5] as ±5 m, called from
-  `FillKnownTracks` at AutosportRacingSystem.cs:424 — the MENU path, outside any
-  pipeline; a sparse file gives a 50 m-off join today). Grep-ban `//Route/Point`
-  outside ExpandRoute.
+- **`ExpandRoute` — ONE expansion core, TWO callers as shipped** (⚠️ the original
+  "THREE callers incl. creator preview" was wrong: the creator never needed one —
+  it commits its own lattice directly): `ExpandRouteToGameLists` (the loader) and
+  `ExpandRouteForStartInfo` (the menu's `ComputeTrackStartInfo`, which re-parsed
+  `//Route/Point` itself and read positions[±5] as ±5 m — a sparse file gave a
+  50 m-off join). The THIRD `Route/Point` reader is the preflight race guard
+  (`AutosportRacingSystem.cs:1721`), which does NOT expand — it proxies
+  `routePoints = anchors × BiarcGenerator.MinNodes`, a lower bound good enough for
+  a ≥6-node check. `ExpandRoute` (the bare wrapper) currently has zero callers —
+  deletion candidate. A literal grep for `Route/Point` still finds the V1 parse
+  loops plus the guard; the working rule is "no NEW Route/Point reader without
+  expanding through `ExpandAnchors`".
 - Pipeline pin: parse → Version detect → ExpandRoute → RefreshRouteTopology →
   DensifyRoute. `DensifyRoute` (1.5 m threshold, TrackLoader.cs:924, called at
   :141) inserts straight midpoints in any gap > 1.5 m — an expansion placed after
@@ -265,9 +296,13 @@ V1 parser before any node is read.
 - Staggered Z refinement (if D1 = stored-anchor-Z + interpolation, refinement only
   where streamed — the load-time raycast burst of the original design is DEAD per
   streaming).
-- Width interaction: `TrackLoader.cs:132` clamps width change to ±0.25/node at
-  load — interpolated anchor widths get their ramp stretched. V2 must bypass or
-  pre-bake its ramp; decide when the format lands.
+- Width interaction: **DECIDED as shipped** — the V1 parse loop keeps its ±0.25/node
+  ramp clamp, and the V2 branch bypasses it entirely (`ExpandRouteToGameLists`
+  writes widths raw), because V2 widths are per-anchor authored intent, not a
+  legacy smoothing artefact. Consequence: a V2 track CAN step width >0.25 m at an
+  anchor where V1 never does; downstream consumers read widths per index with
+  `widths[0]` as the start reference and tolerate the step (verified in
+  `BuildGridSlots`).
 - Grid stride: `RouteNodes[(Racers.Count+1)*10]` at AutosportRacingSystem.cs:4326
   places cars by 10-NODE stride — emergent spacing stacks the grid. V2 tracks need
   grid-by-cumulative-distance (V2-only path — shared code, quarantine-aware).
@@ -275,11 +310,13 @@ V1 parser before any node is read.
   different-model test ceremony (glm-designed, mutation-tested) — against the
   FROZEN law.
 
-## What is genuinely fine (both scouts agree)
+## What is genuinely fine (⚠️ scout-era text — the "anchor k = node 10k" index law
+## was superseded by ruling 7's variable lattice; the cost arguments stand)
 
 Per-frame cost goes DOWN (10 nodes vs up to 400 in `GenerateBezier`, one raycast
-each vs one per node); the math is arithmetic not search; anchor k = node 10k gives
-index-stable two-span regeneration; V2 preview is cheaper than V1's.
+each vs one per node); the math is arithmetic not search; V2 preview is cheaper
+than V1's; and under ruling 7 the per-span caches keep regeneration cheap without
+an index-stable lattice.
 
 ## The lattice-assumption audit — what holds at pitch, what does not (2026-12-01)
 
