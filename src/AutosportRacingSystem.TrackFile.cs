@@ -44,15 +44,14 @@ namespace ARS
                 return;
             }
 
-            // A point-to-point route shorter than ~100 m leaves the pipeline's end bands
-            // overlapping (PointToPointEndBandNodes = 50 each), so ComputePointGeometry
-            // computes NOTHING and every racer gets a zero direction vector. A circuit is
-            // exempt (it wraps). Refuse at save, where the author can fix it, rather than
-            // ship a track whose AI has no route geometry.
-            if (!_v2CircuitClosed && RouteNodes.Count <= 2 * 50)
+            // A point-to-point route's route-info end bands are 50 nodes each, so only
+            // (nodes - 100) interior nodes ever get geometry. At the 102-node edge that is
+            // ONE node — the AI would have almost no route to read. Require 150 m so a
+            // sprint carries >=50 geometry nodes. A circuit is exempt (it wraps).
+            if (!_v2CircuitClosed && RouteNodes.Count < 150)
             {
-                UI.Notify("~r~V2 sprint too short: " + RouteNodes.Count + " nodes. A point-to-point route needs over 100 m — extend it or close the circuit.");
-                Log(LogImportance.Info, "V2 save refused: point-to-point route has " + RouteNodes.Count + " nodes; the route-info end bands need > 100.");
+                UI.Notify("~r~V2 sprint too short: " + RouteNodes.Count + " m. A point-to-point route needs 150 m or more — extend it, or close the circuit.");
+                Log(LogImportance.Info, "V2 save refused: point-to-point route has " + RouteNodes.Count + " nodes; the route-info end bands leave too little geometry under 150.");
                 return;
             }
 

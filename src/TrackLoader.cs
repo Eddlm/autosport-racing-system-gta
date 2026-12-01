@@ -138,13 +138,13 @@ namespace ARS
                     return false;
                 }
 
-                // the pipeline's point-to-point end bands are 50 nodes each; a shorter sprint
-                // leaves ComputePointGeometry with nothing to compute and hands every racer a
-                // zero direction vector. Refuse rather than load a track the AI cannot read.
-                if (ARS.IsPointToPoint && ARS.RouteNodes.Count <= 2 * PointToPointEndBandNodes)
+                // the pipeline's point-to-point end bands are 50 nodes each and only interior
+                // nodes get geometry at all: at 102 nodes that is ONE node. A circuit wraps
+                // and is exempt. Refuse rather than load a track the AI cannot read.
+                if (ARS.IsPointToPoint && ARS.RouteNodes.Count < 150)
                 {
-                    ARS.Log(ARS.LogImportance.Error, "Track refused: point-to-point route with " + ARS.RouteNodes.Count + " nodes; the route-info end bands need more than " + (2 * PointToPointEndBandNodes) + ".");
-                    GTA.UI.Notify("~r~That track is too short: a point-to-point route needs over " + (2 * PointToPointEndBandNodes) + " m.");
+                    ARS.Log(ARS.LogImportance.Error, "Track refused: point-to-point route with " + ARS.RouteNodes.Count + " nodes; under 150 the route-info end bands leave too little geometry.");
+                    GTA.UI.Notify("~r~That track is too short: a point-to-point route needs 150 m or more.");
                     ARS.RouteNodes.Clear();
                     ARS.NodeHalfWidths.Clear();
                     return false;
