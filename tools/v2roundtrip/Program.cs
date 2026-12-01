@@ -296,6 +296,7 @@ namespace V2RoundTrip
 
             RandomSweep();
 
+            failures += SurgeryTest.Run();
             Environment.Exit(failures == 0 ? 0 : 1);
         }
 
