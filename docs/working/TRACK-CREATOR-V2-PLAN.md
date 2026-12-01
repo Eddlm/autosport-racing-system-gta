@@ -224,6 +224,18 @@ were checked one by one:
   tight corner drawn with a ~4 m span carries only 4 nodes and would not register.
   That is the short-span floor, still open (see ruling 7's min-span knob).
 
+**Load-path guards added from this audit (builds 2182/2183, commit 74636eb/8f8d68a):**
+- **Sprint floor 150 m.** A point-to-point route's route-info bands are 50 nodes
+  each, and only INTERIOR nodes get geometry at all — at 102 nodes that is exactly
+  one node, so the AI would have almost no route to read. Under 150 the loader
+  refuses and the creator refuses to save. Circuits are exempt (they wrap).
+- **Sub-2 m spans refused at load.** The creator's 4 m floor makes them
+  unrepresentable, so one in a file means hand-edited or corrupted data; a 2 m span
+  would floor to 4 nodes = 0.25 m pitch and shred the node windows.
+- **`DensifyRoute` verified a no-op on any V2 lattice**: the threshold is 1.5 m and
+  a chord is always shorter than its arc pitch (≤1.001 m), so nothing is inserted
+  and no arc is ever polygonised. The pipeline pin holds.
+
 ## Stage 3 — save/load against the frozen law
 
 **HIS RULING 2026-12-01 (closes the quarantine question): expand-then-hand-over.**
