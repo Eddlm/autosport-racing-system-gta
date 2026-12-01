@@ -13,7 +13,6 @@ Set **Settings → Log Level = Info** first: every check below has a log line, a
 ---
 
 ## 1. Create and save (5 min)
-
 1. ARS menu → **Track Creator** → tick **V2 Track Creator** → **Start Creator**.
 2. Put the start line: aim at the road ahead, press **Attack**.
 3. Aim far (60–150 m) and press **Attack** a few times — the yellow preview
@@ -21,6 +20,11 @@ Set **Settings → Log Level = Info** first: every check below has a log line, a
 4. Come back toward the start and press **Attack** inside the green closure zone
    (within ~10 m of the start line). Expect: "V2 circuit closed".
 5. **Save Track** → type a name.
+
+> **Two refusals that are by design, not bugs:** a point-to-point (unclosed) route
+> under **150 m** refuses to save — the AI's route reader needs that much interior
+> road to compute direction at all. Close the circuit, or extend it. And a span
+> under 2 m in a hand-edited file is rejected on load.
 
 **Pass:** "V2 track saved: <name> (<n> anchors, <n> spans, <n> nodes derived)."
 in the log, and the file appears in `Scripts/AutosportRacingSystem/Tracks`.
