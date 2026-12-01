@@ -143,14 +143,32 @@ namespace ARS
                 ARS.Log(ARS.LogImportance.Info, "Loading props");
                 ars.SetLoadingPromptText("Loading props...");
                 SpawnStartGateFlares(ARS.RouteNodes, ARS.NodeHalfWidths, ARS.CurrentFile, ref ARS.IsPointToPoint, ARS.StartLineFlares);
+
+                // the same placement V1 does: in a car, onto the line; on foot, beside it,
+                // so a V2 track starts the player exactly where a V1 track would
                 if (ARS.CanWeUse(Game.Player.Character.CurrentVehicle))
                 {
-                    ARS.Log(ARS.LogImportance.Info, "Teleporting to track start");
-                    Vector3 startPos = ARS.RouteNodes[0];
-                    Game.Player.Character.CurrentVehicle.Position = startPos;
-                    Game.Player.Character.CurrentVehicle.PlaceOnGround();
-                    Game.Player.Character.CurrentVehicle.Heading = (ARS.RouteNodes[1] - ARS.RouteNodes[0]).ToHeading();
+                    Game.Player.Character.CurrentVehicle.Position = ARS.RouteNodes[0];
                 }
+                else
+                {
+                    int lastNode = ARS.RouteNodes.Count - 1;
+                    Vector3 pos = ARS.RouteNodes[Math.Min(2, lastNode)];
+                    Vector3 dir = ARS.RouteNodes[Math.Min(3, lastNode)] - ARS.RouteNodes[Math.Min(1, lastNode)];
+                    dir.Z = 0f;
+                    if (dir.LengthSquared() < 0.001f) dir = Vector3.WorldNorth;
+                    dir.Normalize();
+                    Vector3 right = Vector3.Cross(dir, Vector3.WorldUp);
+                    float halfWide = ARS.NodeHalfWidths.ContainsKey(2) ? ARS.NodeHalfWidths[2] : 5f;
+                    float side = ARS.GetRandomInt(0, 2) == 0 ? 1f : -1f;
+                    Game.Player.Character.Position = pos + right * (halfWide * side) + new Vector3(0f, 0f, 0.5f);
+                }
+                if (ARS.CanWeUse(ARS.FreeCamRide)) ARS.FreeCamRide.Position = ARS.RouteNodes[Math.Min(5, ARS.RouteNodes.Count - 1)] + new Vector3(0, 0, 20);
+                ars.SetLoadingPromptText("Finished loading props");
+                Function.Call(Hash._0x10D373323E5B9C0D);
+                ars.SetStartBannerPropAlpha(false);
+
+                ARS.Log(ARS.LogImportance.Info, "Loaded track (V2 route expanded)");
                 return true;
             }
 
