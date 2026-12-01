@@ -203,7 +203,7 @@ namespace ARS
             {
                 SetInstruction(2, Control.Attack, "Place Anchor / Apply Span");
                 SetInstruction(1, Control.Aim, "Delete Last Span");
-                SetInstruction(0, Control.WeaponWheelPrev, "Widen");
+                SetInstruction(0, Control.WeaponWheelPrev, "Widen / Tighten");
             }
             else
             {

@@ -39,7 +39,7 @@ namespace ARS
         {
             if (_v2RouteEditorActive)
             {
-                UI.Notify("~y~V2 creator: saving arrives in Stage 3 — the skeleton captures nothing yet.");
+                UI.Notify("~y~V2 creator: saving arrives in Stage 3 — drive the feel first.");
                 return;
             }
 

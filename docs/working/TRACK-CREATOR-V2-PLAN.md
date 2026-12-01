@@ -1,21 +1,24 @@
 # Track Creator V2 — living implementation plan
 
-Status: **STAGE A + SKELETON LANDED 2026-12-01 (build 0.9.0.2158, compile-only —
-GTAV closed, nothing in-game verified).** Implemented: `src/BiarcGenerator.cs`
-(closed-form biarc port, pure geometry, caller-owned 11-node buffer, Z linear
-along arc, XY-normalised directions — vertical 3D directions accepted per D1/D4)
-+ `src/AutosportRacingSystem.TrackCreatorV2.cs` (UseV2Creator toggle,
-`_v2RouteEditorActive`, `StartTrackCreatorV2`, empty Stage-1 stub
-`HandleTrackCreatorV2`) + wiring (menu checkbox + routing, exclusive tick
-routing, freecam gate, both teardown sites, startup GetBool, KeySpec, csproj
-entries). dsflash review `deleg_1e2fe556`: **GO**, port proven bit-identical to
-the POC over 200k differential cases; all 5 real findings fixed in build 2158
-(V1 help text suppressed in V2 freecam, traffic suppression covers V2, vertical
-tangent refusal, V2 Save Track message, `_routeSection` symmetry). In-game
-POCs 1/3/4 pending a session with the game open. This file is the working
-plan and is KEPT CURRENT as work proceeds (his ruling 2026-12-01): every
-landed item gets its status line here, nothing is claimed done before it is
-verified.
+Status: **STAGE 1 FEEL-LOCKED IN-GAME (his drive 2026-12-01, build 0.9.0.2164).**
+Drive verdict: constant-radius C-shaped arcs, no S, anchors visible — the
+**reflection direction rule is the D4 law** (new anchor dir = arrival dir
+reflected about the chord; a single arc's chord bisects its tangents, equal
+half-sweeps). POC 3 PASSED IN FEEL (90° corners read as one constant arc;
+the minimal dir=chord reading is RETIRED — it over-rotated 50%: phi1 =
+−1.5·a0, phi2 = +0.5·a0). Also in 2164: refused-apply logging (Info level),
+anchor viz (orange spheres + 3 m direction needles). History: 2157 Stage A
+skeleton → 2158 review-1 fixes (deleg_1e2fe556 GO, port bit-identical to POC
+over 200k differential cases) → 2160 Stage 1 draft (commit 29f3646) → 2161
+review-2 fixes (deleg_385a3fa7 GO: ground-snap on commit, Sprint = interpolated
+mode, lattice invariant guard, teardown clears) → 2162 invariant-formula hotfix
+(off-by-a-span killed the V2 flag at start commit — his report: "all visuals
+disappear"). KNOWN OPEN: pitch floor (no minimum span length — a short click
+with turn commits a sub-3 m hook), POC 1 (Z re-derivation, his drive) and POC 4
+(RebuildRouteInfo timing) both need the game open, Stage 2 = drag editing +
+circuit closure, Stage 3 = save/load/format. This file is the working plan and
+is KEPT CURRENT as work proceeds (his ruling 2026-12-01): every landed item
+gets its status line here, nothing is claimed done before it is verified.
 
 Companion: `TRACK-CREATOR-V2-PHASE0.md` (same dir) — the design record: settled
 rulings 1–19, open forks, verified code facts. This plan implements that record.

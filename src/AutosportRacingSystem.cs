@@ -834,7 +834,7 @@ namespace ARS
             };
             creatorMenu.Add(startCreatorItem);
 
-            NativeCheckboxItem v2CreatorItem = new NativeCheckboxItem("V2 Track Creator", "Experimental: route from sparse anchors with biarc spans instead of node-by-node drawing. Skeleton for now — Stage 1 adds the anchors.", UseV2Creator);
+            NativeCheckboxItem v2CreatorItem = new NativeCheckboxItem("V2 Track Creator", "Experimental: route from sparse anchors with biarc spans instead of node-by-node drawing. No saving yet — the feel is being tuned.", UseV2Creator);
             v2CreatorItem.CheckboxChanged += (sender, args) =>
             {
                 UseV2Creator = v2CreatorItem.Checked;
@@ -1993,6 +1993,8 @@ namespace ARS
             ParkedDNFs = 0;
             _routeEditorActive = false;
             _v2RouteEditorActive = false;
+            _v2Anchors.Clear();
+            _v2AnchorDirs.Clear();
             _raceTimedFinishMs = 0;
 
             Bumps.Clear();
@@ -3648,6 +3650,8 @@ namespace ARS
                 _raceTimedFinishMs = 0;
                 _routeEditorActive = false;
                 _v2RouteEditorActive = false;
+                _v2Anchors.Clear();
+                _v2AnchorDirs.Clear();
 
                 try
                 {

@@ -74,7 +74,7 @@ namespace ARS
             if (h0 < 1e-6f || h1 < 1e-6f)
             {
                 span.Status = BiarcSpanStatus.RefusedNoJoint;
-                span.RefuseReason = "vertical direction (no horizontal component)";
+                span.RefuseReason = "no horizontal component (vertical aim or degenerate spacing)";
                 return span;
             }
 

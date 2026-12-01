@@ -45,6 +45,18 @@ namespace ARS
         {
             if (!_freeCam.IsActive) return;
 
+            // lattice invariant: anchor k = node 10k, so RouteNodes.Count = (anchors-1)*10+1.
+            // A race or track load that replaced RouteNodes mid-draft breaks it — leave the
+            // loaded route alone and exit V2 editing instead of appending to a foreign lattice.
+            if (_v2Anchors.Count > 0 && RouteNodes.Count != (_v2Anchors.Count - 1) * BiarcGenerator.Intervals + 1)
+            {
+                Log(LogImportance.Error, "V2 creator: the route changed underneath the draft (loaded track or race), so V2 editing ended.");
+                _v2Anchors.Clear();
+                _v2AnchorDirs.Clear();
+                _v2RouteEditorActive = false;
+                return;
+            }
+
             if (Game.IsControlJustPressed(2, Control.NextWeapon)) _pathHalfWidthMetres--;
             if (Game.IsControlJustPressed(2, Control.PrevWeapon)) _pathHalfWidthMetres++;
             if (_pathHalfWidthMetres < 1) _pathHalfWidthMetres = 1;
@@ -60,6 +72,8 @@ namespace ARS
                 return;
             }
 
+            DrawV2Anchors();
+
             DisplayHelpTextThisFrame(_v2Anchors.Count == 2
                 ? "V2 creator: aim where the next ~b~anchor~w~ goes, press ~b~Attack~w~ to apply one span. ~n~~b~Aim~w~ deletes the last span."
                 : "V2 creator: ~b~Attack~w~ applies the shown span. ~n~~b~Aim~w~ deletes the last span.");
@@ -68,7 +82,13 @@ namespace ARS
 
             Vector3 lastAnchor = _v2Anchors[_v2Anchors.Count - 1];
             Vector3 lastDir = _v2AnchorDirs[_v2AnchorDirs.Count - 1];
-            Vector3 newDir = (ray.HitCoords - lastAnchor).Normalized;
+            // Constant-arc law (the S-bisector fix): a single circular arc's chord bisects
+            // its tangents, so the new anchor's direction = the arrival direction reflected
+            // about the chord. Both half-arcs then carry equal sweep — a constant, monotone
+            // turn. Still pure point geometry (D4) and drag-safe: it re-derives from
+            // positions at edit time. Direction Z carries the point-geometry slope (D1).
+            Vector3 chordDir = (ray.HitCoords - lastAnchor).Normalized;
+            Vector3 newDir = (2f * Vector3.Dot(lastDir, chordDir) * chordDir) - lastDir;
 
             BiarcSpan span = BiarcGenerator.Solve(lastAnchor, lastDir, ray.HitCoords, newDir, _v2SpanNodes);
             bool refused = span.Status == BiarcSpanStatus.RefusedZeroChord || span.Status == BiarcSpanStatus.RefusedNoJoint
@@ -81,9 +101,25 @@ namespace ARS
                 if (refused)
                 {
                     UI.Notify("~r~V2 span refused: " + span.RefuseReason);
+                    Log(LogImportance.Info, "V2 span refused at apply: " + span.RefuseReason
+                        + " (aim " + ray.HitCoords.DistanceTo(lastAnchor).ToString("0.0") + " m from the last anchor).");
                     return;
                 }
                 CommitV2Span(newDir, span);
+            }
+        }
+
+        // Ground-snap pass (the creation-time law): each committed node raycasts to the map,
+        // exactly V1's GenerateBezier snap. Holding Sprint skips it — V1's deliberate
+        // interpolated mode for noisy terrain and jumps.
+        void SnapV2NodesToGround()
+        {
+            if (Game.IsControlPressed(2, Control.Sprint)) return;
+            for (int i = 0; i <= BiarcGenerator.Intervals; i++)
+            {
+                Vector3 node = _v2SpanNodes[i];
+                RaycastResult toGround = World.Raycast(node + new Vector3(0, 0, 2f), node + (Vector3.WorldDown * 30f), IntersectOptions.Map);
+                if (toGround.DitHitAnything) _v2SpanNodes[i] = new Vector3(node.X, node.Y, toGround.HitCoords.Z);
             }
         }
 
@@ -109,6 +145,9 @@ namespace ARS
                 return;
             }
 
+            SnapV2NodesToGround();
+            _v2Anchors[1] = _v2SpanNodes[BiarcGenerator.Intervals];   // the far end snaps with its span
+
             for (int i = 0; i <= BiarcGenerator.Intervals; i++)
             {
                 RouteNodes.Add(_v2SpanNodes[i]);
@@ -119,6 +158,7 @@ namespace ARS
 
         void CommitV2Span(Vector3 newDir, BiarcSpan span)
         {
+            SnapV2NodesToGround();
             for (int i = 1; i <= BiarcGenerator.Intervals; i++)   // node 0 is the last anchor, already on the lattice
             {
                 RouteNodes.Add(_v2SpanNodes[i]);
@@ -167,6 +207,19 @@ namespace ARS
             DrawLine(hit + new Vector3(0, 0, 0.2f), hit + forward * 10f + new Vector3(0, 0, 0.2f), Color.Blue);
             Vector3 right = Vector3.Cross(forward, Vector3.WorldDown);
             DrawLine(hit + right * _pathHalfWidthMetres + new Vector3(0, 0, 0.05f), hit - right * _pathHalfWidthMetres + new Vector3(0, 0, 0.05f), Color.Blue);
+        }
+
+        // The author's handles: one marker per anchor plus a 3 m needle for its frozen
+        // direction — the lattice nodes stay blue, anchors are orange. Cost grows with
+        // anchor count; if it ever shows, cull by camera distance (draft routes are short).
+        void DrawV2Anchors()
+        {
+            for (int k = 0; k < _v2Anchors.Count; k++)
+            {
+                Vector3 a = _v2Anchors[k] + new Vector3(0, 0, 0.5f);
+                World.DrawMarker(MarkerType.DebugSphere, a, Vector3.Zero, Vector3.Zero, new Vector3(0.4f, 0.4f, 0.4f), Color.Orange);
+                DrawLine(a, a + _v2AnchorDirs[k] * 3f, Color.Orange);
+            }
         }
 
         void DrawV2SpanPreview(BiarcSpan span, bool refused, Vector3 hit)
