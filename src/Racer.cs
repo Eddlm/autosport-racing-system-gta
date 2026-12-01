@@ -422,6 +422,11 @@ namespace ARS
         bool _cornerMode;
         bool _cornerSpeedAuthority;
         int _cornerModeNode = -1;
+        // The apex whose corner mode was abandoned because the car fell well under its
+        // speed. Engaging on the apex speed (not the braking curve) makes entry and that
+        // exit non-complementary, so without this latch a slow car would enter, drop out
+        // and re-enter on consecutive ticks. Refused until that apex is passed.
+        int _cornerFallUnderRefusedNode = -1;
         float _cornerModeSpeed = 999f;
         int _cornerModeApexPassedAt = -1;
         readonly HashSet<int> _cornerSpeedLocked = new HashSet<int>();
@@ -725,6 +730,7 @@ namespace ARS
             _cornerModeLastNode = -1;
             _cornerMode = false;
             _cornerModeNode = -1;
+            _cornerFallUnderRefusedNode = -1;
             _cornerModeSpeed = 999f;
             _cornerModeApexPassedAt = -1;
             _cornerSpeedAuthority = false;
@@ -2675,12 +2681,32 @@ const float RequirementLookaheadSeconds = 3.95f;
                     cornerArrivalTerm = cornerArrival;
 
                     if (cornerTerm - ARS.GetForwardSpeed(Car) > CornerDeselectMps)
+                    {
+                        _cornerFallUnderRefusedNode = _cornerModeNode;
                         ExitCornerMode(routeTerm, "car fell well under the corner", false);
+                    }
                 }
             }
 
+            // the fell-under latch is per-apex: once that apex is behind the car the refusal
+            // has served its purpose and the next corner is free to engage normally
+            if (_cornerFallUnderRefusedNode >= 0 && SignedMetresToNode(_cornerFallUnderRefusedNode) < 0f)
+                _cornerFallUnderRefusedNode = -1;
+
+            // Engage on the APEX speed, not the braking curve. rampdownSpd is
+            // sqrt(apex^2 + 2*decel*d) and therefore always >= apex, so gating on it fires
+            // exactly when braking becomes mandatory - the last possible instant. That is
+            // also the instant the steering cap releases (PursuitSteerDegrees holds the aim
+            // within 5 deg of the route above 60 mph), so the car never got steering
+            // authority until it was already too late to reach the outside line. Gating on
+            // cornerArrival takes authority as soon as the car is above the corner's own
+            // intended speed, and since rampdownSpd >= cornerArrival the guard below still
+            // certifies it. `fallUnderRefusedNode` is the re-entry hysteresis the weaker
+            // test needs: the fell-under exit would otherwise re-enter every tick.
             if (!_cornerSpeedAuthority && rampdownSpd < 998f && cornerSourceNode >= 0
-                && cornerSourceNode != _cornerModeNode && rampdownSpd < ARS.GetForwardSpeed(Car))
+                && cornerSourceNode != _cornerModeNode
+                && cornerSourceNode != _cornerFallUnderRefusedNode
+                && cornerArrival < ARS.GetForwardSpeed(Car))
                 EnterCornerMode(cornerSourceNode, cornerArrival, cornerTerm, routeTerm);
 
             _brakePlanActive = _cornerMode || (NextApexNode >= 0 && CornerRequiresBraking(NextApexNode));
