@@ -25,8 +25,11 @@ pointers in the same week. Slugs and short commit hashes are the handles; the so
   returns with one line.
 - **Card batch** — the defend and dive windows and the dwell/cooldown pair carry no recorded drive; the divebomb's
   owed drive stands.
-- `stability-speed-scaling` — recorded, not started. The first decision is *which* law: a speed-scaled fall, or a
-  wheel-off debounce.
+- `stability-speed-scaling` — still recorded and not started, and narrowed by the 2026-11-29 stability retune: with the
+  pedal floored well above zero, a chattering cap can no longer starve the throttle, so the starved-car half of the
+  item is gone and what is left is the speed blindness — a wheel lifted by a bump at walking pace still costs what one
+  lifted on a crest at racing speed costs. The first decision is still *which* law: a speed-scaled fall, or a wheel-off
+  debounce.
 - `personality` — the spec is written and nothing is built (`AGENTS/AGENTS-PERSONALITY.md`).
 - `pi-controls-merge` — decided, not built: one typed row writing the two keys behind it, because a mode switch would
   otherwise reinterpret a target as an offset.

@@ -345,6 +345,8 @@ pass still reads as a deduction rather than a nudge.
 
 ## AM · 2026-11-24 (2020 → 2024) — the throttle stability cap: per wheel down, a bounded hold, one rate up
 
+> **Superseded 2026-11-29.** The constants below were retuned and the bounds inverted: `StabilityFallPerWheelPerSecond` 0.2, `StabilityRisePerSecond` 2.0, `StabilityFloor` 0, `StabilityThrottleFloor` 0.66. The cap now bottoms at zero, so there is no hold to pay back after the landing, and only the top 0.34 of the cap ever reaches the pedal. Read the section below as the state of 2026-11-24, not the shipped law — and the closing question sharpens with it: one 100 ms hop under a single wheel costs 0.02 of the cap, which is arithmetically invisible under a 0.66 floor unless the cap was already sitting on it.
+
 ⬜ Not driven. Compile-only.
 
 The cap falls at `StabilityFallPerWheelPerSecond` for every wheel off the ground, so one lifted wheel costs a

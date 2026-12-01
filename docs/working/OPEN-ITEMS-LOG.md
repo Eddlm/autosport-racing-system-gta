@@ -16,7 +16,7 @@
 - The damper countersteers 5° and no further, behind a 0–10 knob in twos, and the ceiling is documented as a slide-propensity dial: `e8b66e7`, `1b3f9e7`, `18b67f8`.
 - The slide band reads the tyre peak at the current speed, opens at the peak and closes 1.5 peaks past it; the assist ceiling is a share of the slide, grows on the blend's gate and resets on reversal alone: `4b61a41`, `aa8c97c`, `1331fda`, `9e66b9b`, `07e21c0`.
 - A sliding car gets 10°/s of extra countersteer, dropped on reversal, and both pedals cap at half instead of cutting: `af305c5`, `4924f50`.
-- Stability is a per-wheel rate — down hard, back slowly — emptying in 0.5 s and refilling in 2 s, with a lost wheel costing 1/s of throttle cap: `a775a8a`, `05ea488`, `d97a566`.
+- Stability is a per-wheel rate — every wheel off the ground takes its own bite, and the cap comes back at one flat rise once all four are down: retuned 2026-11-29 to a 0.2/s bite per wheel and a 2/s return, so four wheels empty it in 1.25 s and a landing refills it in 0.5 s, with the cap floored at zero and the pedal floored at 0.66: `a775a8a`, `05ea488`, `d97a566`.
 - Terrain speed cuts apply to the route alone and never to a corner plan, behind a temporary flag; the projection brakes to half and stops at the curvature speed; the brake learner is scored on arrival speed: `ce7212b`, `bc0f794`, `a73cdd3`, `efebb8d`, `a7e0e95`.
 - The apex line is metres of route: a 250 m outside plateau, a ramp from 50 m to 5 m out, the raw half width five nodes early, a latch once the demand is inside the car, held to the apex and following the nearest unpassed apex — and only corners under `IdealLineMaxRadiusMeters` 50 m ask for it: `ce895b2`, `51d8bff`, `fb15d89`, `57e97c7`, `3c16023`, `ab30b8c`, `f6bd315`.
 - The lean stands down only while the line is active, it yields to a corner asking for the outside, and the line owns the lane whenever a tight corner is ahead: `d78cbb4`, `f6cf63b`, `8ec7c43`.
@@ -32,7 +32,7 @@
 - `avoid-hold-timeout` — the 8 s `AvoidHoldTimeoutMs` backstop (`Racer.cs:1281`) is compile-verified and not driven; hold a rival alongside past the timeout and check the allow reopens (`5ad52c1`, AGENTS/AGENTS-WIP.md:185).
 - `abs-taper` — the taper is behind a forced-off, greyed `AbsEnabled`; not driven in either shape, and it returns with one line (`3cf74bc`, `66e4f41`, AGENTS/AGENTS-TECHNOTES.md:119).
 - Card batch — today's defend/dive windows and the dwell/cooldown pair carry no drive recorded, and the divebomb drive owed stands (AGENTS/AGENTS-BACKLOG.md:184).
-- `stability-speed-scaling` — recorded, not started; the first decision is which law, the speed-scaled fall or the 100–150 ms wheel-off debounce (`52cc47b`, AGENTS/AGENTS-BACKLOG.md:78).
+- `stability-speed-scaling` — recorded, not started; the first decision is which law, the speed-scaled fall or the 100–150 ms wheel-off debounce, and the 2026-11-29 retune narrowed the item to the speed blindness alone — the starved-throttle half is gone, because the pedal cannot go below 0.66 (`52cc47b`, AGENTS/AGENTS-BACKLOG.md:280).
 - `personality` — the spec is written and nothing is built (AGENTS/AGENTS-PERSONALITY.md, `b52b1b4`).
 - Older drives still owed, each with its TEST-PLAN section: `merge-span-gap` (625), `feature-entrance-pull` (727), `overspeed-thresholds-setting` (616), `gravity-grip` (613), the creator's route-table rebuild (624), the fleet-wide `apex-radius` read (AGENTS/AGENTS-BACKLOG.md).
 - `pi-controls-merge` — DECIDED, not built: one typed row writing two keys behind it (AGENTS/AGENTS-BACKLOG.md:133).

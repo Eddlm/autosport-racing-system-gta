@@ -27,7 +27,8 @@ track creator, Auto Styling and the reworked AI.
   ceiling reads the slip axis rather than a fixed angle.
 - **Pedals as reasons**: traction control restated as shares of the peak slip; an overspeed correction that lifts
   throttle when the road pulls harder than the wheels explain; a stability cut that closes throttle per wheel out of
-  contact and gives it back at its own rate; and ABS built as a wheel-rotation lock guard but shipped **off and
+  contact and hands it back the moment all four are down — quickly, because a lifted wheel is news about one tick and
+  not a debt the car carries after landing; and ABS built as a wheel-rotation lock guard but shipped **off and
   greyed**, because GTA re-grants native ABS to every AI car and no script clamp can out-brake the engine.
 - **Nitrous is symmetrical.** The player rides the game's native nitrous; rivals get a scripting multiplier on the
   same measured scale, which at the default settings is several times the player's bottle and reaches parity when the
