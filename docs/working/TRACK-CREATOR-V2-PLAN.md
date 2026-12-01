@@ -1,9 +1,15 @@
 # Track Creator V2 — living implementation plan
 
-Status: **STAGE 3 SAVE/LOAD BUILT AND OFFLINE-VERIFIED (2026-12-01, build
-0.9.0.2176+, commits dfa4a3c / b9a9bcc / 96a6f33 / 9c75691). Not yet driven
-in-game.** His definition of done for tomorrow: create a V2 track, select it in
-a race, AI races it unaware of the difference. What exists now: Save Track
+Status: **STAGE 3 SAVE/LOAD BUILT, OFFLINE-VERIFIED, AND NOW DRIVEN IN-GAME
+(2026-12-01, build 0.9.0.2186). His verdict: "EVERYTHING works as intended… not
+a single direct issue."** His definition of done — create a V2 track, select it in
+a race, AI races it unaware of the difference — is MET. The log backs the verdict:
+two saves with `V2 Z confidence … worst 0.00 m … good` (v3 80 anchors/2,516 nodes,
+F82 60 anchors/2,383 nodes), ten `Loaded track (V2 route expanded)` events across
+four V2 tracks, grids formed on every start ("Grid: ranking 4 pool files, target
+216" → "Initializing racers"), and 405 lap events with racers reaching lap 3; 36 of
+37 racers that hit StuckRecovery went on to complete laps, i.e. ordinary race
+contact, not a route fault. What exists now: Save Track
 writes `<Data Version="2">` + `Route/Anchor` (position, frozen direction,
 width — intent only, no lattice); `TrackLoader.ExpandAnchors` derives the dense
 lattice through the SAME generator the creator commits with; the pipeline is
