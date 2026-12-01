@@ -1,0 +1,166 @@
+# Track Creator V2 — living implementation plan
+
+Status: **STAGE A + SKELETON LANDED 2026-12-01 (build 0.9.0.2158, compile-only —
+GTAV closed, nothing in-game verified).** Implemented: `src/BiarcGenerator.cs`
+(closed-form biarc port, pure geometry, caller-owned 11-node buffer, Z linear
+along arc, XY-normalised directions — vertical 3D directions accepted per D1/D4)
++ `src/AutosportRacingSystem.TrackCreatorV2.cs` (UseV2Creator toggle,
+`_v2RouteEditorActive`, `StartTrackCreatorV2`, empty Stage-1 stub
+`HandleTrackCreatorV2`) + wiring (menu checkbox + routing, exclusive tick
+routing, freecam gate, both teardown sites, startup GetBool, KeySpec, csproj
+entries). dsflash review `deleg_1e2fe556`: **GO**, port proven bit-identical to
+the POC over 200k differential cases; all 5 real findings fixed in build 2158
+(V1 help text suppressed in V2 freecam, traffic suppression covers V2, vertical
+tangent refusal, V2 Save Track message, `_routeSection` symmetry). In-game
+POCs 1/3/4 pending a session with the game open. This file is the working
+plan and is KEPT CURRENT as work proceeds (his ruling 2026-12-01): every
+landed item gets its status line here, nothing is claimed done before it is
+verified.
+
+Companion: `TRACK-CREATOR-V2-PHASE0.md` (same dir) — the design record: settled
+rulings 1–19, open forks, verified code facts. This plan implements that record.
+Sources this plan was written against (2026-12-01): Phase 0 record; scout reports
+`deleg_8fb23430` (dsflash low) and `deleg_cc53b84e` (dsflash max), both
+GO-WITH-CHANGES, claims re-verified in code by the main agent (file:line below);
+own recon of the wiring points.
+
+## Decisions pending HIS call (block nothing before the POCs, block Stage 1 after)
+
+- **SETTLED 2026-12-01 (his ruling): even redivision — many subpar nodes, never one
+  ugly stub.** Error dilutes across all 10 intervals (a 9.7 m span = 0.97 m pitch,
+  −3% everywhere) instead of concentrating one 0.7 m remainder next to an anchor.
+  Rationale: uniform stretch reads as a gently wrong ruler downstream (node-count
+  windows); a stub is a local anomaly the detectors misread; and the count-stable
+  lattice (anchor k = node 10k) survives only under even redivision.
+
+- **D1 — SETTLED (his ruling 2026-12-01): store per-anchor Z, interpolate node Z
+  along the 3D biarc — with a vertical-sanity law.** The direction's vertical
+  component NEVER comes from ground normals (unbounded near cliffs/walls); it comes
+  from POINT GEOMETRY — the slope between the anchor and its neighbours (Δz over
+  ~10 m = a bounded road grade). Offroad/uneven terrain cannot blow the
+  interpolation up: grades are physical, normals are not.
+- **D2 — SETTLED (his ruling): single-span apply FOR NOW**, for ease of testing;
+  multi-span is a later dial (per-span law untouched either way).
+- **D3 — SETTLED (his ruling): hold-Attack grab.** Crosshair near an anchor + hold
+  Attack → the anchor teleports to the raycast ground hit and follows it live,
+  arcs regenerating every few ms; release commits (apex rebuild on release).
+  Disambiguation vs apply-in-draw: grab only fires within a small proximity
+  radius of hit-to-nearest-anchor — radius is a Stage 1 tuning knob.
+- **D4 — SETTLED VIA D1 (his unification, agent-endorsed): anchor directions are
+  synthesized from POINT GEOMETRY, not camera state.** A new (or freshly dragged)
+  anchor's direction = its position relative to the past points — never camera
+  forward, never ground normal. Same rule at creation and at drag: direction is
+  derived from neighbours, then FROZEN as stored data (d′ blast radius intact —
+  derivation runs at edit time, not generation time). Vertical component obeys
+  D1's slope law. GATE: POC 3 (90° corner in three applies) must still pass.
+
+## POCs — before any Stage 1 code (scout 2's list, adopted)
+
+2. **10k-case biarc sweep — REVISED PER REVIEW, CLEAN (2026-12-01, run 3).** The
+   review's closed form (verified independently before adoption) replaced the
+   scan/bisect wholesale; reversal guard dropped (closed form decides); degenerate
+   centres fixed (far placeholder keeps TangentAt exact); LargeRadius 1e3; input
+   unit-tangent check; Verify angTol 1e-3 + straight-branch assert; dead code
+   removed; 3 new buckets (hairpin-chord-on-arc, lane-change offset, exact 180°).
+   RUN 3 (10k, 25 ms — 6x faster): verify fails **0** (was 1, at a 10x tighter
+   tangent tolerance), NaN 0, wobble 1.1 mm, residual 0 by construction.
+   False-refusal collapse CONFIRMED: realistic/gentle/corner/tight/lane-change/
+   hairpin/uturn-180 buckets pass ~100% (lane-change and real hairpins — always
+   refused before — now solve; the exact-180 U-turn solves as two 90° arcs, better
+   than the reviewer expected). Remaining refusals 1373 ≈ near-reversal bucket +
+   hostile garbage = the genuine reflex-arc set only. 259 spans under 3 m radius
+   flagged by the drivability warning counter (validity floor kept at 1 m).
+   POC 2 COMPLETE pending his read; next POCs: 1 (Z, needs his drive), 3 (90°
+   corner live, gates D4), 4 (RebuildRouteInfo timing).
+   Fork-0 note: equal-chord curvature sensitivity (dR/da ≈ −36 m/deg at 2° splay)
+   still needs the offline comparison vs min-curvature-jump before feel-lock.
+   ⚠️ HIS ORDER: that comparison must be VISUAL — overlaid curves, same anchors ±
+   direction wobble, radii/corner-speed shift written beside them (he must SEE it).
+
+1. **Z re-derivation** — strip Z from an existing ~4,200-node shipped track, attempt
+   load-law re-derivation, measure hit rate + ΔZ histogram. Decides D1. Needs his
+   drive (in-game raycast truth).
+2. **10k-case biarc sweep** — offline console harness (no game, minutes): weighted
+   to near-straight (θ<10⁻³° → r>10⁶ m; `centre + r·(sin,cos)` in float carries
+   0.5–1 m absolute error — the wobble ruling 18 forbids) and 180° reversals.
+   Gates: explicit straight branch (`|cross|<ε && dot>0`), Taylor form
+   `P0 + s·T + (s²/2r)·N` for large r, radius floor ~3 m, zero chord → refuse.
+   Decides day-vs-week on the generator.
+3. **Three-apply 90° corner** — drawn live with the D4 direction rule. Decides
+   whether the rule can express what he draws.
+4. **`RebuildRouteInfo` timing** at ~4,200 nodes, LogLevel=Info (his normal): the
+   rebuild ends in `BuildApexTable()` (TrackLoader.cs:354) AND a full
+   `GenerateRouteInfo()` verification pass (`LogRebuildAndVerify`, :363) — a 60 Hz
+   drag would be 60 full passes/sec. Read the existing "local Xms, full Yms" log
+   line on his biggest track first. Decides the Stage 2 drag architecture.
+
+## Stage A — the toggle (unchanged from record)
+
+Ini key via `MenuSettings` wrapper (`[MENU]` section, typed getters, write-if-missing
+— one line + self-repairs). Creator menu (`AutosportRacingSystem.cs:823`) entry
+routes to V1 or V2 `Start…`/`Handle…`. V1 canon untouched.
+
+## Stage 1 — the drawing experience (no save, no format, no load)
+
+Draft biarc generator (pure math, POC-2-hardened) wired into a minimal V2 creator
+behind the toggle. Reuse as-is: `FreeCamController.Update(routeEditorActive,
+routeNodeCount)`, `TrackVisuals.DrawRoute(nodes, widths, editorActive)` (tick call
+at :2103), `CleanEverything()` (:1973). Start-line span = first biarc (ruling 18).
+His drives tune: apply rhythm (D2), controls (D3), direction rule feel (D4),
+joint rule taste (fork 0).
+
+Marker budget guard: preview draws one sphere per node (TrackCreator.cs:187) —
+paint tenths by COLOUR, not extra markers; log markers/frame on the heaviest
+draw path; thin the spine to every 2nd–3rd node if it shows.
+
+## Stage 2 — anchor editing
+
+Point-drag: grab nearest-anchor (crosshair ray, D3), regenerate exactly the two
+flanking spans, apex rebuild ON RELEASE only. The drag architecture depends on
+POC 4: if the full-rebuild pass is expensive, split a GEOMETRY-ONLY rebuild out of
+`RebuildRouteInfo` — ⚠️ this edits a shared V1 file (first quarantine leak; needs
+his explicit OK, alternative is a V2-only rebuild path that calls the same
+primitives). Circuit closure: final span snaps onto node 0 when the aim is within
+one span (a lattice span can't be partial, so V1's <2 m test would never fire).
+Soft-lattice gate: log per-span pitch at save; refuse or auto-split spans > ~15 m.
+
+## Stage 3 — save/load against the frozen law
+
+- Format: sparse anchors (`Version="2"` root attribute; REFUSE unknown Version with
+  a player notification — fall-through would parse 10× fewer points as dense).
+  Heading-not-vector storage candidate (~10× vs ~6× file cut, scout 2).
+- **`ExpandRoute` — ONE expansion entry, THREE callers, not two**: loader path,
+  creator preview, AND `TrackRepository.ComputeTrackStartInfo` (re-parses
+  `//Route/Point` itself, reads positions[±5] as ±5 m, called from
+  `FillKnownTracks` at AutosportRacingSystem.cs:424 — the MENU path, outside any
+  pipeline; a sparse file gives a 50 m-off join today). Grep-ban `//Route/Point`
+  outside ExpandRoute.
+- Pipeline pin: parse → Version detect → ExpandRoute → RefreshRouteTopology →
+  DensifyRoute. `DensifyRoute` (1.5 m threshold, TrackLoader.cs:924, called at
+  :141) inserts straight midpoints in any gap > 1.5 m — an expansion placed after
+  it turns every 10 m anchor gap into 9 chord nodes, polygonising every corner.
+  Acceptance: densify log prints "0 inserted" on a V2 load.
+- Staggered Z refinement (if D1 = stored-anchor-Z + interpolation, refinement only
+  where streamed — the load-time raycast burst of the original design is DEAD per
+  streaming).
+- Width interaction: `TrackLoader.cs:132` clamps width change to ±0.25/node at
+  load — interpolated anchor widths get their ramp stretched. V2 must bypass or
+  pre-bake its ramp; decide when the format lands.
+- Grid stride: `RouteNodes[(Racers.Count+1)*10]` at AutosportRacingSystem.cs:4326
+  places cars by 10-NODE stride — emergent spacing stacks the grid. V2 tracks need
+  grid-by-cumulative-distance (V2-only path — shared code, quarantine-aware).
+- Round-trip dev tool + full TrackLoader `RouteNodes[` consumer audit + the
+  different-model test ceremony (glm-designed, mutation-tested) — against the
+  FROZEN law.
+
+## What is genuinely fine (both scouts agree)
+
+Per-frame cost goes DOWN (10 nodes vs up to 400 in `GenerateBezier`, one raycast
+each vs one per node); the math is arithmetic not search; anchor k = node 10k gives
+index-stable two-span regeneration; V2 preview is cheaper than V1's.
+
+## Discipline
+
+Every landed item updates its status line here in the same pass; every claim about
+the code carries file:line re-verified this session; a phase is done when its
+acceptance test holds, not when its code compiles (compile-only until he drives).

@@ -22,7 +22,7 @@ namespace ARS
 
         public bool IsActive => _isActive;
 
-        public void Update(bool routeEditorActive, int routeNodeCount)
+        public void Update(bool routeEditorActive, bool v2Editor, int routeNodeCount)
         {
             if (World.RenderingCamera == null && ARS.HideHudMode) ARS.HideHudMode = false;
             if (!ARS.CanWeUse(ARS.FreeCamRide)) return;
@@ -46,7 +46,7 @@ namespace ARS
             Function.Call(Hash.HIDE_HUD_AND_RADAR_THIS_FRAME, true);
             if (Game.IsControlJustPressed(2, Control.Detonate)) ARS.HideHudMode = !ARS.HideHudMode;
 
-            if (!DrawInstructions(routeEditorActive, routeNodeCount)) return;
+            if (!DrawInstructions(routeEditorActive, v2Editor, routeNodeCount)) return;
 
             Game.DisableControlThisFrame(0, Control.Attack);
             Game.DisableControlThisFrame(0, Control.Aim);
@@ -170,14 +170,16 @@ namespace ARS
             Game.Player.Character.HasCollision = false;
         }
 
-        bool DrawInstructions(bool routeEditorActive, int routeNodeCount)
+        bool DrawInstructions(bool routeEditorActive, bool v2Editor, int routeNodeCount)
         {
             if (ARS.InstructionalScaleform == null) ARS.InstructionalScaleform = new Scaleform("INSTRUCTIONAL_BUTTONS");
             if (!ARS.InstructionalScaleform.IsLoaded) return false;
 
             ARS.InstructionalScaleform.CallFunction("CLEAR_ALL", true);
             ARS.InstructionalScaleform.CallFunction("CREATE_CONTAINER");
-            if (routeEditorActive)
+            // the V2 creator owns no freecam buttons yet (Stage 1); its empty container
+            // keeps the scaleform flow alive without advertising V1 controls that do nothing
+            if (routeEditorActive && !v2Editor)
             {
                 if (routeNodeCount > 0)
                 {
@@ -196,6 +198,12 @@ namespace ARS
                     SetInstruction(1, Control.WeaponWheelPrev, "Widen");
                     SetInstruction(0, Control.WeaponWheelNext, "Tighten");
                 }
+            }
+            else if (routeEditorActive && v2Editor)
+            {
+                SetInstruction(2, Control.Attack, "Place Anchor / Apply Span");
+                SetInstruction(1, Control.Aim, "Delete Last Span");
+                SetInstruction(0, Control.WeaponWheelPrev, "Widen");
             }
             else
             {

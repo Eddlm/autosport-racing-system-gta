@@ -37,6 +37,12 @@ namespace ARS
 
         void SaveTrackFromCreator()
         {
+            if (_v2RouteEditorActive)
+            {
+                UI.Notify("~y~V2 creator: saving arrives in Stage 3 — the skeleton captures nothing yet.");
+                return;
+            }
+
             if (!_routeEditorActive)
             {
                 UI.Notify("~r~Start the track creator before saving a route.");

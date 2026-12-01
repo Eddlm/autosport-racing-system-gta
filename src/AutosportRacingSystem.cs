@@ -830,9 +830,17 @@ namespace ARS
             startCreatorItem.Activated += (sender, args) =>
             {
                 creatorMenu.Visible = false;
-                StartTrackCreator();
+                if (UseV2Creator) StartTrackCreatorV2(); else StartTrackCreator();
             };
             creatorMenu.Add(startCreatorItem);
+
+            NativeCheckboxItem v2CreatorItem = new NativeCheckboxItem("V2 Track Creator", "Experimental: route from sparse anchors with biarc spans instead of node-by-node drawing. Skeleton for now — Stage 1 adds the anchors.", UseV2Creator);
+            v2CreatorItem.CheckboxChanged += (sender, args) =>
+            {
+                UseV2Creator = v2CreatorItem.Checked;
+                SaveRacerSetting("UseV2Creator", UseV2Creator.ToString());
+            };
+            creatorMenu.Add(v2CreatorItem);
 
             NativeItem saveCreatorItem = new NativeItem("Save Track", "Write the recorded route to a new file in Tracks.");
             saveCreatorItem.Activated += (sender, args) =>
@@ -1984,6 +1992,7 @@ namespace ARS
             LeaderboardFinish.Clear();
             ParkedDNFs = 0;
             _routeEditorActive = false;
+            _v2RouteEditorActive = false;
             _raceTimedFinishMs = 0;
 
             Bumps.Clear();
@@ -2100,7 +2109,7 @@ namespace ARS
                 TrackLoader.TickQueuedFlares(FlareEffects);
 
                 _menuPool.Process();
-                HandleTrackCreator();
+                if (_v2RouteEditorActive) HandleTrackCreatorV2(); else HandleTrackCreator();
 
                 if (!CanWeUse(FreeCamRide))
                 {
@@ -2110,9 +2119,9 @@ namespace ARS
                     Log(LogImportance.Info, "Creating needed freecam object.");
                 }
 
-                _freeCam.Update(_routeEditorActive, RouteNodes.Count);
+                _freeCam.Update(_routeEditorActive || _v2RouteEditorActive, _v2RouteEditorActive, RouteNodes.Count);
 
-                if (_routeEditorActive) TrackVisuals.DrawRoute(RouteNodes, NodeHalfWidths, _routeEditorActive);
+                if (_routeEditorActive || _v2RouteEditorActive) TrackVisuals.DrawRoute(RouteNodes, NodeHalfWidths, _routeEditorActive || _v2RouteEditorActive);
                 if (PlayerRacer == null || !Racers.Contains(PlayerRacer)) PlayerRacer = Racers.FirstOrDefault(r => r.Driver != null && r.Driver.IsPlayer);
                 bool raceLive = RaceIsRunning;
 
@@ -2374,7 +2383,7 @@ namespace ARS
 
                 if (CountdownScaleform.IsLoaded && _countdown != _maxCountdown) CountdownScaleform.Render2D();
 
-                if (_routeEditorActive || RouteNodes.Count > 0)
+                if (_routeEditorActive || _v2RouteEditorActive || RouteNodes.Count > 0)
                 {
                     Function.Call(Hash.SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME, 0f);
                     Function.Call(Hash.SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME, 0f);
@@ -3638,6 +3647,7 @@ namespace ARS
                 LeaderboardFinish.Clear();
                 _raceTimedFinishMs = 0;
                 _routeEditorActive = false;
+                _v2RouteEditorActive = false;
 
                 try
                 {
@@ -3735,6 +3745,7 @@ namespace ARS
             if (legacyAiNitro != null) NitrousEnabled = !legacyAiNitro.Equals("Never", StringComparison.OrdinalIgnoreCase);
             NitrousEnabled = SettingsMenuStore.GetBool("NitrousEnabled", NitrousEnabled);
             ForceFillGrid = SettingsMenuStore.GetBool("ForceFillGrid", ForceFillGrid);
+            UseV2Creator = SettingsMenuStore.GetBool("UseV2Creator", UseV2Creator);
             OverspeedCutPerTenthG = ParseOverspeedCut(SettingsMenuStore.Get("OverspeedCut", "0.2"));
             SmartTuning = SettingsMenuStore.GetBool("SmartTuning", SmartTuning);
             CornerOffsetMph = SettingsMenuStore.GetInt("CornerOffset", CornerOffsetMph);
