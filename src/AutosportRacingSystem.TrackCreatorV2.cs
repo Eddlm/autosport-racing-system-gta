@@ -31,7 +31,7 @@ namespace ARS
 
         // Stage 2 knobs (drive-tuned constants; ini KeySpecs once values settle).
         const float V2GrabRadius = 3f;        // metres, XY — click within this of an anchor grabs it
-        const float V2MinSpanMeters = 4f;    // pitch floor — applies shorter than this refuse
+        const float V2MinSpanMeters = BiarcGenerator.MinSpanMetres;    // pitch floor — applies shorter than this refuse
         const float V2DragCommitEpsilon = 0.01f; // metres — a grab released under this moves nothing
 
         // Drag state (D3 + Stage 2 rulings: directions FROZEN during a drag, exactly the

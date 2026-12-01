@@ -27,6 +27,15 @@ namespace ARS
     {
         public const int MinNodes = 4;     // floor per span — a degenerate span still carries a lattice
         public const int MaxNodes = 200;   // authoring cap — the creator refuses longer spans
+
+        // Pitch floor, the one statement of it. NodeCountFor floors a short span to MinNodes,
+        // so a short span's pitch is L / MinNodes: the lattice gets DENSER as the span gets
+        // shorter, and every consumer window downstream counts NODES, not metres — a pitch
+        // under 1 m silently shrinks the ±2/±4/±8/±10-node windows and the 200-step metre
+        // walk by the same factor. 3.5 m is MinNodes / 0.875: the shortest span whose
+        // floor-pitch still sits inside this law's own -12.5% band for N=4. Anything below
+        // it is a hand-edited or corrupted file, and the loader refuses it.
+        public const float MinSpanMetres = 3.5f;
         const float ColinearEps = 1e-4f;          // ~0.0057 deg on |cross|
         const float MinChord = 0.01f;             // metres
         const float LargeRadius = 1e3f;            // beyond: Taylor form (arc form loses to Taylor above ~1e3 in float)

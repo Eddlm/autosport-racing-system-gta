@@ -1059,12 +1059,13 @@ namespace ARS
                     error = "span " + s + " is too long (" + span.TotalLength.ToString("0") + " m)";
                     return false;
                 }
-                // no sub-metre spans: the creator's floor makes these unrepresentable, so one
-                // here means a hand-edited or corrupted file. A 1 m span would floor to 4
-                // nodes = 0.25 m pitch, shredding the node windows the AI reads.
-                if (span.TotalLength < 2f)
+                // no sub-metre spans: a short span floors to MinNodes, so its pitch is
+                // TotalLength / MinNodes — 2 m gives 0.5 m pitch, which halves every
+                // downstream node window (±2/±4/±8/±10) and the 200-step metre walk. The
+                // floor lives in BiarcGenerator so the creator and the loader cannot drift.
+                if (span.TotalLength < BiarcGenerator.MinSpanMetres)
                 {
-                    error = "span " + s + " is too short (" + span.TotalLength.ToString("0.0") + " m); 2 m is the minimum";
+                    error = "span " + s + " is too short (" + span.TotalLength.ToString("0.0") + " m); " + BiarcGenerator.MinSpanMetres.ToString("0.0") + " m is the minimum";
                     return false;
                 }
                 for (int i = 1; i <= span.NodeCount; i++)
