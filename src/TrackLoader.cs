@@ -138,6 +138,18 @@ namespace ARS
                     return false;
                 }
 
+                // the pipeline's point-to-point end bands are 50 nodes each; a shorter sprint
+                // leaves ComputePointGeometry with nothing to compute and hands every racer a
+                // zero direction vector. Refuse rather than load a track the AI cannot read.
+                if (ARS.IsPointToPoint && ARS.RouteNodes.Count <= 2 * PointToPointEndBandNodes)
+                {
+                    ARS.Log(ARS.LogImportance.Error, "Track refused: point-to-point route with " + ARS.RouteNodes.Count + " nodes; the route-info end bands need more than " + (2 * PointToPointEndBandNodes) + ".");
+                    GTA.UI.Notify("~r~That track is too short: a point-to-point route needs over " + (2 * PointToPointEndBandNodes) + " m.");
+                    ARS.RouteNodes.Clear();
+                    ARS.NodeHalfWidths.Clear();
+                    return false;
+                }
+
                 GenerateRouteInfo();
                 Script.Wait(1000);
                 ARS.Log(ARS.LogImportance.Info, "Loading props");
@@ -1045,6 +1057,14 @@ namespace ARS
                 if (span.NodeCount > BiarcGenerator.MaxNodes || span.NodeCount <= 0)
                 {
                     error = "span " + s + " is too long (" + span.TotalLength.ToString("0") + " m)";
+                    return false;
+                }
+                // no sub-metre spans: the creator's floor makes these unrepresentable, so one
+                // here means a hand-edited or corrupted file. A 1 m span would floor to 4
+                // nodes = 0.25 m pitch, shredding the node windows the AI reads.
+                if (span.TotalLength < 2f)
+                {
+                    error = "span " + s + " is too short (" + span.TotalLength.ToString("0.0") + " m); 2 m is the minimum";
                     return false;
                 }
                 for (int i = 1; i <= span.NodeCount; i++)
