@@ -45,13 +45,20 @@ namespace ARS
             }
 
             // A point-to-point route's route-info end bands are 50 nodes each, so only
-            // (nodes - 100) interior nodes ever get geometry. At the 102-node edge that is
-            // ONE node — the AI would have almost no route to read. Require 150 m so a
-            // sprint carries >=50 geometry nodes. A circuit is exempt (it wraps).
-            if (!_v2CircuitClosed && RouteNodes.Count < 150)
+            // (nodes - 100) interior nodes ever get geometry — at 150 nodes that is 49,
+            // one short of the 50 the comment promises. Require 151 so the promise holds.
+            // A circuit wraps for geometry, but still needs 50 nodes to seat a grid
+            // (BuildCircuitGrid gives slots-3 opponents; under ~40 nodes it is empty).
+            if (!_v2CircuitClosed && RouteNodes.Count < 151)
             {
-                UI.Notify("~r~V2 sprint too short: " + RouteNodes.Count + " m. A point-to-point route needs 150 m or more — extend it, or close the circuit.");
-                Log(LogImportance.Info, "V2 save refused: point-to-point route has " + RouteNodes.Count + " nodes; the route-info end bands leave too little geometry under 150.");
+                UI.Notify("~r~V2 sprint too short: " + RouteNodes.Count + " m. A point-to-point route needs 151 m or more — extend it, or close the circuit.");
+                Log(LogImportance.Info, "V2 save refused: point-to-point route has " + RouteNodes.Count + " nodes; the route-info end bands leave fewer than 50 geometry nodes under 151.");
+                return;
+            }
+            if (_v2CircuitClosed && RouteNodes.Count < 50)
+            {
+                UI.Notify("~r~V2 circuit too short: " + RouteNodes.Count + " m. A circuit needs 50 m or more to seat a grid.");
+                Log(LogImportance.Info, "V2 save refused: circuit has " + RouteNodes.Count + " nodes; under 50 the grid yields no opponents.");
                 return;
             }
 
@@ -160,6 +167,11 @@ namespace ARS
                 info = document.CreateElement("IsDynamic");
                 info.InnerText = (!prop.FreezePosition).ToString();
                 p.AppendChild(info);
+                // the loader applies this on load; without it a saved custom prop comes back
+                // with the default livery instead of the one the player placed
+                info = document.CreateElement("TextureVariation");
+                info.InnerText = Function.Call<int>((Hash)0xE84EB93729C5F36A, prop).ToString();
+                p.AppendChild(info);
                 objects.AppendChild(p);
             }
 
@@ -181,27 +193,43 @@ namespace ARS
         // node. This measures that divergence ON THE AUTHOR'S OWN ROUTE at save time, so a
         // rough span announces itself in the log instead of surfacing as a track the AI
         // drives into a hill. Reporting only — never mutates the route.
+        //
+        // SAMPLED, not exhaustive: one raycast per node on a 3 km route is thousands of
+        // world queries inside one menu frame (a visible stall for a number that is only
+        // diagnostic). A stride keeps the cost flat while still finding a rough span —
+        // a bad span is many nodes wide, not one — and the anchors are always included
+        // because Z is stored exactly there and interpolated between them.
         void ReportV2ZConfidence(string filename)
         {
             if (_v2Anchors.Count < 2 || RouteNodes.Count == 0) return;
             int worstNode = -1;
             float worst = 0f;
-            int over25 = 0, over50 = 0;
+            int over25 = 0, over50 = 0, sampled = 0;
 
-            for (int i = 0; i < RouteNodes.Count; i++)
-            {
-                Vector3 n = RouteNodes[i];
-                RaycastResult down = World.Raycast(n + new Vector3(0, 0, 2f), n + (Vector3.WorldDown * 30f), IntersectOptions.Map);
-                if (!down.DitHitAnything) continue;
-                float delta = Math.Abs(down.HitCoords.Z - n.Z);
-                if (delta > worst) { worst = delta; worstNode = i; }
-                if (delta > 0.25f) over25++;
-                if (delta > 0.5f) over50++;
-            }
+            const int maxSamples = 120;
+            int stride = Math.Max(1, RouteNodes.Count / maxSamples);
+
+            for (int i = 0; i < RouteNodes.Count; i += stride)
+                SampleV2NodeZ(i, ref worst, ref worstNode, ref over25, ref over50, ref sampled);
+            SampleV2NodeZ(RouteNodes.Count - 1, ref worst, ref worstNode, ref over25, ref over50, ref sampled);
 
             string verdict = worst <= 0.25f ? "good" : (worst <= 0.5f ? "acceptable" : "ROUGH — draw shorter spans on that terrain");
             Log(LogImportance.Info, "V2 Z confidence (" + filename + "): worst " + worst.ToString("0.00") + " m at node "
-                + worstNode + " (" + over25 + " nodes >0.25 m, " + over50 + " >0.5 m) — " + verdict + ".");
+                + worstNode + " (" + over25 + " of " + sampled + " sampled >0.25 m, " + over50 + " >0.5 m) — " + verdict
+                + ". Sampled every " + stride + " node(s) of " + RouteNodes.Count + ".");
+        }
+
+        void SampleV2NodeZ(int i, ref float worst, ref int worstNode, ref int over25, ref int over50, ref int sampled)
+        {
+            if (i < 0 || i >= RouteNodes.Count) return;
+            Vector3 n = RouteNodes[i];
+            RaycastResult down = World.Raycast(n + new Vector3(0, 0, 2f), n + (Vector3.WorldDown * 30f), IntersectOptions.Map);
+            if (!down.DitHitAnything) return;
+            sampled++;
+            float delta = Math.Abs(down.HitCoords.Z - n.Z);
+            if (delta > worst) { worst = delta; worstNode = i; }
+            if (delta > 0.25f) over25++;
+            if (delta > 0.5f) over50++;
         }
 
         static void AppendV2Number(XmlDocument document, XmlElement parent, string elementName, float value, int decimals)

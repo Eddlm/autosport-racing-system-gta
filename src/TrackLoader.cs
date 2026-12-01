@@ -138,16 +138,52 @@ namespace ARS
                     return false;
                 }
 
-                // the pipeline's point-to-point end bands are 50 nodes each and only interior
-                // nodes get geometry at all: at 102 nodes that is ONE node. A circuit wraps
-                // and is exempt. Refuse rather than load a track the AI cannot read.
-                if (ARS.IsPointToPoint && ARS.RouteNodes.Count < 150)
+                // a circuit must be long enough to hold a grid: BuildCircuitGrid yields
+                // roughly (nodes - max(50, nodes/4)) slots and the race caps opponents at
+                // slots-3, so under ~40 nodes the grid is empty and the race tears down
+                // after the player has already committed to starting it. ARS.IsPointToPoint
+                // is not assigned yet at this point in the load, so derive it the same way
+                // the pipeline does below: endpoints more than 20 m apart mean a sprint.
+                bool v2IsSprint = ARS.RouteNodes.Count > 1 &&
+                    ARS.RouteNodes[0].DistanceTo(ARS.RouteNodes[ARS.RouteNodes.Count - 1]) > 20f;
+                if (!v2IsSprint && ARS.RouteNodes.Count < 50)
                 {
-                    ARS.Log(ARS.LogImportance.Error, "Track refused: point-to-point route with " + ARS.RouteNodes.Count + " nodes; under 150 the route-info end bands leave too little geometry.");
-                    GTA.UI.Notify("~r~That track is too short: a point-to-point route needs 150 m or more.");
+                    ARS.Log(ARS.LogImportance.Error, "Track refused: circuit route with " + ARS.RouteNodes.Count + " nodes; under 50 the grid has no room for an opponent.");
+                    GTA.UI.Notify("~r~That circuit is too short: it needs 50 m or more to seat a grid.");
                     ARS.RouteNodes.Clear();
                     ARS.NodeHalfWidths.Clear();
                     return false;
+                }
+
+                // the pipeline's point-to-point end bands are 50 nodes each and only interior
+                // nodes get geometry at all: at 150 nodes that leaves 49, one short of the 50
+                // the rule promises. A circuit wraps for geometry. Refuse rather than load a
+                // track the AI cannot read.
+                if (ARS.IsPointToPoint && ARS.RouteNodes.Count < 151)
+                {
+                    ARS.Log(ARS.LogImportance.Error, "Track refused: point-to-point route with " + ARS.RouteNodes.Count + " nodes; under 151 the route-info end bands leave fewer than 50 geometry nodes.");
+                    GTA.UI.Notify("~r~That track is too short: a point-to-point route needs 151 m or more.");
+                    ARS.RouteNodes.Clear();
+                    ARS.NodeHalfWidths.Clear();
+                    return false;
+                }
+
+                // Reverse Route applies to V2 as it does to V1 — reversing the expanded dense
+                // route is identical to reversing the authored anchors, because expansion is
+                // span-symmetric. Done BEFORE GenerateRouteInfo so every derived value (apex,
+                // corner radii, start line) is computed on the direction actually raced.
+                // Widths are keyed by node index and reverse with the nodes.
+                if (ARS.DebugToggles[Options.ReverseRoute])
+                {
+                    ARS.RouteNodes.Reverse();
+                    Dictionary<int, float> reversedWidths = new Dictionary<int, float>();
+                    int lastWidthNode = ARS.RouteNodes.Count - 1;
+                    foreach (KeyValuePair<int, float> pair in ARS.NodeHalfWidths)
+                        reversedWidths[lastWidthNode - pair.Key] = pair.Value;
+                    ARS.NodeHalfWidths.Clear();
+                    foreach (KeyValuePair<int, float> pair in reversedWidths)
+                        ARS.NodeHalfWidths[pair.Key] = pair.Value;
+                    ARS.Log(ARS.LogImportance.Info, "V2 route reversed (" + ARS.RouteNodes.Count + " nodes)");
                 }
 
                 GenerateRouteInfo();

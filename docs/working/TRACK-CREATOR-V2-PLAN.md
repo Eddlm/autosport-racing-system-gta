@@ -242,10 +242,17 @@ were checked one by one:
   That is the short-span floor, still open (see ruling 7's min-span knob).
 
 **Load-path guards added from this audit (builds 2182/2183, commit 74636eb/8f8d68a):**
-- **Sprint floor 150 m.** A point-to-point route's route-info bands are 50 nodes
-  each, and only INTERIOR nodes get geometry at all — at 102 nodes that is exactly
-  one node, so the AI would have almost no route to read. Under 150 the loader
-  refuses and the creator refuses to save. Circuits are exempt (they wrap).
+- **Sprint floor 151 m (was 150 — off by one).** A point-to-point route's route-info
+  bands are 50 nodes each and only INTERIOR nodes get geometry at all, so the gate
+  `node > 50 && node < count-50` yields exactly `count - 100` geometry nodes: at 150
+  that is 49, one short of the 50 the rule promises. Under 151 the loader refuses and
+  the creator refuses to save. Circuits wrap, so geometry is not their limit.
+- **Circuit floor 50 m.** A closed ring does wrap, but `BuildCircuitGrid` yields only
+  about `nodes - max(50, nodes/4)` grid slots and the race caps opponents at
+  `slots - 3`. Simulated against the real loop: 30 nodes → 1 slot → 0 opponents,
+  40 nodes → 2 slots → 1 opponent, 60 → 5 slots → 4. Under ~40 nodes the grid is
+  empty and the race tears down with "the grid came back empty" AFTER the player has
+  entered it — so the ring is refused at save and at load instead.
 - **Sub-`MinSpanMetres` spans refused at load (3.5 m, one constant with the
   creator).** The creator's own floor makes them unrepresentable, so one in a file
   means hand-edited or corrupted data. The ORIGINAL guard (2 m) was mis-derived —
