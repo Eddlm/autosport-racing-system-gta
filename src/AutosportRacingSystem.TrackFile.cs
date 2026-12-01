@@ -158,10 +158,39 @@ namespace ARS
             document.Save(ScriptsFolder + @"\Tracks\" + filename + ".xml");
             Log(LogImportance.Info, "V2 track saved: " + filename + " (" + _v2Anchors.Count + " anchors, " + _v2SpanCounts.Count + " spans, " + RouteNodes.Count + " nodes derived).");
 
+            ReportV2ZConfidence(filename);
+
             DisplayHelpTextTimed("Refreshing the track list...", 1000);
             FillKnownTracks(false);
             RefreshTrackList();
             DisplayHelpTextTimed("~g~" + filename + " ~w~saved to Tracks.", 2000);
+        }
+
+        // Load-time Z is interpolated between anchors, but creation ground-snapped every
+        // node. This measures that divergence ON THE AUTHOR'S OWN ROUTE at save time, so a
+        // rough span announces itself in the log instead of surfacing as a track the AI
+        // drives into a hill. Reporting only — never mutates the route.
+        void ReportV2ZConfidence(string filename)
+        {
+            if (_v2Anchors.Count < 2 || RouteNodes.Count == 0) return;
+            int worstNode = -1;
+            float worst = 0f;
+            int over25 = 0, over50 = 0;
+
+            for (int i = 0; i < RouteNodes.Count; i++)
+            {
+                Vector3 n = RouteNodes[i];
+                RaycastResult down = World.Raycast(n + new Vector3(0, 0, 2f), n + (Vector3.WorldDown * 30f), IntersectOptions.Map);
+                if (!down.DitHitAnything) continue;
+                float delta = Math.Abs(down.HitCoords.Z - n.Z);
+                if (delta > worst) { worst = delta; worstNode = i; }
+                if (delta > 0.25f) over25++;
+                if (delta > 0.5f) over50++;
+            }
+
+            string verdict = worst <= 0.25f ? "good" : (worst <= 0.5f ? "acceptable" : "ROUGH — draw shorter spans on that terrain");
+            Log(LogImportance.Info, "V2 Z confidence (" + filename + "): worst " + worst.ToString("0.00") + " m at node "
+                + worstNode + " (" + over25 + " nodes >0.25 m, " + over50 + " >0.5 m) — " + verdict + ".");
         }
 
         static void AppendV2Number(XmlDocument document, XmlElement parent, string elementName, float value, int decimals)

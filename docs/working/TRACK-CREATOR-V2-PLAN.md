@@ -1,9 +1,22 @@
 # Track Creator V2 — living implementation plan
 
-Status: **STAGE 2 COMPLETE AND FEEL-LOCKED (his drives 2026-12-01): anchor
-drag at 2167, circuit closure + whole-route spine at 0.9.0.2171 — his
-verdict "all works as intended". NO SAVING YET: V2 routes live only in the
-session; Save Track refuses until Stage 3.** Stage 2b
+Status: **STAGE 3 SAVE/LOAD BUILT AND OFFLINE-VERIFIED (2026-12-01, build
+0.9.0.2176+, commits dfa4a3c / b9a9bcc / 96a6f33 / 9c75691). Not yet driven
+in-game.** His definition of done for tomorrow: create a V2 track, select it in
+a race, AI races it unaware of the difference. What exists now: Save Track
+writes `<Data Version="2">` + `Route/Anchor` (position, frozen direction,
+width — intent only, no lattice); `TrackLoader.ExpandAnchors` derives the dense
+lattice through the SAME generator the creator commits with; the pipeline is
+pinned expand → RefreshRouteTopology → DensifyRoute → GenerateRouteInfo; all
+three `Route/Point` consumers handle the V2 form (loader, start-info guard,
+`TrackRepository.ComputeTrackStartInfo`). OFFLINE PROOF (`tools/v2roundtrip`,
+links the shipped generator): 240-node circuit round-trips with identical
+per-span counts and max |dXY| 5.2e-5 m; 200-shape differential sweep has ZERO
+creator/loader disagreements and bounded 0.25 mm drift (not accumulating);
+1000/1000 realistic click sequences produce usable routes; lattice audit shows
+uniform 0.98-1.00 m pitch, windowed chains 20 m except a 19-node band at the
+closure seam that every circuit shares. REMAINING: in-game smoke tests (below),
+and POC 1 (Z re-derivation on a stripped shipped track) still needs his drive. Stage 2b
 rulings (pre-hook deleg_89e6e738 R1-R6 + review deleg_aead4e5c F1-F6, all
 folded at 2171): phantom-anchor model (last anchor = anchor 0's twin →
 lattice invariant holds with no special cases); closure zone = aim within
