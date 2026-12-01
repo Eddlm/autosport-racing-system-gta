@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="GtaMathShim.cs" />
+    <Compile Include="LatticeAudit.cs" />
     <Compile Include="..\..\src\BiarcGenerator.cs" />
   </ItemGroup>
 </Project>

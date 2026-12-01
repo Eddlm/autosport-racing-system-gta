@@ -268,6 +268,17 @@ namespace V2RoundTrip
             Console.WriteLine("open route end gap = " + openGap.ToString("0.0") + " m (point-to-point test: > 20 m)");
             Check(openGap > 20f, "open route classifies as point-to-point");
 
+            // LATTICE AUDIT: the windowed readings the route-info pipeline depends on
+            var audit = LatticeAudit.Run(loaderNodes, true);   // the closed ring is a circuit
+            Console.WriteLine("");
+            Console.WriteLine("lattice audit:");
+            Console.WriteLine("  nodes " + audit.Nodes + ", route length " + audit.RouteLength.ToString("0.0") + " m");
+            Console.WriteLine("  pitch  " + audit.MinPitch.ToString("0.000") + " - " + audit.MaxPitch.ToString("0.000") + " m");
+            Console.WriteLine("  windowed chain readings (the pipeline 16/20 m assumptions): " + audit.MinChain.ToString("0.0") + " - " + audit.MaxChain.ToString("0.0") + " m, tightest at node " + audit.MinChainNode);
+            Console.WriteLine("  nodes below 0.85 m: " + audit.NodesBelowHalfMetre + ", above 3 m: " + audit.NodesAboveThreeMetres);
+            Check(audit.NodesBelowHalfMetre == 0, "no sub-0.85 m nodes (a short span must not shred the windows)");
+            Check(audit.MaxChain < 30f, "windowed 20-node chain stays near 20 m");
+
             // pitch: every interior spacing within 10% of 1 m
             int badPitch = 0;
             float minPitch = float.MaxValue, maxPitch = 0f;
