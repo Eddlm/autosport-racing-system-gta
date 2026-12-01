@@ -1995,6 +1995,8 @@ namespace ARS
             _v2RouteEditorActive = false;
             _v2Anchors.Clear();
             _v2AnchorDirs.Clear();
+            _v2DragAnchor = -1;
+            _v2CircuitClosed = false;
             _raceTimedFinishMs = 0;
 
             Bumps.Clear();
@@ -3652,6 +3654,8 @@ namespace ARS
                 _v2RouteEditorActive = false;
                 _v2Anchors.Clear();
                 _v2AnchorDirs.Clear();
+                _v2DragAnchor = -1;
+                _v2CircuitClosed = false;
 
                 try
                 {

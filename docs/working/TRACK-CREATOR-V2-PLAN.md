@@ -1,22 +1,30 @@
 # Track Creator V2 — living implementation plan
 
-Status: **STAGE 1 FEEL-LOCKED IN-GAME (his drive 2026-12-01, build 0.9.0.2164).**
-Drive verdict: constant-radius C-shaped arcs, no S, anchors visible — the
-**reflection direction rule is the D4 law** (new anchor dir = arrival dir
-reflected about the chord; a single arc's chord bisects its tangents, equal
-half-sweeps). POC 3 PASSED IN FEEL (90° corners read as one constant arc;
-the minimal dir=chord reading is RETIRED — it over-rotated 50%: phi1 =
-−1.5·a0, phi2 = +0.5·a0). Also in 2164: refused-apply logging (Info level),
-anchor viz (orange spheres + 3 m direction needles). History: 2157 Stage A
-skeleton → 2158 review-1 fixes (deleg_1e2fe556 GO, port bit-identical to POC
-over 200k differential cases) → 2160 Stage 1 draft (commit 29f3646) → 2161
-review-2 fixes (deleg_385a3fa7 GO: ground-snap on commit, Sprint = interpolated
-mode, lattice invariant guard, teardown clears) → 2162 invariant-formula hotfix
-(off-by-a-span killed the V2 flag at start commit — his report: "all visuals
-disappear"). KNOWN OPEN: pitch floor (no minimum span length — a short click
-with turn commits a sub-3 m hook), POC 1 (Z re-derivation, his drive) and POC 4
-(RebuildRouteInfo timing) both need the game open, Stage 2 = drag editing +
-circuit closure, Stage 3 = save/load/format. This file is the working plan and
+Status: **STAGE 2a (ANCHOR DRAG) FEEL-LOCKED IN-GAME (his drive 2026-12-01,
+build 0.9.0.2167).** His verdict: the live-turning needle lines the arcs up,
+refused drags go red and don't apply — "feels intended". History: Stage 1
+feel-locked at 2164 (constant-arc reflection rule, POC 3 passed); drag landed
+2165 (pure-freeze law) → his drive amended it 2166 (dragged anchor's direction
+re-derives live, neighbours frozen) → dsflash review `deleg_2de2859c` findings
+folded in 2167 (lost-edge watchdog, stale-latch clears in all exits, refused
+release reverts before any write, outbound boundary node never rewritten, XY
+pitch floor). Stage 2 remaining: circuit closure (final span snapping to node
+0 when aimed within one span — a lattice span can't be partial, V1's <2 m test
+never fires). Stage 3: save/load/format + ExpandRoute + glm-designed test
+ceremony. POC 1 (Z re-derivation) still needs his drive. Known drive-time
+observations (not defects): 2 m snap ceiling tunnels ridges higher than the
+interpolated line; preview ray hits props, commit snaps to map. Stage-1 detail
+(drive 2026-12-01, build 2164): constant-radius C-shaped arcs, no S; the
+**reflection direction rule is the D4 law at creation** (new anchor dir =
+arrival dir reflected about the chord; a single arc's chord bisects its
+tangents, equal half-sweeps); POC 3 passed in feel; the minimal dir=chord
+reading is RETIRED (it over-rotated 50%: phi1 = −1.5·a0, phi2 = +0.5·a0).
+Build-line history: 2157 Stage A skeleton → 2158 review-1 fixes (deleg_1e2fe556
+GO, port bit-identical to POC over 200k differential cases) → 2160 Stage 1
+draft (commit 29f3646) → 2161 review-2 fixes (deleg_385a3fa7 GO: ground-snap on
+commit, Sprint = interpolated mode, lattice invariant guard) → 2162
+invariant-formula hotfix (off-by-a-span killed the V2 flag at start commit —
+his report: "all visuals disappear"). This file is the working plan and
 is KEPT CURRENT as work proceeds (his ruling 2026-12-01): every landed item
 gets its status line here, nothing is claimed done before it is verified.
 
@@ -116,7 +124,35 @@ Marker budget guard: preview draws one sphere per node (TrackCreator.cs:187) —
 paint tenths by COLOUR, not extra markers; log markers/frame on the heaviest
 draw path; thin the spine to every 2nd–3rd node if it shows.
 
-## Stage 2 — anchor editing
+## Stage 2 rulings — his go on my picks, 2026-12-01 (NOTE: revisit if the drive disagrees)
+
+1. **Drag direction law — AMENDED BY HIS DRIVE 2026-12-01** (first pass was pure
+   freeze per pre-hook deleg_c588d620; he could not line up arcs): the DRAGGED
+   anchor's direction re-derives live by the creation law (reflection of the
+   previous anchor's frozen direction about the new chord — the needle turns while
+   dragging, the inbound span stays a constant arc). Neighbours' directions stay
+   frozen (ruling 12's no-cascade holds: moving them would break G1 with the span
+   behind and restart the measured ±45° tail wobble). Still exactly two flanking
+   spans. Revert restores the original direction.
+2. **Grab-vs-apply = click-on-sphere grabs, click-on-ground applies**, with a 4 m
+   minimum-span pitch floor: any anchor within the 3 m XY grab radius on Attack press →
+   drag (release without moving = no-op, the safety valve for accidental grabs);
+   otherwise ≥ 4 m from the last anchor → apply; < 4 m → refused "too short" (also
+   kills the sub-3 m hook bug). Trade-off accepted: while extending the route, a click
+   that lands within 3 m of an OLD anchor steals the apply into a grab — recoverable
+   (release without moving = nothing happens), radius is a drive knob.
+3. **No apex rebuild ever in V2** (quarantine consequence, supersedes the old "apex
+   rebuild on release" wording): drag regenerates V2 geometry only; the apex/route-info
+   pass enters at Stage 3, on V2's own terms, with his OK for any shared file.
+4. Knobs (grab radius 3 m, min span 4 m) are in-code constants for the drive; ini
+   KeySpecs (the SettingsRepair one-liner shape) only after values settle.
+5. Edge laws from the pre-hook, all adopted: release is seen even on ray-miss frames;
+   freecam-off mid-drag reverts; undo unreachable mid-drag; widths untouched on
+   write-back; boundary node never rewritten (per-span write of nodes 1..10 only);
+   < 1 cm move = no commit (kills float drift); snapping on commit only, drag preview
+   uses interpolated Z (per-node raycast during drag would be the POC 4 wall).
+
+## Stage 2 — anchor editing (original plan text, amended by the rulings above)
 
 Point-drag: grab nearest-anchor (crosshair ray, D3), regenerate exactly the two
 flanking spans, apex rebuild ON RELEASE only. The drag architecture depends on
