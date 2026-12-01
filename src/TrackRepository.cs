@@ -22,19 +22,36 @@ namespace ARS
             XmlDocument document = Load(path);
             XmlNodeList points = document.SelectNodes("//Route/Point");
             int count = points.Count;
-            if (count == 0) return null;
 
             List<Vector3> positions = new List<Vector3>(count);
             List<float> widths = new List<float>(count);
-            foreach (XmlElement e in points)
+
+            if (count == 0)
             {
-                float x = 0f, y = 0f, z = 0f, w = 10f;
-                float.TryParse(e.SelectSingleNode("X")?.InnerText, NumberStyles.Float, CultureInfo.InvariantCulture, out x);
-                float.TryParse(e.SelectSingleNode("Y")?.InnerText, NumberStyles.Float, CultureInfo.InvariantCulture, out y);
-                float.TryParse(e.SelectSingleNode("Z")?.InnerText, NumberStyles.Float, CultureInfo.InvariantCulture, out z);
-                float.TryParse(e.SelectSingleNode("Wide")?.InnerText, NumberStyles.Float, CultureInfo.InvariantCulture, out w);
-                positions.Add(new Vector3(x, y, z));
-                widths.Add(w);
+                // V2 file: anchors, not points. Expand through the SAME entry the loader
+                // uses, so this menu path reads the identical ~1 m lattice and the ±5-node
+                // heading window means ±5 m here too (his expand-then-hand-over ruling).
+                XmlNodeList anchors = document.SelectNodes("//Route/Anchor");
+                if (anchors == null || anchors.Count < 2) return null;
+                XmlNode dataNode = document.SelectSingleNode("Data");
+                XmlAttribute versionAttr = dataNode == null ? null : dataNode.Attributes["Version"];
+                if (versionAttr == null || versionAttr.InnerText != "2") return null;
+                if (!TrackLoader.ExpandRouteForStartInfo(anchors, out positions, out widths)) return null;
+                count = positions.Count;
+                if (count == 0) return null;
+            }
+            else
+            {
+                foreach (XmlElement e in points)
+                {
+                    float x = 0f, y = 0f, z = 0f, w = 10f;
+                    float.TryParse(e.SelectSingleNode("X")?.InnerText, NumberStyles.Float, CultureInfo.InvariantCulture, out x);
+                    float.TryParse(e.SelectSingleNode("Y")?.InnerText, NumberStyles.Float, CultureInfo.InvariantCulture, out y);
+                    float.TryParse(e.SelectSingleNode("Z")?.InnerText, NumberStyles.Float, CultureInfo.InvariantCulture, out z);
+                    float.TryParse(e.SelectSingleNode("Wide")?.InnerText, NumberStyles.Float, CultureInfo.InvariantCulture, out w);
+                    positions.Add(new Vector3(x, y, z));
+                    widths.Add(w);
+                }
             }
 
             bool isCircuit = positions[0].DistanceTo(positions[count - 1]) <= 20f;

@@ -1,19 +1,23 @@
 # Track Creator V2 — living implementation plan
 
-Status: **STAGE 2a (ANCHOR DRAG) FEEL-LOCKED IN-GAME (his drive 2026-12-01,
-build 0.9.0.2167).** His verdict: the live-turning needle lines the arcs up,
-refused drags go red and don't apply — "feels intended". History: Stage 1
-feel-locked at 2164 (constant-arc reflection rule, POC 3 passed); drag landed
-2165 (pure-freeze law) → his drive amended it 2166 (dragged anchor's direction
-re-derives live, neighbours frozen) → dsflash review `deleg_2de2859c` findings
-folded in 2167 (lost-edge watchdog, stale-latch clears in all exits, refused
-release reverts before any write, outbound boundary node never rewritten, XY
-pitch floor). Stage 2 remaining: circuit closure (final span snapping to node
-0 when aimed within one span — a lattice span can't be partial, V1's <2 m test
-never fires). Stage 3: save/load/format + ExpandRoute + glm-designed test
-ceremony. POC 1 (Z re-derivation) still needs his drive. Known drive-time
-observations (not defects): 2 m snap ceiling tunnels ridges higher than the
-interpolated line; preview ray hits props, commit snaps to map. Stage-1 detail
+Status: **STAGE 2 COMPLETE AND FEEL-LOCKED (his drives 2026-12-01): anchor
+drag at 2167, circuit closure + whole-route spine at 0.9.0.2171 — his
+verdict "all works as intended". NO SAVING YET: V2 routes live only in the
+session; Save Track refuses until Stage 3.** Stage 2b
+rulings (pre-hook deleg_89e6e738 R1-R6 + review deleg_aead4e5c F1-F6, all
+folded at 2171): phantom-anchor model (last anchor = anchor 0's twin →
+lattice invariant holds with no special cases); closure zone = aim within
+10 m XY of the start AND ≥ 4 anchors (two real spans — the disc cannot
+swallow the second apply); closing chord floor = 2× min span (8 m — no
+hairpin rings); seam node PINNED to anchor 0 after snap (under-bridge law);
+closed state = explicit bool, cleared in every exit; a closed ring IS
+draggable (seam grabs anchor 0 — the phantom is skipped in grab search);
+dragging anchor 0 on a closed ring mirrors the phantom live and regenerates
+the closing span (refused → full revert incl. seam); Aim on a closed ring
+removes the closing span, Aim on an open route works everywhere including
+inside the closure disc. Stage 3 next: save/load/format + ExpandRoute
+(shared-file question = his call) + glm-designed test ceremony. POC 1 (Z
+re-derivation) still needs his drive. Stage-1 detail
 (drive 2026-12-01, build 2164): constant-radius C-shaped arcs, no S; the
 **reflection direction rule is the D4 law at creation** (new anchor dir =
 arrival dir reflected about the chord; a single arc's chord bisects its
@@ -151,6 +155,24 @@ draw path; thin the spine to every 2nd–3rd node if it shows.
    write-back; boundary node never rewritten (per-span write of nodes 1..10 only);
    < 1 cm move = no commit (kills float drift); snapping on commit only, drag preview
    uses interpolated Z (per-node raycast during drag would be the POC 4 wall).
+6. **Verticality law (his drive 2026-12-01, build 2172): direction derivation reflects
+   in the HORIZONTAL plane only; the vertical component is the road grade between the
+   past anchor and this one (rise over run).** A 3D reflection mirrors the previous
+   grade about the chord and oscillates up/down forever — the grade samples the
+   terrain point-to-point and always stabilises. One derivation helper
+   (DeriveV2Direction) serves creation and drag.
+7. **LATTICE AMENDMENT (his ruling 2026-12-01, "go"): variable nodes per span —
+   N = max(4, round(span arc length)), pitch = L/N ≈ 1 m ± 5%.** Supersedes the
+   fixed-10 ruling: the AI consumers are node-count-based and expect ~1 m
+   node-to-node (V1 semantics), and anchor spacing was already decoupled from 10 m.
+   The index-stable lattice (anchor k = node 10k) DIES: RouteNodes = derived cache,
+   count = 1 + Σ N_span, each N derived deterministically from its span length
+   (no extra storage — the minimum-storage law survives). Costs accepted: drag
+   commits become list surgery (flanking spans may change node count → the committed
+   tail shifts indices; node VALUES and snapped Zs untouched, widths re-keyed);
+   the invariant guard re-solves all spans to compute the expected count (arithmetic,
+   trivial per tick). Even redivision holds with variable N (rounding remainder
+   dilutes across N nodes). Anchors + directions stay the file format for Stage 3.
 
 ## Stage 2 — anchor editing (original plan text, amended by the rulings above)
 
@@ -163,7 +185,22 @@ primitives). Circuit closure: final span snaps onto node 0 when the aim is withi
 one span (a lattice span can't be partial, so V1's <2 m test would never fire).
 Soft-lattice gate: log per-span pitch at save; refuse or auto-split spans > ~15 m.
 
+**Ruling 7 update for this section: the soft-lattice gate is DISSOLVED.** With N =
+max(4, round(span length)) the pitch is ~1 m by construction, so long spans no longer
+produce coarse nodes — a 100 m span carries 100 nodes. Nothing to gate at save beyond
+the existing 200-node cap (→ ≈200 m max span; the creator refuses beyond it).
+
 ## Stage 3 — save/load against the frozen law
+
+**HIS RULING 2026-12-01 (closes the quarantine question): expand-then-hand-over.**
+`ExpandRoute` runs FIRST and hands the downstream pipeline a V1-shaped dense
+`RouteNodes` + `NodeHalfWidths`; the game cannot tell V1 from V2 and computes both
+identically (corner analyser, `GenerateRouteInfo`, grid, AI learners all blind to
+provenance). Consequence: the expander belongs in the SHARED load path — option (A)
+— one law, three callers, no V2-only fork. V2 is a creator-side concept only; the
+quarantine is satisfied at the data boundary rather than by code separation. V1
+stays unable to misread a V2 file because `<Data Version="2">` is refused by the
+V1 parser before any node is read.
 
 - Format: sparse anchors (`Version="2"` root attribute; REFUSE unknown Version with
   a player notification — fall-through would parse 10× fewer points as dense).

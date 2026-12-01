@@ -105,6 +105,55 @@ namespace ARS
             List<XmlElement> routeNodes = new List<XmlElement>();
             foreach (XmlElement e in r.SelectNodes("Route/Point")) routeNodes.Add(e);
 
+            // V2 file: the anchors are the author's intent; ExpandRoute derives the dense
+            // lattice the rest of the game consumes, so every downstream system (corners,
+            // route info, grid, AI) sees a V1-shaped route and cannot tell them apart.
+            XmlNodeList anchorNodes = r.SelectNodes("Route/Anchor");
+            if (anchorNodes != null && anchorNodes.Count > 0)
+            {
+                XmlElement dataElement = r as XmlElement;
+                XmlAttribute versionAttr = dataElement == null ? null : dataElement.Attributes["Version"];
+                string version = versionAttr == null ? null : versionAttr.InnerText;
+                if (version == null || version != "2")
+                {
+                    ARS.Log(ARS.LogImportance.Error, "Track refused: sparse anchors with Version=" + (version ?? "absent") + " — only V2 files are expandable.");
+                    GTA.UI.Notify("~r~That track uses a route format this version cannot read.");
+                    return false;
+                }
+
+                if (!ExpandRouteToGameLists(anchorNodes, out string expandError))
+                {
+                    ARS.Log(ARS.LogImportance.Error, "Track refused: " + expandError);
+                    GTA.UI.Notify("~r~That track's route could not be expanded: " + expandError);
+                    return false;
+                }
+
+                RefreshRouteTopology();
+                DensifyRoute();
+
+                if (ARS.RouteNodes.Count < 6)
+                {
+                    ARS.Log(ARS.LogImportance.Error, "Track refused: " + ARS.RouteNodes.Count + " route nodes after expansion, six needed");
+                    GTA.UI.Notify("~r~That track has no usable route: six nodes minimum.");
+                    return false;
+                }
+
+                GenerateRouteInfo();
+                Script.Wait(1000);
+                ARS.Log(ARS.LogImportance.Info, "Loading props");
+                ars.SetLoadingPromptText("Loading props...");
+                SpawnStartGateFlares(ARS.RouteNodes, ARS.NodeHalfWidths, ARS.CurrentFile, ref ARS.IsPointToPoint, ARS.StartLineFlares);
+                if (ARS.CanWeUse(Game.Player.Character.CurrentVehicle))
+                {
+                    ARS.Log(ARS.LogImportance.Info, "Teleporting to track start");
+                    Vector3 startPos = ARS.RouteNodes[0];
+                    Game.Player.Character.CurrentVehicle.Position = startPos;
+                    Game.Player.Character.CurrentVehicle.PlaceOnGround();
+                    Game.Player.Character.CurrentVehicle.Heading = (ARS.RouteNodes[1] - ARS.RouteNodes[0]).ToHeading();
+                }
+                return true;
+            }
+
             if (ARS.DebugToggles[Options.ReverseRoute])
             {
                 routeNodes.Reverse();
@@ -922,6 +971,107 @@ namespace ARS
         const float BumpSeamMaxGrade = BumpMinDepartureGrade;
         const float BumpRiseGradeDrop = 0.01f;
         const float DensifyAboveMeters = 1.5f;
+
+        // ExpandRoute — ONE expansion entry (his ruling 2026-12-01: expand-then-hand-over).
+        // Parse the anchors, run every span through the SAME generator the creator commits
+        // with, and hand the pipeline a dense V1-shaped route. Load-time Z comes from the
+        // stored anchor Zs (no raycast budget here), so X/Y is bit-identical to authoring
+        // and Z interpolates the authored profile exactly. A refused span refuses the
+        // whole track — never a partial route.
+        static bool ExpandRoute(XmlNodeList anchors, out string error)
+        {
+            List<Vector3> positions, directions;
+            List<float> widths;
+            return ExpandAnchors(anchors, out positions, out directions, out widths, out error);
+        }
+
+        // Shared expander core: anchors -> dense positions + per-node widths. One law for
+        // the loader and the menu's start-info path; the caller decides what to do with it.
+        static bool ExpandAnchors(XmlNodeList anchors, out List<Vector3> positions, out List<Vector3> directions, out List<float> widths, out string error)
+        {
+            error = null;
+            positions = new List<Vector3>();
+            directions = new List<Vector3>();
+            widths = new List<float>();
+
+            foreach (XmlElement a in anchors)
+            {
+                positions.Add(new Vector3(ReadV2Float(a, "X"), ReadV2Float(a, "Y"), ReadV2Float(a, "Z")));
+                directions.Add(new Vector3(ReadV2Float(a, "DirX"), ReadV2Float(a, "DirY"), ReadV2Float(a, "DirZ")));
+                widths.Add(ReadV2Float(a, "Wide"));
+            }
+            if (positions.Count < 2) { error = "a route needs at least two anchors"; return false; }
+
+            List<Vector3> anchorPositions = positions;
+            List<Vector3> anchorDirections = directions;
+            List<float> anchorWidths = widths;
+
+            positions = new List<Vector3>();
+            widths = new List<float>();
+            Vector3[] buffer = new Vector3[BiarcGenerator.MaxNodes + 1];
+            positions.Add(anchorPositions[0]);
+            widths.Add(anchorWidths[0]);
+
+            for (int s = 0; s + 1 < anchorPositions.Count; s++)
+            {
+                BiarcSpan span = BiarcGenerator.Solve(anchorPositions[s], anchorDirections[s], anchorPositions[s + 1], anchorDirections[s + 1], buffer);
+                if (span.Status == BiarcSpanStatus.RefusedZeroChord || span.Status == BiarcSpanStatus.RefusedNoJoint)
+                {
+                    error = "span " + s + " refused (" + span.RefuseReason + ")";
+                    return false;
+                }
+                if (span.NodeCount > BiarcGenerator.MaxNodes || span.NodeCount <= 0)
+                {
+                    error = "span " + s + " is too long (" + span.TotalLength.ToString("0") + " m)";
+                    return false;
+                }
+                for (int i = 1; i <= span.NodeCount; i++)
+                {
+                    positions.Add(buffer[i]);
+                    widths.Add(anchorWidths[s]);
+                }
+            }
+
+            // the closing span's far anchor is the phantom: same position as anchor 0,
+            // so the last node must be anchor 0 exactly (the seam, not a re-solved copy)
+            if (anchorPositions.Count > 2 && anchorPositions[anchorPositions.Count - 1].DistanceTo(anchorPositions[0]) < 0.01f)
+                positions[positions.Count - 1] = anchorPositions[0];
+
+            return true;
+        }
+
+        // Entry for callers that only need positions/widths (the menu's start-info path).
+        public static bool ExpandRouteForStartInfo(XmlNodeList anchors, out List<Vector3> positions, out List<float> widths)
+        {
+            List<Vector3> directions;
+            string error;
+            return ExpandAnchors(anchors, out positions, out directions, out widths, out error);
+        }
+
+        // Loader entry: expand straight into the game's route lists.
+        static bool ExpandRouteToGameLists(XmlNodeList anchors, out string error)
+        {
+            List<Vector3> positions, directions;
+            List<float> widths;
+            if (!ExpandAnchors(anchors, out positions, out directions, out widths, out error)) return false;
+
+            ARS.RouteNodes.Clear();
+            ARS.NodeHalfWidths.Clear();
+            for (int i = 0; i < positions.Count; i++)
+            {
+                ARS.RouteNodes.Add(positions[i]);
+                ARS.NodeHalfWidths.Add(i, widths[i]);
+            }
+            return true;
+        }
+
+        static float ReadV2Float(XmlElement parent, string name)
+        {
+            XmlNode n = parent.SelectSingleNode(name);
+            if (n == null) return 0f;
+            float v;
+            return float.TryParse(n.InnerText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : 0f;
+        }
 
         static void DensifyRoute()
         {

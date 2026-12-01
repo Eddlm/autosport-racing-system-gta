@@ -1,10 +1,10 @@
 // V2 track creator: biarc spans from sparse anchors (docs/working/TRACK-CREATOR-V2-PLAN.md).
-// Stage 1 draft: place anchors, see one biarc, apply to the node lattice. No save, no
-// format, no load — his drives tune the feel (apply rhythm, controls, direction rule).
 // Laws: start line = first straight along camera forward (ruling 18); anchor direction
-// synthesized from point geometry, frozen at apply (D4); node Z interpolated along the
-// biarc between raycast anchor Zs (D1); single-span apply (D2); even 10-interval
-// redivision — the lattice is the law, the metre is emergent.
+// derived from point geometry — horizontal reflection + road-grade verticality (D4,
+// Stage 2 ruling 6); node Z interpolated along the biarc between raycast anchor Zs (D1);
+// single-span apply (D2); LATTICE (ruling 7): N = max(4, round(span length)) nodes per
+// span, ~1 m pitch — the lattice is a derived cache of the anchors, counts cached per
+// span so the invariant guard never reads live drag geometry.
 using GTA;
 using GTA.Math;
 using System;
@@ -18,12 +18,16 @@ namespace ARS
         public static bool UseV2Creator = false;
         static bool _v2RouteEditorActive = false;
 
-        // V2 author state: anchors + their frozen directions. Anchor k = RouteNodes[10k]
-        // (index-stable lattice); spans append nodes 10k+1..10k+10 on commit.
+        // V2 author state: anchors + their frozen directions. RouteNodes is the derived
+        // cache: node count = 1 + sum of per-span counts; anchor k's node sits at
+        // V2Base(k) = sum of the counts of the spans before k (ruling 7).
         List<Vector3> _v2Anchors = new List<Vector3>();
         List<Vector3> _v2AnchorDirs = new List<Vector3>();
-        Vector3[] _v2SpanNodes = new Vector3[BiarcGenerator.Intervals + 1];
-        Vector3[] _v2SpanNodesB = new Vector3[BiarcGenerator.Intervals + 1];
+        List<int> _v2SpanCounts = new List<int>();       // nodes in span s (anchor s -> s+1)
+        List<float> _v2SpanWidths = new List<float>();   // half-width the span was committed with
+        Vector3[] _v2SpanNodes = new Vector3[BiarcGenerator.MaxNodes + 1];
+        Vector3[] _v2SpanNodesB = new Vector3[BiarcGenerator.MaxNodes + 1];
+        List<Vector3> _v2SurgeryNodes = new List<Vector3>();   // reused insert buffer (commits only)
 
         // Stage 2 knobs (drive-tuned constants; ini KeySpecs once values settle).
         const float V2GrabRadius = 3f;        // metres, XY — click within this of an anchor grabs it
@@ -55,6 +59,8 @@ namespace ARS
             _routeSection.Clear();
             _v2Anchors.Clear();
             _v2AnchorDirs.Clear();
+            _v2SpanCounts.Clear();
+            _v2SpanWidths.Clear();
             _v2DragAnchor = -1;
             _v2CircuitClosed = false;
             TrackLoader.ClearRouteInfo();
@@ -76,14 +82,17 @@ namespace ARS
                 return;
             }
 
-            // lattice invariant: anchor k = node 10k, so RouteNodes.Count = (anchors-1)*10+1.
-            // A race or track load that replaced RouteNodes mid-draft breaks it — leave the
-            // loaded route alone and exit V2 editing instead of appending to a foreign lattice.
-            if (_v2Anchors.Count > 0 && RouteNodes.Count != (_v2Anchors.Count - 1) * BiarcGenerator.Intervals + 1)
+            // lattice invariant, from the CACHED counts only — live drag geometry never
+            // enters it (a moved anchor changes its span length, not its cached count).
+            // A race or track load that replaced RouteNodes mid-draft breaks it — leave
+            // the loaded route alone and exit V2 editing instead.
+            if (_v2Anchors.Count > 0 && RouteNodes.Count != V2ExpectedNodeCount())
             {
                 Log(LogImportance.Error, "V2 creator: the route changed underneath the draft (loaded track or race), so V2 editing ended.");
                 _v2Anchors.Clear();
                 _v2AnchorDirs.Clear();
+                _v2SpanCounts.Clear();
+                _v2SpanWidths.Clear();
                 _v2DragAnchor = -1;
                 _v2CircuitClosed = false;
                 _v2RouteEditorActive = false;
@@ -118,16 +127,24 @@ namespace ARS
             if (_v2CircuitClosed)
             {
                 DisplayHelpTextThisFrame("V2 circuit ~g~closed~w~. Hold ~b~Attack~w~ on a sphere to drag it — dragging the start moves the seam too. ~b~Aim~w~ removes the closing span.");
-                if (Game.IsControlJustPressed(2, Control.Aim)) UndoV2Closure();
+                if (Game.IsControlJustPressed(2, Control.Aim)) { UndoV2Closure(); return; }
+                if (Game.IsControlJustPressed(2, Control.Attack))
+                {
+                    int grabK = NearestV2Anchor(ray.HitCoords);
+                    if (grabK >= 0) StartV2Drag(grabK);   // the phantom is skipped in NearestV2Anchor: the seam grabs anchor 0
+                }
                 return;
             }
 
-            // closure zone: aim within one span of the start offers the closing arc —
-            // but only once a real span exists (>= 3 anchors), so the disc never covers
-            // the first turn's aiming area
+            // undo works everywhere on an open route, including inside the closure disc
+            if (Game.IsControlJustPressed(2, Control.Aim)) { UndoV2Span(); return; }
+
+            // closure zone: aim within one span of the start offers the closing arc — but
+            // only once two real spans exist (>= 4 anchors), so the disc cannot swallow the
+            // second apply near the start line (pre-hook R4 + review F2)
             float closeX = ray.HitCoords.X - _v2Anchors[0].X;
             float closeY = ray.HitCoords.Y - _v2Anchors[0].Y;
-            bool closureZone = _v2Anchors.Count >= 3
+            bool closureZone = _v2Anchors.Count >= 4
                 && (closeX * closeX + closeY * closeY) < V2ClosureRadius * V2ClosureRadius;
 
             if (closureZone)
@@ -135,8 +152,11 @@ namespace ARS
                 Vector3 closeFrom = _v2Anchors[_v2Anchors.Count - 1];
                 Vector3 closeFromDir = _v2AnchorDirs[_v2AnchorDirs.Count - 1];
                 BiarcSpan closing = BiarcGenerator.Solve(closeFrom, closeFromDir, _v2Anchors[0], _v2AnchorDirs[0], _v2SpanNodes);
-                bool closingRefused = V2Refused(closing);
-                DrawV2BufferLines(_v2SpanNodes, closingRefused ? Color.Red : Color.Green);
+                bool closingRefused = !V2SpanOk(closing);
+                if (closingRefused)
+                    DrawLine(closeFrom + new Vector3(0, 0, 0.2f), _v2Anchors[0] + new Vector3(0, 0, 0.2f), Color.Red);   // refused Solve leaves the buffer stale — draw the intent, not the leftovers
+                else
+                    DrawV2BufferLines(_v2SpanNodes, closing.NodeCount, Color.Green);
 
                 DisplayHelpTextThisFrame("Close the circuit: ~g~Attack~w~ seals the ring onto the start line.");
 
@@ -154,9 +174,10 @@ namespace ARS
                     float chordX = closeFrom.X - _v2Anchors[0].X;
                     float chordY = closeFrom.Y - _v2Anchors[0].Y;
                     float closingChord = (float)Math.Sqrt(chordX * chordX + chordY * chordY);
-                    if (closingChord < V2MinSpanMeters)
+                    float minRingMeters = 2f * V2MinSpanMeters;   // a closing chord must span two spans' worth, or the ring is a hairpin
+                    if (closingChord < minRingMeters)
                     {
-                        UI.Notify("~r~V2 closure too short: " + closingChord.ToString("0.0") + " m — drag an anchor further out first.");
+                        UI.Notify("~r~V2 closure too short: " + closingChord.ToString("0.0") + " m < " + minRingMeters + " m — drag an anchor further out first.");
                         return;
                     }
                     CommitV2Closure(closing);
@@ -168,8 +189,6 @@ namespace ARS
                 ? "V2 creator: aim where the next ~b~anchor~w~ goes, press ~b~Attack~w~ to apply one span. ~n~Hold ~b~Attack~w~ on a sphere to drag it. ~b~Aim~w~ deletes the last span."
                 : "V2 creator: ~b~Attack~w~ applies the shown span. ~n~Hold ~b~Attack~w~ on a sphere to drag it. ~b~Aim~w~ deletes the last span.");
 
-            if (Game.IsControlJustPressed(2, Control.Aim)) { UndoV2Span(); return; }
-
             Vector3 lastAnchor = _v2Anchors[_v2Anchors.Count - 1];
             Vector3 lastDir = _v2AnchorDirs[_v2AnchorDirs.Count - 1];
             // Constant-arc law (the S-bisector fix): a single circular arc's chord bisects
@@ -177,12 +196,14 @@ namespace ARS
             // about the chord. Both half-arcs then carry equal sweep — a constant, monotone
             // turn. Pure point geometry (D4), creation only: a DRAG freezes directions
             // (ruling 12 — the reflection is a chained recurrence and would wobble the tail).
-            Vector3 chordDir = (ray.HitCoords - lastAnchor).Normalized;
-            Vector3 newDir = (2f * Vector3.Dot(lastDir, chordDir) * chordDir) - lastDir;
+            // VERTICALITY (his drive 2026-12-01): the reflection runs in the HORIZONTAL plane
+            // only; the vertical component is the road grade from the past anchor to this
+            // one (rise over run, D1 point-geometry). A 3D reflection mirrors the previous
+            // grade and oscillates up/down forever instead of sampling the terrain.
+            Vector3 newDir = DeriveV2Direction(lastAnchor, lastDir, ray.HitCoords);
 
             BiarcSpan span = BiarcGenerator.Solve(lastAnchor, lastDir, ray.HitCoords, newDir, _v2SpanNodes);
-            bool refused = span.Status == BiarcSpanStatus.RefusedZeroChord || span.Status == BiarcSpanStatus.RefusedNoJoint
-                        || span.Status == BiarcSpanStatus.RefusedBadBuffer;
+            bool refused = !V2SpanOk(span);
 
             DrawV2SpanPreview(span, refused, ray.HitCoords);
 
@@ -222,6 +243,10 @@ namespace ARS
             float bestDist = V2GrabRadius;
             for (int k = 0; k < _v2Anchors.Count; k++)
             {
+                // on a closed circuit the phantom is anchor 0's twin at the same spot —
+                // skip it so the seam always grabs anchor 0 and a dragged seam can never
+                // desync the twin (review F3)
+                if (_v2CircuitClosed && k == _v2Anchors.Count - 1) continue;
                 float dx = _v2Anchors[k].X - hit.X;
                 float dy = _v2Anchors[k].Y - hit.Y;
                 float dist = (float)Math.Sqrt(dx * dx + dy * dy);
@@ -230,9 +255,73 @@ namespace ARS
             return best;
         }
 
+        // Direction law (D4, one derivation for creation and drag): reflect the previous
+        // anchor's direction about the chord in the HORIZONTAL plane (constant-arc law —
+        // it is a planar law), then set the vertical component to the road grade between
+        // the past anchor and this one (rise over run). The vertical NEVER comes from the
+        // reflection: mirroring the previous grade oscillates up/down without bound; the
+        // grade samples the terrain point-to-point and always stabilises.
+        Vector3 DeriveV2Direction(Vector3 pastAnchor, Vector3 pastDir, Vector3 here)
+        {
+            float chX = here.X - pastAnchor.X;
+            float chY = here.Y - pastAnchor.Y;
+            float run = (float)Math.Sqrt(chX * chX + chY * chY);
+
+            Vector3 pastHoriz = new Vector3(pastDir.X, pastDir.Y, 0f);
+            if (pastHoriz.LengthSquared() > 1e-12f) pastHoriz.Normalize();
+            Vector3 chordHoriz = new Vector3(chX, chY, 0f);
+            if (chordHoriz.LengthSquared() > 1e-12f) chordHoriz.Normalize();
+
+            Vector3 reflected = (2f * Vector3.Dot(pastHoriz, chordHoriz) * chordHoriz) - pastHoriz;
+            float grade = run > 0.01f ? (here.Z - pastAnchor.Z) / run : 0f;
+            return Vector3.Normalize(new Vector3(reflected.X, reflected.Y, grade));
+        }
+
         static bool V2Refused(BiarcSpan span)
         {
-            return span.Status == BiarcSpanStatus.RefusedZeroChord || span.Status == BiarcSpanStatus.RefusedNoJoint || span.Status == BiarcSpanStatus.RefusedBadBuffer;
+            return span.Status == BiarcSpanStatus.RefusedZeroChord || span.Status == BiarcSpanStatus.RefusedNoJoint;
+        }
+
+        // A span is usable when it solves AND its node count fits the authoring cap —
+        // an over-long span would overflow every buffer, so it refuses like bad geometry.
+        static bool V2SpanOk(BiarcSpan span)
+        {
+            return !V2Refused(span) && span.NodeCount > 0 && span.NodeCount <= BiarcGenerator.MaxNodes;
+        }
+
+        // Node index of anchor s: 0 for the start, then the running sum of span counts.
+        int V2Base(int anchorIndex)
+        {
+            int b = 0;
+            for (int s = 0; s < anchorIndex; s++) b += _v2SpanCounts[s];
+            return b;
+        }
+
+        // The lattice count law: 1 + sum of per-span counts. CACHED counts only — the
+        // guard must never re-solve live geometry (a drag would desync it mid-tick).
+        int V2ExpectedNodeCount()
+        {
+            int total = 1;
+            for (int s = 0; s < _v2SpanCounts.Count; s++) total += _v2SpanCounts[s];
+            return total;
+        }
+
+        // Widths are a derived cache too: rebuilt from the per-span width the same way
+        // the nodes derive from the anchors. Key 0 always exists (grid paths read it).
+        void RebuildV2Widths()
+        {
+            NodeHalfWidths.Clear();
+            if (_v2SpanWidths.Count == 0) return;
+            NodeHalfWidths[0] = _v2SpanWidths[0];
+            int idx = 0;
+            for (int s = 0; s < _v2SpanCounts.Count; s++)
+            {
+                for (int i = 1; i <= _v2SpanCounts[s]; i++)
+                {
+                    idx++;
+                    NodeHalfWidths[idx] = _v2SpanWidths[s];
+                }
+            }
         }
 
         void StartV2Drag(int k)
@@ -244,12 +333,9 @@ namespace ARS
 
         // Live drag: the anchor follows the ground hit while Attack is held; the two
         // flanking spans re-solve every frame into the preview buffers. The DRAGGED
-        // anchor's direction re-derives live by the creation law (reflection of the
-        // previous anchor's frozen direction about the new chord) so the inbound span
-        // stays a constant arc — his drive verdict 2026-12-01, amending the pure freeze.
-        // Neighbours' directions stay frozen (moving them would break G1 with the span
-        // behind and cascade). No apex rebuild ever; preview uses interpolated Z only —
-        // snapping happens once, on commit.
+        // anchor's direction re-derives live by the creation law (horizontal reflection +
+        // grade). Neighbours' directions stay frozen. No apex rebuild ever; preview uses
+        // interpolated Z only — snapping happens once, on commit.
         void UpdateV2Drag(Vector3 target)
         {
             int k = _v2DragAnchor;
@@ -257,32 +343,30 @@ namespace ARS
 
             if (k >= 1)
             {
-                Vector3 chordDir = (_v2Anchors[k] - _v2Anchors[k - 1]).Normalized;
-                _v2AnchorDirs[k] = (2f * Vector3.Dot(_v2AnchorDirs[k - 1], chordDir) * chordDir) - _v2AnchorDirs[k - 1];
+                _v2AnchorDirs[k] = DeriveV2Direction(_v2Anchors[k - 1], _v2AnchorDirs[k - 1], _v2Anchors[k]);
             }   // anchor 0 keeps its camera-forward law — no previous anchor to reflect from
 
-            bool okA = true, okB = true;
-            if (k >= 1)
-                okA = !V2Refused(BiarcGenerator.Solve(_v2Anchors[k - 1], _v2AnchorDirs[k - 1], _v2Anchors[k], _v2AnchorDirs[k], _v2SpanNodes));
-            if (k + 1 < _v2Anchors.Count)
-                okB = !V2Refused(BiarcGenerator.Solve(_v2Anchors[k], _v2AnchorDirs[k], _v2Anchors[k + 1], _v2AnchorDirs[k + 1], _v2SpanNodesB));
+            BiarcSpan spanA = new BiarcSpan(), spanB = new BiarcSpan(), spanC = new BiarcSpan();
+            bool okA = true, okB = true, okC = true;
+            if (k >= 1) { spanA = BiarcGenerator.Solve(_v2Anchors[k - 1], _v2AnchorDirs[k - 1], _v2Anchors[k], _v2AnchorDirs[k], _v2SpanNodes); okA = V2SpanOk(spanA); }
+            if (k + 1 < _v2Anchors.Count) { spanB = BiarcGenerator.Solve(_v2Anchors[k], _v2AnchorDirs[k], _v2Anchors[k + 1], _v2AnchorDirs[k + 1], _v2SpanNodesB); okB = V2SpanOk(spanB); }
 
             // dragging the start anchor on a closed circuit moves the seam: the phantom
             // mirrors anchor 0 live and the closing span previews in the free inbound buffer
-            bool okC = true;
             if (k == 0 && _v2CircuitClosed)
             {
                 int last = _v2Anchors.Count - 1;
                 _v2Anchors[last] = _v2Anchors[0];
                 _v2AnchorDirs[last] = _v2AnchorDirs[0];
-                okC = !V2Refused(BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodes));
+                spanC = BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodes);
+                okC = V2SpanOk(spanC);
             }
 
             DrawV2Anchors();
             DrawV2RouteSpine();
-            if (k >= 1) DrawV2BufferLines(_v2SpanNodes, okA ? Color.Yellow : Color.Red);
-            if (k + 1 < _v2Anchors.Count) DrawV2BufferLines(_v2SpanNodesB, okB ? Color.Yellow : Color.Red);
-            if (k == 0 && _v2CircuitClosed) DrawV2BufferLines(_v2SpanNodes, okC ? Color.Yellow : Color.Red);
+            if (k >= 1) DrawV2SpanPreview2(spanA, _v2SpanNodes, _v2Anchors[k - 1], _v2Anchors[k], okA);
+            if (k + 1 < _v2Anchors.Count) DrawV2SpanPreview2(spanB, _v2SpanNodesB, _v2Anchors[k], _v2Anchors[k + 1], okB);
+            if (k == 0 && _v2CircuitClosed) DrawV2SpanPreview2(spanC, _v2SpanNodes, _v2Anchors[_v2Anchors.Count - 2], _v2Anchors[0], okC);
 
             // release edge, with the lost-edge watchdog: if the release frame was consumed
             // (frame hitch, press-and-release in one sample) Attack reads as not pressed —
@@ -291,10 +375,21 @@ namespace ARS
                 EndV2Drag();
         }
 
-        // Release: evaluate everything, THEN write — a lattice node is never touched unless
-        // both flanking spans solve. Boundary nodes are never rewritten (anchors own them):
-        // the inbound write covers nodes 1..10 (node 10k IS the dragged anchor), the outbound
-        // write stops at node 9 (node 10(k+1) belongs to the untouched anchor k+1).
+        // Drag preview for one span: the solved buffer when usable (yellow), the red
+        // intent line between its anchors when refused (a refused Solve leaves the buffer
+        // stale — never draw the leftovers).
+        void DrawV2SpanPreview2(BiarcSpan span, Vector3[] buffer, Vector3 fromAnchor, Vector3 toAnchor, bool ok)
+        {
+            if (!ok) { DrawLine(fromAnchor + new Vector3(0, 0, 0.2f), toAnchor + new Vector3(0, 0, 0.2f), Color.Red); return; }
+            DrawV2BufferLines(buffer, span.NodeCount, Color.Yellow);
+        }
+
+        // Release: evaluate everything, THEN write — the lattice is never touched unless
+        // every affected span solves. Surgery keeps the prefix through anchor k-1
+        // INCLUSIVE, inserts the regenerated flanking spans (each minus the far boundary
+        // node the untouched anchor owns), and leaves the committed tail in place;
+        // counts and widths rebuild from the caches. Tail regions are surgically replaced
+        // FIRST so earlier indices stay valid.
         void EndV2Drag()
         {
             int k = _v2DragAnchor;
@@ -304,47 +399,17 @@ namespace ARS
             float moved = _v2Anchors[k].DistanceTo(_v2DragOriginalPos);
             if (moved < V2DragCommitEpsilon)
             {
-                _v2Anchors[k] = _v2DragOriginalPos;
-                _v2AnchorDirs[k] = _v2DragOriginalDir;
+                RevertV2Drag(k);
                 return;
             }
 
-            // both flanking spans re-solved from the final state, checked before any write;
-            // on a closed circuit a start-anchor drag also re-checks the closing span
-            bool okA = true, okB = true;
-            if (k >= 1)
-                okA = !V2Refused(BiarcGenerator.Solve(_v2Anchors[k - 1], _v2AnchorDirs[k - 1], _v2Anchors[k], _v2AnchorDirs[k], _v2SpanNodes));
-            if (k + 1 < _v2Anchors.Count)
-                okB = !V2Refused(BiarcGenerator.Solve(_v2Anchors[k], _v2AnchorDirs[k], _v2Anchors[k + 1], _v2AnchorDirs[k + 1], _v2SpanNodesB));
-            bool okC = true;
-            if (k == 0 && _v2CircuitClosed)
-            {
-                int last = _v2Anchors.Count - 1;
-                _v2Anchors[last] = _v2Anchors[0];
-                _v2AnchorDirs[last] = _v2AnchorDirs[0];
-                okC = !V2Refused(BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodesB));
-            }
-            if (!okA || !okB || !okC)
-            {
-                UI.Notify("~r~V2 drag refused: the moved anchor breaks a flanking span — it snapped back.");
-                Log(LogImportance.Info, "V2 drag refused at release (anchor " + k + " moved " + moved.ToString("0.0") + " m) — reverted.");
-                _v2Anchors[k] = _v2DragOriginalPos;
-                _v2AnchorDirs[k] = _v2DragOriginalDir;
-                if (k == 0 && _v2CircuitClosed)
-                {
-                    int last = _v2Anchors.Count - 1;
-                    _v2Anchors[last] = _v2Anchors[0];
-                    _v2AnchorDirs[last] = _v2AnchorDirs[0];
-                }
-                return;
-            }
-
-            if (k >= 1)
-            {
-                SnapV2BufferRange(_v2SpanNodes, 1, BiarcGenerator.Intervals);
-                _v2Anchors[k] = _v2SpanNodes[BiarcGenerator.Intervals];   // the dragged anchor snaps with its inbound span
-                WriteV2SpanNodes((k - 1) * BiarcGenerator.Intervals, _v2SpanNodes, BiarcGenerator.Intervals);
-            }
+            // solve everything from the final state; nothing is written until all checks pass
+            bool hasA = k >= 1;
+            bool hasB = k + 1 < _v2Anchors.Count;
+            bool hasC = k == 0 && _v2CircuitClosed;   // the closing span, which starts at the seam
+            BiarcSpan spanA = new BiarcSpan(), spanB = new BiarcSpan(), spanC = new BiarcSpan();
+            if (hasA)
+                spanA = BiarcGenerator.Solve(_v2Anchors[k - 1], _v2AnchorDirs[k - 1], _v2Anchors[k], _v2AnchorDirs[k], _v2SpanNodes);
             else
             {
                 // the start anchor owns no inbound span: snap the anchor itself
@@ -353,33 +418,109 @@ namespace ARS
                     RaycastResult toGround = World.Raycast(_v2Anchors[0] + new Vector3(0, 0, 2f), _v2Anchors[0] + (Vector3.WorldDown * 30f), IntersectOptions.Map);
                     if (toGround.DitHitAnything) _v2Anchors[0] = new Vector3(_v2Anchors[0].X, _v2Anchors[0].Y, toGround.HitCoords.Z);
                 }
-                RouteNodes[0] = _v2Anchors[0];   // anchor 0 owns lattice node 0
-
-                if (_v2CircuitClosed)
+                if (hasC)
                 {
-                    // the seam moves with the start anchor: phantom mirrors it, the closing
-                    // span re-solves and its nodes are rewritten (nodes 1..9; the seam node
-                    // itself is pinned to the anchor, never snapped)
+                    // mirror the phantom before solving the closing span
                     int last = _v2Anchors.Count - 1;
                     _v2Anchors[last] = _v2Anchors[0];
                     _v2AnchorDirs[last] = _v2AnchorDirs[0];
-                    BiarcSpan closing = BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodesB);
-                    SnapV2BufferRange(_v2SpanNodesB, 1, BiarcGenerator.Intervals - 1);
-                    WriteV2SpanNodes((last - 1) * BiarcGenerator.Intervals, _v2SpanNodesB, BiarcGenerator.Intervals - 1);
-                    RouteNodes[RouteNodes.Count - 1] = _v2Anchors[0];   // the phantom's seam node
-                    LogV2Span(closing, "closure seam (start drag)");
                 }
             }
-            if (k + 1 < _v2Anchors.Count)
+
+            if (hasA)
             {
-                // anchor k's Z may have moved in the inbound snap — re-solve the outbound
-                // span from the committed anchor so both spans carry exact Zs; node 10 is
-                // anchor k+1's own boundary node and is deliberately NOT written
-                BiarcSpan spanB = BiarcGenerator.Solve(_v2Anchors[k], _v2AnchorDirs[k], _v2Anchors[k + 1], _v2AnchorDirs[k + 1], _v2SpanNodesB);
-                SnapV2BufferRange(_v2SpanNodesB, 1, BiarcGenerator.Intervals - 1);
-                WriteV2SpanNodes(k * BiarcGenerator.Intervals, _v2SpanNodesB, BiarcGenerator.Intervals - 1);
+                SnapV2BufferRange(_v2SpanNodes, 1, spanA.NodeCount);
+                _v2Anchors[k] = _v2SpanNodes[spanA.NodeCount];   // the dragged anchor snaps with its inbound span
             }
+            if (hasB)
+            {
+                // the outbound span re-solves from the committed (snapped) anchor so both carry exact Zs;
+                // its far boundary node belongs to the untouched anchor k+1 and is never inserted
+                spanB = BiarcGenerator.Solve(_v2Anchors[k], _v2AnchorDirs[k], _v2Anchors[k + 1], _v2AnchorDirs[k + 1], _v2SpanNodesB);
+                SnapV2BufferRange(_v2SpanNodesB, 1, spanB.NodeCount - 1);
+            }
+            if (hasC)
+            {
+                int last = _v2Anchors.Count - 1;
+                spanC = BiarcGenerator.Solve(_v2Anchors[last - 1], _v2AnchorDirs[last - 1], _v2Anchors[last], _v2AnchorDirs[last], _v2SpanNodesB);
+                SnapV2BufferRange(_v2SpanNodesB, 1, spanC.NodeCount - 1);
+            }
+
+            // checks: solvable, inside the node cap, and every affected span keeps the pitch floor
+            bool ok = (!hasA || V2SpanOk(spanA)) && (!hasB || V2SpanOk(spanB)) && (!hasC || V2SpanOk(spanC));
+            if (ok && hasA && V2ChordXY(_v2Anchors[k - 1], _v2Anchors[k]) < V2MinSpanMeters) ok = false;
+            if (ok && hasB && V2ChordXY(_v2Anchors[k], _v2Anchors[k + 1]) < V2MinSpanMeters) ok = false;
+            if (ok && hasC && V2ChordXY(_v2Anchors[_v2Anchors.Count - 2], _v2Anchors[_v2Anchors.Count - 1]) < V2MinSpanMeters) ok = false;
+            if (!ok)
+            {
+                UI.Notify("~r~V2 drag refused: the moved anchor breaks a flanking span — it snapped back.");
+                Log(LogImportance.Info, "V2 drag refused at release (anchor " + k + " moved " + moved.ToString("0.0") + " m) — reverted.");
+                RevertV2Drag(k);
+                return;
+            }
+
+            if (hasC)
+            {
+                int last = _v2Anchors.Count - 1;
+                _v2SurgeryNodes.Clear();
+                for (int i = 1; i <= spanC.NodeCount; i++) _v2SurgeryNodes.Add(_v2SpanNodesB[i]);   // includes the seam node; pinned to the anchor below
+                RouteNodes.RemoveRange(V2Base(last - 1) + 1, _v2SpanCounts[last - 1]);
+                RouteNodes.InsertRange(V2Base(last - 1) + 1, _v2SurgeryNodes);
+                _v2SpanCounts[last - 1] = spanC.NodeCount;
+                RouteNodes[RouteNodes.Count - 1] = _v2Anchors[0];   // the phantom's seam node, pinned
+            }
+            if (hasA)
+            {
+                int oldCount = _v2SpanCounts[k - 1] + (hasB ? _v2SpanCounts[k] : 0);
+                _v2SurgeryNodes.Clear();
+                for (int i = 1; i <= spanA.NodeCount; i++) _v2SurgeryNodes.Add(_v2SpanNodes[i]);
+                if (hasB)
+                    for (int i = 1; i <= spanB.NodeCount; i++) _v2SurgeryNodes.Add(_v2SpanNodesB[i]);   // includes anchor k+1's node; pinned below
+                RouteNodes.RemoveRange(V2Base(k - 1) + 1, oldCount);
+                RouteNodes.InsertRange(V2Base(k - 1) + 1, _v2SurgeryNodes);
+                _v2SpanCounts[k - 1] = spanA.NodeCount;
+                if (hasB)
+                {
+                    _v2SpanCounts[k] = spanB.NodeCount;
+                    RouteNodes[V2Base(k + 1)] = _v2Anchors[k + 1];   // the untouched anchor owns its node — never a re-solve's endpoint
+                }
+            }
+            else
+            {
+                RouteNodes[0] = _v2Anchors[0];   // anchor 0 owns lattice node 0 (its Solve node 0 is a reconstruction, never written)
+                if (hasB)
+                {
+                    _v2SurgeryNodes.Clear();
+                    for (int i = 1; i <= spanB.NodeCount; i++) _v2SurgeryNodes.Add(_v2SpanNodesB[i]);
+                    RouteNodes.RemoveRange(1, _v2SpanCounts[0]);
+                    RouteNodes.InsertRange(1, _v2SurgeryNodes);
+                    _v2SpanCounts[0] = spanB.NodeCount;
+                    RouteNodes[V2Base(1)] = _v2Anchors[1];   // anchor 1's node stays the anchor, not the solved endpoint
+                }
+            }
+
+            RebuildV2Widths();
             Log(LogImportance.Info, "V2 drag: anchor " + k + " moved " + moved.ToString("0.0") + " m, flanking spans regenerated.");
+        }
+
+        void RevertV2Drag(int k)
+        {
+            _v2Anchors[k] = _v2DragOriginalPos;
+            _v2AnchorDirs[k] = _v2DragOriginalDir;
+            if (k == 0 && _v2CircuitClosed)
+            {
+                // the live drag moved the phantom with anchor 0 — restore it too
+                int last = _v2Anchors.Count - 1;
+                _v2Anchors[last] = _v2Anchors[0];
+                _v2AnchorDirs[last] = _v2AnchorDirs[0];
+            }
+        }
+
+        static float V2ChordXY(Vector3 a, Vector3 b)
+        {
+            float dx = a.X - b.X;
+            float dy = a.Y - b.Y;
+            return (float)Math.Sqrt(dx * dx + dy * dy);
         }
 
         // Snap a range of a span buffer to the map (Sprint held = interpolated mode).
@@ -395,45 +536,27 @@ namespace ARS
             }
         }
 
-        // Write nodes 1..lastNode of a solved span buffer into the lattice starting at base
-        // (base = 10*(span start anchor)). Node 0 is the previous span's node 10 — never
-        // rewritten, so anchors and their lattice nodes cannot desync by float rounding.
-        // lastNode < Intervals on an outbound span: the far boundary node belongs to the
-        // untouched anchor and stays put.
-        void WriteV2SpanNodes(int spanBase, Vector3[] buffer, int lastNode)
-        {
-            for (int i = 1; i <= lastNode; i++)
-            {
-                int index = spanBase + i;
-                if (index < 0 || index >= RouteNodes.Count) { Log(LogImportance.Error, "V2 drag: node write out of bounds (" + index + ")."); return; }
-                RouteNodes[index] = buffer[i];
-            }
-        }
+        // WriteV2SpanNodes retired with the fixed-10 lattice: drag commits are list
+        // surgery now (EndV2Drag), so there is no fixed-range writer left.
 
-        void DrawV2BufferLines(Vector3[] buffer, Color col)
+        void DrawV2BufferLines(Vector3[] buffer, int nodeCount, Color col)
         {
-            for (int i = 0; i < BiarcGenerator.Intervals; i++)
+            for (int i = 0; i < nodeCount; i++)
             {
                 DrawLine(buffer[i] + new Vector3(0, 0, 0.2f), buffer[i + 1] + new Vector3(0, 0, 0.2f), col);
             }
         }
 
-        // Ground-snap pass (the creation-time law): each committed node raycasts to the map,
-        // exactly V1's GenerateBezier snap. Holding Sprint skips it — V1's deliberate
+        // Ground-snap pass (the creation-time law): each committed node raycasts to the
+        // map, exactly V1's GenerateBezier snap. Holding Sprint skips it — V1's deliberate
         // interpolated mode for noisy terrain and jumps.
-        void SnapV2NodesToGround()
+        void SnapV2SpanToGround(int nodeCount)
         {
-            if (Game.IsControlPressed(2, Control.Sprint)) return;
-            for (int i = 0; i <= BiarcGenerator.Intervals; i++)
-            {
-                Vector3 node = _v2SpanNodes[i];
-                RaycastResult toGround = World.Raycast(node + new Vector3(0, 0, 2f), node + (Vector3.WorldDown * 30f), IntersectOptions.Map);
-                if (toGround.DitHitAnything) _v2SpanNodes[i] = new Vector3(node.X, node.Y, toGround.HitCoords.Z);
-            }
+            SnapV2BufferRange(_v2SpanNodes, 0, nodeCount);
         }
 
-        // Ruling 18: the start line IS the first biarc — a 10-node straight along the
-        // camera forward, dissolving V1's 1 m direction stub. Two anchors, one span.
+        // Ruling 18: the start line IS the first biarc — a straight along the camera
+        // forward, dissolving V1's 1 m direction stub. Two anchors, one span.
         void PlaceV2Start(Vector3 hit)
         {
             Vector3 forward = FreeCamRide.ForwardVector;
@@ -447,34 +570,34 @@ namespace ARS
             _v2AnchorDirs.Add(forward);
 
             BiarcSpan span = BiarcGenerator.Solve(_v2Anchors[0], forward, _v2Anchors[1], forward, _v2SpanNodes);
-            if (span.Status == BiarcSpanStatus.RefusedZeroChord || span.Status == BiarcSpanStatus.RefusedNoJoint || span.Status == BiarcSpanStatus.RefusedBadBuffer)
+            if (!V2SpanOk(span))
             {
                 UI.Notify("~r~V2 start refused: " + span.RefuseReason);
                 _v2Anchors.Clear(); _v2AnchorDirs.Clear();
                 return;
             }
 
-            SnapV2NodesToGround();
-            _v2Anchors[1] = _v2SpanNodes[BiarcGenerator.Intervals];   // the far end snaps with its span
+            SnapV2SpanToGround(span.NodeCount);
+            _v2Anchors[1] = _v2SpanNodes[span.NodeCount];   // the far end snaps with its span
 
-            for (int i = 0; i <= BiarcGenerator.Intervals; i++)
-            {
-                RouteNodes.Add(_v2SpanNodes[i]);
-                NodeHalfWidths[RouteNodes.Count - 1] = _pathHalfWidthMetres;
-            }
+            _v2SpanCounts.Clear();
+            _v2SpanWidths.Clear();
+            for (int i = 0; i <= span.NodeCount; i++) RouteNodes.Add(_v2SpanNodes[i]);
+            _v2SpanCounts.Add(span.NodeCount);
+            _v2SpanWidths.Add(_pathHalfWidthMetres);
+            RebuildV2Widths();
             LogV2Span(span, "start straight");
         }
 
         void CommitV2Span(Vector3 newDir, BiarcSpan span)
         {
-            SnapV2NodesToGround();
-            for (int i = 1; i <= BiarcGenerator.Intervals; i++)   // node 0 is the last anchor, already on the lattice
-            {
-                RouteNodes.Add(_v2SpanNodes[i]);
-                NodeHalfWidths[RouteNodes.Count - 1] = _pathHalfWidthMetres;
-            }
-            _v2Anchors.Add(_v2SpanNodes[BiarcGenerator.Intervals]);
+            SnapV2SpanToGround(span.NodeCount);
+            for (int i = 1; i <= span.NodeCount; i++) RouteNodes.Add(_v2SpanNodes[i]);   // node 0 is the last anchor, already on the lattice
+            _v2Anchors.Add(_v2SpanNodes[span.NodeCount]);
             _v2AnchorDirs.Add(newDir);
+            _v2SpanCounts.Add(span.NodeCount);
+            _v2SpanWidths.Add(_pathHalfWidthMetres);
+            RebuildV2Widths();
             LogV2Span(span, "apply");
         }
 
@@ -486,31 +609,31 @@ namespace ARS
             _v2Anchors.Add(_v2Anchors[0]);
             _v2AnchorDirs.Add(_v2AnchorDirs[0]);
 
-            SnapV2NodesToGround();
-            _v2SpanNodes[BiarcGenerator.Intervals] = _v2Anchors[0];   // pin the seam node to the start anchor
+            SnapV2SpanToGround(closing.NodeCount);
+            _v2SpanNodes[closing.NodeCount] = _v2Anchors[0];   // pin the seam node to the start anchor
 
-            for (int i = 1; i <= BiarcGenerator.Intervals; i++)
-            {
-                RouteNodes.Add(_v2SpanNodes[i]);
-                NodeHalfWidths[RouteNodes.Count - 1] = _pathHalfWidthMetres;
-            }
+            for (int i = 1; i <= closing.NodeCount; i++) RouteNodes.Add(_v2SpanNodes[i]);
+            _v2SpanCounts.Add(closing.NodeCount);
+            _v2SpanWidths.Add(_pathHalfWidthMetres);
+            RebuildV2Widths();
             _v2CircuitClosed = true;
             LogV2Span(closing, "circuit closure");
             UI.Notify("~g~V2 circuit closed~w~: the ring is sealed at the start line.");
         }
 
         // Aim on a closed circuit removes the closing span and the phantom anchor —
-        // the route reopens exactly where it was.
+        // the route reopens exactly where it was. The count comes from the CACHE,
+        // so the undo never re-solves post-mutation state.
         void UndoV2Closure()
         {
-            for (int i = 0; i < BiarcGenerator.Intervals; i++)
-            {
-                RouteNodes.RemoveAt(RouteNodes.Count - 1);
-                NodeHalfWidths.Remove(RouteNodes.Count);
-            }
+            int n = _v2SpanCounts[_v2SpanCounts.Count - 1];
+            for (int i = 0; i < n; i++) RouteNodes.RemoveAt(RouteNodes.Count - 1);
             _v2Anchors.RemoveAt(_v2Anchors.Count - 1);
             _v2AnchorDirs.RemoveAt(_v2AnchorDirs.Count - 1);
+            _v2SpanCounts.RemoveAt(_v2SpanCounts.Count - 1);
+            _v2SpanWidths.RemoveAt(_v2SpanWidths.Count - 1);
             _v2CircuitClosed = false;
+            RebuildV2Widths();
             Log(LogImportance.Info, "V2 circuit reopened: closing span removed.");
         }
 
@@ -522,15 +645,17 @@ namespace ARS
                 NodeHalfWidths.Clear();
                 _v2Anchors.Clear();
                 _v2AnchorDirs.Clear();
+                _v2SpanCounts.Clear();
+                _v2SpanWidths.Clear();
                 return;
             }
-            for (int i = 0; i < BiarcGenerator.Intervals; i++)
-            {
-                RouteNodes.RemoveAt(RouteNodes.Count - 1);
-                NodeHalfWidths.Remove(RouteNodes.Count);
-            }
+            int n = _v2SpanCounts[_v2SpanCounts.Count - 1];
+            for (int i = 0; i < n; i++) RouteNodes.RemoveAt(RouteNodes.Count - 1);
             _v2Anchors.RemoveAt(_v2Anchors.Count - 1);
             _v2AnchorDirs.RemoveAt(_v2AnchorDirs.Count - 1);
+            _v2SpanCounts.RemoveAt(_v2SpanCounts.Count - 1);
+            _v2SpanWidths.RemoveAt(_v2SpanWidths.Count - 1);
+            RebuildV2Widths();
         }
 
         void LogV2Span(BiarcSpan span, string context)
@@ -597,10 +722,7 @@ namespace ARS
                 return;
             }
             Color col = span.Status == BiarcSpanStatus.Straight ? Color.LightBlue : Color.Yellow;
-            for (int i = 0; i < BiarcGenerator.Intervals; i++)
-            {
-                DrawLine(_v2SpanNodes[i] + new Vector3(0, 0, 0.2f), _v2SpanNodes[i + 1] + new Vector3(0, 0, 0.2f), col);
-            }
+            DrawV2BufferLines(_v2SpanNodes, span.NodeCount, col);
         }
     }
 }

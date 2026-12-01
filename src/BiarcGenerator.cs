@@ -1,7 +1,8 @@
 // One span = one biarc: the V2 route generator (docs/working/TRACK-CREATOR-V2-PLAN.md).
 // Closed-form equal-chord split, proven by the 10k-case sweep in tools/biarc-poc:
-// two circular arcs joined G1, exactly 10 intervals, even arc-length redivision —
-// the metre is emergent, the lattice is the law.
+// two circular arcs joined G1, evenly divided by arc length. The metre is the law:
+// N = NodeCountFor(length) ≈ 1 m per node, the lattice is the derived cache
+// (ruling 7: the count per span varies with the span's length).
 // Pure geometry: X/Y horizontal plane, no World calls (the creator raycasts nodes
 // as its own post-pass); node Z interpolates along the arc (D1 ruling).
 using GTA.Math;
@@ -9,7 +10,7 @@ using System;
 
 namespace ARS
 {
-    enum BiarcSpanStatus { Ok, Straight, RefusedZeroChord, RefusedNoJoint, RefusedBadBuffer }
+    enum BiarcSpanStatus { Ok, Straight, RefusedZeroChord, RefusedNoJoint }
 
     // Span summary for the caller's log — radii belong in the log, never the file.
     struct BiarcSpan
@@ -19,15 +20,26 @@ namespace ARS
         public float Radius1, Radius2;   // metres; infinite on a straight half
         public float Sweep1, Sweep2;     // signed radians
         public float TotalLength;       // L1 + L2, metres
+        public int NodeCount;           // N for this span (0 on refusal); nodes 0..N inclusive
     }
 
     static class BiarcGenerator
     {
-        public const int Intervals = 10;          // nodes per span = Intervals + 1
+        public const int MinNodes = 4;     // floor per span — a degenerate span still carries a lattice
+        public const int MaxNodes = 200;   // authoring cap — the creator refuses longer spans
         const float ColinearEps = 1e-4f;          // ~0.0057 deg on |cross|
         const float MinChord = 0.01f;             // metres
         const float LargeRadius = 1e3f;            // beyond: Taylor form (arc form loses to Taylor above ~1e3 in float)
         const float MinRadius = 1f;               // validity floor; drivability is the caller's judgement
+
+        // Node count law (ruling 7), ONE rounding site so every caller agrees:
+        // round-half-up, so a midpoint length never splits its vote between call sites.
+        // Pitch = length / N, tolerance ±0.5/N (±12.5% at N=4, ±5% from N=10 up).
+        public static int NodeCountFor(float totalLengthMetres)
+        {
+            int n = (int)Math.Floor(totalLengthMetres + 0.5f);
+            return n < MinNodes ? MinNodes : n;
+        }
 
         struct Pt2 { public float X, Y; public Pt2(float x, float y) { X = x; Y = y; } }
 
@@ -52,22 +64,19 @@ namespace ARS
         static float WrapPi(float a)
         { while (a > (float)Math.PI) a -= 2f * (float)Math.PI; while (a < -(float)Math.PI) a += 2f * (float)Math.PI; return a; }
 
-        // Solve one span from anchor p0 (unit direction dir0) to anchor p1 (unit direction dir1)
-        // and fill the caller-owned node buffer with Intervals + 1 positions, evenly divided
-        // by arc length; node Z interpolates from p0.Z to p1.Z along the arc.
-        // Only the X/Y projection of the directions drives the geometry; it is normalised
-        // here, so a 3D direction with a vertical component (D1/D4 law) is accepted — only
-        // a vertical direction (no horizontal component) refuses. On any refusal the node
-        // buffer is left untouched; a caller that ignores Status reuses stale positions.
+        // Solve one span from anchor p0 (unit direction dir0) to anchor p1 (unit direction dir1).
+        // The node count is the length law: N = NodeCountFor(TotalLength) — as many ~1 m
+        // nodes as the arc fits (ruling 7). The caller-owned buffer is filled with
+        // N + 1 positions evenly divided by arc length ONLY if it is large enough; a small
+        // or null buffer turns the call into a pure measure (NodeCount still returned), so
+        // callers never need a "re-solve to learn N" path. Only the X/Y projection of the
+        // directions drives the geometry (normalised here — a 3D direction with a vertical
+        // component is accepted per D1/D4); only a vertical direction refuses. Node Z
+        // interpolates from p0.Z to p1.Z along the arc. On any refusal the buffer is left
+        // untouched and NodeCount is 0.
         public static BiarcSpan Solve(Vector3 p0, Vector3 dir0, Vector3 p1, Vector3 dir1, Vector3[] nodes)
         {
             BiarcSpan span = new BiarcSpan();
-            if (nodes == null || nodes.Length < Intervals + 1)
-            {
-                span.Status = BiarcSpanStatus.RefusedBadBuffer;
-                span.RefuseReason = "node buffer too small (" + (nodes == null ? 0 : nodes.Length) + " < " + (Intervals + 1) + ")";
-                return span;
-            }
 
             float h0 = (float)Math.Sqrt(dir0.X * dir0.X + dir0.Y * dir0.Y);
             float h1 = (float)Math.Sqrt(dir1.X * dir1.X + dir1.Y * dir1.Y);
@@ -88,11 +97,14 @@ namespace ARS
             span.Radius1 = b.R1; span.Radius2 = b.R2;
             span.Sweep1 = b.Sweep1; span.Sweep2 = b.Sweep2;
             span.TotalLength = b.TotalLength;
+            span.NodeCount = NodeCountFor(b.TotalLength);
 
-            for (int i = 0; i <= Intervals; i++)
+            if (nodes == null || nodes.Length < span.NodeCount + 1) return span;   // measure mode
+
+            for (int i = 0; i <= span.NodeCount; i++)
             {
-                Pt2 p = PointAt(b, b.TotalLength * i / (float)Intervals);
-                nodes[i] = new Vector3(p.X, p.Y, p0.Z + (p1.Z - p0.Z) * (i / (float)Intervals));
+                Pt2 p = PointAt(b, b.TotalLength * i / (float)span.NodeCount);
+                nodes[i] = new Vector3(p.X, p.Y, p0.Z + (p1.Z - p0.Z) * (i / (float)span.NodeCount));
             }
             return span;
         }

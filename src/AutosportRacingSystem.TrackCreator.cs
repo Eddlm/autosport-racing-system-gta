@@ -39,7 +39,13 @@ namespace ARS
         {
             if (_v2RouteEditorActive)
             {
-                UI.Notify("~y~V2 creator: saving arrives in Stage 3 — drive the feel first.");
+                if (_v2Anchors.Count < 2 || _v2SpanCounts.Count == 0)
+                {
+                    UI.Notify("~r~A V2 route needs at least one span before saving.");
+                    return;
+                }
+                UI.ShowSubtitle("Write a name for the track.", 5000);
+                SaveRoute(Game.GetUserInput(30));
                 return;
             }
 
