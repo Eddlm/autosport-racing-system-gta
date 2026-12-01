@@ -277,9 +277,13 @@ namespace ARS
         const int CrestSampleNodes = 8;
 
         const float SweepRadiusDegrees = 20f;
-        // 20 degrees of turn costs arc = r*0.349 nodes: 350 resolves radii up to the 999 open boundary,
-        // so open sweepers reach the speed law's taper instead of reading as straight ground.
-        const int SweepMaxNodes = 350;
+        // 20 degrees of turn costs arc = r*0.349066. At the OPEN boundary (r = 999) that is
+        // 348.7 m of arc: V1's 350 cap fitted it by 1.3 nodes, but a V2 lattice runs
+        // 0.983-1.001 m pitch, so the same sweeper can need 355 nodes — and past the cap
+        // SweepEnd returns -1, which SweptRadius reports as 999/open, i.e. dead straight:
+        // the AI would not slow for it. 400 leaves >=12% headroom over the widest legal
+        // sweeper at the shortest legal pitch, and only lengthens the scan on open ground.
+        const int SweepMaxNodes = 400;
 
         static void ComputePointGeometry(TrackPoint point, int nodeCount)
         {
