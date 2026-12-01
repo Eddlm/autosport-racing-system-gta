@@ -183,6 +183,34 @@ namespace V2RoundTrip
             return new Vector3(vx / len, vy / len, vz / len);
         }
 
+        // An open (sprint) route: ends far from where it began, so RefreshRouteTopology
+        // classifies it point-to-point.
+        static AnchorRec[] OpenScenario()
+        {
+            float[][] clicks =
+            {
+                new[] {   0f,   0f, 10.0f },
+                new[] {   0f,  30f, 10.5f },
+                new[] {  15f,  60f, 11.0f },
+                new[] {  40f,  80f, 11.5f },
+                new[] {  80f,  95f, 12.0f },
+                new[] { 140f, 100f, 12.0f },
+            };
+
+            var list = new List<AnchorRec>();
+            Vector3 prevPos = new Vector3(clicks[0][0], clicks[0][1], clicks[0][2]);
+            Vector3 prevDir = new Vector3(0f, 1f, 0f);
+            list.Add(new AnchorRec { X = prevPos.X, Y = prevPos.Y, Z = prevPos.Z, DX = prevDir.X, DY = prevDir.Y, DZ = prevDir.Z, W = 5f });
+            for (int i = 1; i < clicks.Length; i++)
+            {
+                Vector3 here = new Vector3(clicks[i][0], clicks[i][1], clicks[i][2]);
+                Vector3 dir = DeriveDirection(prevPos, prevDir, here);
+                list.Add(new AnchorRec { X = here.X, Y = here.Y, Z = here.Z, DX = dir.X, DY = dir.Y, DZ = dir.Z, W = 5f });
+                prevPos = here; prevDir = dir;
+            }
+            return list.ToArray();
+        }
+
         static void Main()
         {
             var anchors = Scenario();
@@ -223,6 +251,23 @@ namespace V2RoundTrip
             Check(lastNode.X == anchors[0].X && lastNode.Y == anchors[0].Y && lastNode.Z == anchors[0].Z,
                 "seam node equals anchor 0 exactly");
 
+            // topology classification, exactly as RefreshRouteTopology decides it:
+            // a closed V2 ring must read as a CIRCUIT (first-to-last ~0 m), never as
+            // point-to-point (the 20 m test) — otherwise the AI would treat the lap as a
+            // sprint and the grid would place itself wrongly.
+            float seamGap = Dist(lastNode.X, lastNode.Y, lastNode.Z, loaderNodes[0].X, loaderNodes[0].Y, loaderNodes[0].Z);
+            Console.WriteLine("seam gap = " + seamGap.ToString("0.000000") + " m (circuit test: <= 20 m)");
+            Check(seamGap <= 20f, "closed ring classifies as a circuit");
+
+            // and an OPEN route must classify as point-to-point
+            var openAnchors = OpenScenario();
+            List<int> openCounts;
+            var openNodes = LoaderLattice(openAnchors, out openCounts);
+            float openGap = Dist(openNodes[openNodes.Count - 1].X, openNodes[openNodes.Count - 1].Y, openNodes[openNodes.Count - 1].Z,
+                                 openNodes[0].X, openNodes[0].Y, openNodes[0].Z);
+            Console.WriteLine("open route end gap = " + openGap.ToString("0.0") + " m (point-to-point test: > 20 m)");
+            Check(openGap > 20f, "open route classifies as point-to-point");
+
             // pitch: every interior spacing within 10% of 1 m
             int badPitch = 0;
             float minPitch = float.MaxValue, maxPitch = 0f;
@@ -237,7 +282,185 @@ namespace V2RoundTrip
             Check(badPitch <= loaderNodes.Count / 100, "pitch ~1 m (<=1% of nodes outside 0.9-1.1 m)");
 
             Console.WriteLine("\n" + (failures == 0 ? "PASS: loader reproduces the creator's lattice" : "FAILURES: " + failures));
+
+            RandomSweep();
+
             Environment.Exit(failures == 0 ? 0 : 1);
+        }
+
+        // Randomized shapes: creator leg vs loader leg over many generated point sets.
+        // Anything the creator would refuse (reflex spans) is skipped — the sweep measures
+        // AGREEMENT, and a refusal is itself agreement if both legs refuse.
+        static void RandomSweep()
+        {
+            var rng = new Random(20261201);
+            int shapes = 200, agreed = 0, bothRefused = 0, mismatched = 0;
+            float worstXY = 0f, worstZ = 0f, worstPitch = 0f;
+            int pitchOut = 0, nodesTotal = 0;
+            var driftBySpan = new SortedDictionary<int, float>();
+            var countsBySpan = new SortedDictionary<int, int>();
+
+            for (int shape = 0; shape < shapes; shape++)
+            {
+                int n = rng.Next(3, 9);
+                var list = new List<AnchorRec>();
+                Vector3 prevPos = new Vector3(0f, 0f, 10f);
+                Vector3 prevDir = new Vector3((float)rng.NextDouble(), (float)rng.NextDouble(), 0f);
+                float dl = (float)Math.Sqrt(prevDir.X * prevDir.X + prevDir.Y * prevDir.Y);
+                prevDir = new Vector3(prevDir.X / dl, prevDir.Y / dl, 0f);
+                list.Add(new AnchorRec { X = prevPos.X, Y = prevPos.Y, Z = prevPos.Z, DX = prevDir.X, DY = prevDir.Y, DZ = 0f, W = 5f });
+
+                for (int i = 1; i < n; i++)
+                {
+                    double ang = rng.NextDouble() * Math.PI * 2.0;
+                    float len = 8f + (float)rng.NextDouble() * 70f;
+                    Vector3 here = new Vector3(
+                        prevPos.X + (float)Math.Cos(ang) * len,
+                        prevPos.Y + (float)Math.Sin(ang) * len,
+                        prevPos.Z + (float)(rng.NextDouble() * 12.0 - 4.0));
+                    Vector3 dir = DeriveDirection(prevPos, prevDir, here);
+                    list.Add(new AnchorRec { X = here.X, Y = here.Y, Z = here.Z, DX = dir.X, DY = dir.Y, DZ = dir.Z, W = 5f });
+                    prevPos = here; prevDir = dir;
+                }
+
+                var anchors2 = list.ToArray();
+                List<int> cCounts, lCounts;
+                List<Vector3> cNodes, lNodes;
+                bool cOk = TryLattice(true, anchors2, out cNodes, out cCounts);
+                // the loader sees the file's rounded numbers, not the creator's floats
+                var fileAnchors = (AnchorRec[])anchors2.Clone();
+                for (int i = 0; i < fileAnchors.Length; i++)
+                {
+                    fileAnchors[i].X = Round(fileAnchors[i].X, 4);
+                    fileAnchors[i].Y = Round(fileAnchors[i].Y, 4);
+                    fileAnchors[i].Z = Round(fileAnchors[i].Z, 4);
+                    fileAnchors[i].DX = Round(fileAnchors[i].DX, 6);
+                    fileAnchors[i].DY = Round(fileAnchors[i].DY, 6);
+                    fileAnchors[i].DZ = Round(fileAnchors[i].DZ, 6);
+                }
+                bool lOk = TryLattice(false, fileAnchors, out lNodes, out lCounts);
+
+                if (cOk != lOk) { mismatched++; continue; }
+                if (!cOk) { bothRefused++; continue; }
+
+                agreed++;
+                int cmp = Math.Min(cNodes.Count, lNodes.Count);
+                if (cNodes.Count != lNodes.Count) { mismatched++; continue; }
+                float shapeWorst = 0f;
+                for (int i = 0; i < cmp; i++)
+                {
+                    float dxy = Dist(cNodes[i].X, cNodes[i].Y, 0, lNodes[i].X, lNodes[i].Y, 0);
+                    float dz = Math.Abs(cNodes[i].Z - lNodes[i].Z);
+                    if (dxy > worstXY) worstXY = dxy;
+                    if (dxy > shapeWorst) shapeWorst = dxy;
+                    if (dz > worstZ) worstZ = dz;
+
+                    if (i + 1 < cmp)
+                    {
+                        float p = Dist(lNodes[i].X, lNodes[i].Y, lNodes[i].Z, lNodes[i + 1].X, lNodes[i + 1].Y, lNodes[i + 1].Z);
+                        nodesTotal++;
+                        if (p < 0.9f || p > 1.1f) pitchOut++;
+                        float dev = Math.Abs(p - 1f);
+                        if (dev > worstPitch) worstPitch = dev;
+                    }
+                }
+
+                int spanKey = anchors2.Length - 1;
+                float prevDrift;
+                driftBySpan.TryGetValue(spanKey, out prevDrift);
+                if (shapeWorst > prevDrift) driftBySpan[spanKey] = shapeWorst;
+                int prevN;
+                countsBySpan.TryGetValue(spanKey, out prevN);
+                countsBySpan[spanKey] = prevN + 1;
+            }
+
+            Console.WriteLine("\nREFUSAL BREAKDOWN (1000 random click sequences, measuring the usable share)");
+            var rng2 = new Random(777);
+            var reasons = new SortedDictionary<string, int>();
+            int usable = 0, unusable = 0;
+            for (int trial = 0; trial < 1000; trial++)
+            {
+                int n = rng2.Next(2, 7);
+                var chain = new List<AnchorRec>();
+                Vector3 prevPos = new Vector3(0f, 0f, 10f);
+                Vector3 prevDir = new Vector3(1f, 0f, 0f);
+                chain.Add(new AnchorRec { X = prevPos.X, Y = prevPos.Y, Z = prevPos.Z, DX = prevDir.X, DY = prevDir.Y, DZ = 0f, W = 5f });
+                bool refused = false;
+                for (int i = 1; i < n && !refused; i++)
+                {
+                    // realistic clicking: 10-120 m strides, any bearing, gentle grade
+                    double ang = (rng2.NextDouble() - 0.5) * Math.PI * 1.2 + Math.Atan2(prevDir.Y, prevDir.X);
+                    float len = 10f + (float)rng2.NextDouble() * 110f;
+                    Vector3 here = new Vector3(prevPos.X + (float)Math.Cos(ang) * len,
+                                               prevPos.Y + (float)Math.Sin(ang) * len,
+                                               prevPos.Z + (float)(rng2.NextDouble() * 8.0 - 3.0));
+                    Vector3 dir = DeriveDirection(prevPos, prevDir, here);
+                    var span = BiarcGenerator.Solve(
+                        new Vector3(prevPos.X, prevPos.Y, prevPos.Z), new Vector3(prevDir.X, prevDir.Y, prevDir.Z),
+                        new Vector3(here.X, here.Y, here.Z), new Vector3(dir.X, dir.Y, dir.Z),
+                        new Vector3[BiarcGenerator.MaxNodes + 1]);
+                    if (span.Status == BiarcSpanStatus.RefusedZeroChord || span.Status == BiarcSpanStatus.RefusedNoJoint)
+                    {
+                        refused = true;
+                        string key = span.RefuseReason == null ? "?" : span.RefuseReason.Split('(')[0].Trim();
+                        int c; reasons.TryGetValue(key, out c); reasons[key] = c + 1;
+                    }
+                    chain.Add(new AnchorRec { X = here.X, Y = here.Y, Z = here.Z, DX = dir.X, DY = dir.Y, DZ = dir.Z, W = 5f });
+                    prevPos = here; prevDir = dir;
+                }
+                if (refused) unusable++; else usable++;
+            }
+            Console.WriteLine("  fully usable sequences: " + usable + " / 1000");
+            foreach (var kv in reasons) Console.WriteLine("    refused on " + kv.Key + ": " + kv.Value);
+
+            Check(usable >= 850, "realistic clicking stays usable >=85% of the time");
+
+            Console.WriteLine("\nRANDOM SWEEP (" + shapes + " shapes)");
+            Console.WriteLine("  agreed: " + agreed + ", both refused: " + bothRefused + ", MISMATCHED: " + mismatched);
+            Console.WriteLine("  worst |dXY| = " + worstXY.ToString("0.000000") + " m, worst |dZ| = " + worstZ.ToString("0.000000") + " m");
+            Console.WriteLine("  pitch deviation: worst " + worstPitch.ToString("0.000") + " m, outside 0.9-1.1: " + pitchOut + " of " + nodesTotal);
+            Console.WriteLine("  drift by chain length:");
+            foreach (var kv in driftBySpan)
+                Console.WriteLine("    " + kv.Key + " spans: worst |dXY| = " + kv.Value.ToString("0.000000") + " m, n=" + countsBySpan[kv.Key]);
+
+            Check(mismatched == 0, "sweep: creator and loader never disagree");
+            // the tolerance is the FILE's own precision (1e-4 m) times the chain: the creator
+            // stores solved endpoints, so each span's rounding rides into the next anchor.
+            Check(worstXY < 1e-3f, "sweep: X/Y agree within 1 mm (file rounding carried down the chain)");
+            Check(worstZ < 1e-3f, "sweep: Z agrees within 1 mm");
+            Check(pitchOut <= nodesTotal / 100, "sweep: pitch ~1 m (<=1% outside tolerance)");
+            Console.WriteLine(failures == 0 ? "  PASS" : "  FAILURES: " + failures);
+        }
+
+        static bool TryLattice(bool creator, AnchorRec[] anchors, out List<Vector3> nodes, out List<int> counts)
+        {
+            nodes = new List<Vector3>();
+            counts = new List<int>();
+            try
+            {
+                var live = (AnchorRec[])anchors.Clone();
+                var buffer = new Vector3[BiarcGenerator.MaxNodes + 1];
+                nodes.Add(new Vector3(live[0].X, live[0].Y, live[0].Z));
+                for (int s = 0; s + 1 < live.Length; s++)
+                {
+                    var span = BiarcGenerator.Solve(
+                        new Vector3(live[s].X, live[s].Y, live[s].Z), new Vector3(live[s].DX, live[s].DY, live[s].DZ),
+                        new Vector3(live[s + 1].X, live[s + 1].Y, live[s + 1].Z), new Vector3(live[s + 1].DX, live[s + 1].DY, live[s + 1].DZ),
+                        buffer);
+                    if (span.Status == BiarcSpanStatus.RefusedZeroChord || span.Status == BiarcSpanStatus.RefusedNoJoint) return false;
+                    if (span.NodeCount <= 0 || span.NodeCount > BiarcGenerator.MaxNodes) return false;
+                    for (int i = 1; i <= span.NodeCount; i++) nodes.Add(buffer[i]);
+                    counts.Add(span.NodeCount);
+                    if (creator)
+                    {
+                        live[s + 1].X = buffer[span.NodeCount].X;
+                        live[s + 1].Y = buffer[span.NodeCount].Y;
+                        live[s + 1].Z = buffer[span.NodeCount].Z;
+                    }
+                }
+                return true;
+            }
+            catch { return false; }
         }
 
         static string WriteV2Xml(AnchorRec[] anchors)
