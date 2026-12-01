@@ -366,6 +366,40 @@ and whether the per-wheel fall is too slow to notice when only one wheel is skip
 
 ---
 
+## AO · 2026-12-01 (2187) — corner mode engages on the apex speed, not the braking curve
+
+⬜ Not driven. Compile-only.
+
+The reported symptom: cars arrive unprepared for the outside-then-inside line, take a
+tight corner fully on the outside and either run off or drive a suboptimal line. The
+cause was the entry gate of the SPEED authority, which is also the only release for the
+AL steering cap (2026-11-23 entry above: the cap "stands down while corner mode holds").
+
+`rampdownSpd` is `sqrt(apex² + 2·decel·d)` and therefore always ≥ apex, so the old test
+`rampdownSpd < forwardSpeed` fired exactly when braking became mandatory — and by then it
+is far too late to move 12 m sideways. Measured on the loaded V2 tracks: engagement at a
+car/corner speed ratio of 1.00–1.14, and **zero of 4,915** corner-lean telemetry samples
+ever asked for more than 5 m of offset, because above 60 mph the cap holds the aim within
+5° of the route (≈1.3 m of lateral freedom at a 15 m reach) and only corner mode lifts it.
+
+The entry test is now `cornerArrival < forwardSpeed` — engage as soon as the car is above
+the corner's own intended speed, which is the predicate the codebase already used for the
+rival-fight cards (`CornerAsksForBraking`). `rampdownSpd >= cornerArrival` always holds, so
+the guard that certifies a defined braking curve still certifies this.
+
+Entry and the fell-under exit stop being complementary once entry moves off the curve, so
+a slow car would enter, drop out and re-enter on consecutive ticks. `_cornerFallUnderRefusedNode`
+latches the apex that was abandoned for falling well under (25 m/s) and refuses it until it
+is passed; it clears on a new lap.
+
+Watch in the drive: `mode <name>: ENTER corner #n` should now print at a **much greater
+distance to apex** than before, and the same cars should show `CurveLean` lane samples with
+offsets well past 5 m. If engagement now fights the route term, the symptom would be
+early braking on corners taken above apex speed — that is intended, but it should not read
+as a car that brakes for a straight.
+
+---
+
 ## AL · 2026-11-23 (2011 → 2014) — the route ask is capped by a speed-ramped angle, and the outside metre cap is gone
 
 ⬜ Not driven. Compile-only.
