@@ -203,6 +203,27 @@ max(4, round(span length)) the pitch is ~1 m by construction, so long spans no l
 produce coarse nodes — a 100 m span carries 100 nodes. Nothing to gate at save beyond
 the existing 200-node cap (→ ≈200 m max span; the creator refuses beyond it).
 
+**Lattice-assumption audit (2026-12-01, done offline against the real constants).**
+The route-info pipeline is windowed in NODES and only correct because the pitch is
+~1 m. V2 holds 0.983–1.001 m, so the two constants that convert metres-to-nodes
+were checked one by one:
+
+- `SweepMaxNodes` (SweepEnd's scan cap) — **WAS BROKEN, FIXED (build 2179)**: the
+  open boundary r=999 at 20° needs 348.7 m of arc = 348.7 nodes at exactly 1 m, so
+  V1's 350 fitted by 1.3 nodes. At V2's 0.983 m pitch the same sweeper needs 354.7
+  → past the cap → `SweepEnd` returns −1 → `SweptRadius` reports 999/open →
+  the corner reads as dead straight and the AI does not slow. Raised to 400
+  (≥12% headroom over the widest legal sweeper at the shortest legal pitch).
+- `LaneFieldRampMaxNodes` (700) — **tolerable**: the ramp is `Ceiling(runIn)` and
+  the shaping loop's extent is derived FROM the clamped ramp (`intoApex =
+  ArcSpan(entryStart, apex)`), so a clip shortens the approach by ~1.7%, degrading
+  a heuristic smoothly instead of flipping a boundary.
+- `CrestSampleNodes` (8) / `GeometryWindowNodes` (10) — harmless: they are
+  smoothing windows, and the chord they span moves 16.000 → 15.728 m (1.7%).
+- `minimumCornerNodes` (8) — a corner needs 8 nodes = 8 m at 1 m pitch, so a very
+  tight corner drawn with a ~4 m span carries only 4 nodes and would not register.
+  That is the short-span floor, still open (see ruling 7's min-span knob).
+
 ## Stage 3 — save/load against the frozen law
 
 **HIS RULING 2026-12-01 (closes the quarantine question): expand-then-hand-over.**
