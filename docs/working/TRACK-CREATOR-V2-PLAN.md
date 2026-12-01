@@ -281,6 +281,52 @@ Per-frame cost goes DOWN (10 nodes vs up to 400 in `GenerateBezier`, one raycast
 each vs one per node); the math is arithmetic not search; anchor k = node 10k gives
 index-stable two-span regeneration; V2 preview is cheaper than V1's.
 
+## The lattice-assumption audit — what holds at pitch, what does not (2026-12-01)
+
+The whole V2 story rests on one claim: the dense route is ~1 m per node, so the
+consumers written against V1's lattice cannot tell V2 from it. That claim was
+audited against the code, and it holds — with two boundaries that needed stating.
+
+**Every node↔metre conversion is a real walk, not an index multiply.** `NodeAhead`
+and `NodeBehind` (TrackLoader.cs:1299, :1312) accumulate `HorizontalDistance` until
+they reach the asked-for metres. Nothing in the codebase converts a node index to
+metres by multiplying by a constant except `Racer.cs:3406`, which computes
+`metresPerNode = routeLength / (nodeCount - 1)` — the TRUE mean pitch of whatever
+route it was handed. That is the correct form for V2 (a 0.983 m lattice reports
+0.983 m rather than being mis-scaled by 1.7%), and it is why the audit found no
+slope bug: there is no hard-coded metre-per-node anywhere to be wrong.
+
+**The one real boundary defect: the span floor was off by a factor of two.**
+`BiarcGenerator.NodeCountFor` floors a short span to `MinNodes = 4`, so a short
+span's pitch is `TotalLength / 4`. The loader refused spans under 2 m — 0.5 m pitch
+— while its own comment claimed the guard existed to stop "a 1 m span … 0.25 m
+pitch, shredding the node windows the AI reads". Code and comment disagreed. The
+windows are all counted in NODES, not metres, so the pitch is a multiplier on all
+of them at once: at 0.5 m, `GeometryWindowNodes` ±10 → ±5 m, `PreciseCurveRadius`
+±4 → ±2 m, `CrestSampleNodes` ±8 → ±4 m, and `NodeAhead`'s hard 200-step walk falls
+from 200 m to 100 m. Exactly the shredding the guard named, admitted by its own
+threshold. Measured on the REAL generator (`tools/spanfloorprobe`, which links
+`../../src/BiarcGenerator.cs` through the same 5-line shim as `v2roundtrip`): 2 m
+→ 0.500 m, 3 m → 0.750 m, 4 m → 1.000 m, 4.5 m → 0.900 m.
+
+Fix: the floor is now stated ONCE as `BiarcGenerator.MinSpanMetres = 3.5f`
+(`MinNodes / 0.875`, the shortest span whose floor-pitch still sits inside the
+generator's own N=4 ±12.5% band). `TrackLoader`'s expansion guard and
+`TrackCreatorV2.V2MinSpanMeters` now both read that constant, so the creator and
+the loader cannot drift apart again — one law, two readers. The probe is
+mutation-verified: set the floor back to 2 m and it fails 8 checks, naming spans
+2.00–2.25 m. The 4 m click floor was the stricter of the two and is unchanged in
+effect; the tightening applies to hand-edited or corrupted files, which are the
+only way to reach the loader with a short span.
+
+**A pitch outlier that is benign, measured rather than assumed.** `v2roundtrip`'s
+200-shape sweep reports 39 of 22,252 node pairs outside 0.9–1.1 m. Those could have
+been a smaller copy of the bug above, so they were classified
+(`tools/pitchclassify`, same seed and anchor generation): **0 too tight, 43 too
+loose**, the loose ones at 1.103 m on tight arcs (R ≈ 4.94 m). A loose gap widens
+metre reach and cannot shrink a window, so it is harmless — and it is
+pre-existing, untouched by the floor change.
+
 ## Discipline
 
 Every landed item updates its status line here in the same pass; every claim about
