@@ -2814,11 +2814,11 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float OffTrackSafeSpeedMph = 20f;
         const float OffTrackFullThrottleMph = 15f;
         const float OffTrackRecoverThrottle = 0.25f;
-        const float StabilityFallPerWheelPerSecond = 0.5f;
-        const float StabilityRisePerSecond = 1f;
+        const float StabilityFallPerWheelPerSecond = 0.2f;
+        const float StabilityRisePerSecond = 2f;
 
-        const float StabilityFloor = -0.5f;
-        const float StabilityThrottleFloor = 0.1f;
+        const float StabilityFloor = 0f;
+        const float StabilityThrottleFloor = 0.66f;
         const float OverspeedArmMaxSlideDegrees = 2f;
         const float OverspeedArmMinSpeedMph = 30f;
         const float OverspeedArmMinForwardGs = 0.1f;
