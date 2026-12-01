@@ -1054,6 +1054,11 @@ namespace ARS
                 }
             }
 
+            // width ownership, stated so it is not "fixed" by mistake: a file <Wide> on
+            // anchor s is the width of the span LEAVING it. Node 0 takes anchor 0's width;
+            // every span's interior takes its own anchor's width. The phantom's <Wide> is
+            // therefore written but never read here — harmless, not load-bearing.
+
             // the closing span's far anchor is the phantom: same position as anchor 0,
             // so the last node must be anchor 0 exactly (the seam, not a re-solved copy)
             if (anchorPositions.Count > 2 && anchorPositions[anchorPositions.Count - 1].DistanceTo(anchorPositions[0]) < 0.01f)
