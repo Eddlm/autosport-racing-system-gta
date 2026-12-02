@@ -48,6 +48,27 @@ take it to ~31 KB, which buys nothing anyone can feel, see, or store twice. What
 case for JSON is the second paragraph above — a describable format for external tools — and that
 is a tooling argument, not a storage one. If a tool never gets written, the XML is fine forever.
 
+### The ceiling case: the Nordschleife
+
+He asked for a real-world yardstick. The official length is 20.832 km (nuerburgring.de; 154 turns,
+>300 m of elevation change), 5.2× the 4 km route above, so the file grows to:
+
+| 20.832 km route | nodes | anchors | V3 XML | JSON |
+|---|---|---|---|---|
+| his habit, one anchor per ~30 m | 20,832 | 694 | **237 KB** | 158 KB |
+| one anchor per corner instead (~250) | 20,832 | 250 | 151 KB | 122 KB |
+| 30 m anchors, hilly route (5-digit cm) | 20,832 | 694 | 258 KB | 179 KB |
+| 30 m anchors + 300 props of dressing | 20,832 | 694 | 314 KB | 189 KB |
+| the same route in the V1 point format | 20,832 | — | 2.12 MB | — |
+
+The 24-hour layout (25.378 km) lands at 289 KB. Anchors, not length, set the number: doubling
+anchor spacing removes ~55 KB.
+
+Two things worth keeping: heights need FIVE digits of centimetres the moment a track sits above
+99.99 m, which 5 of his 24 existing tracks already do — so a 20 km hill route pays 6 B per node,
+not 5. And 237 KB is roughly the size of his existing 2 km V1 track (`LSIA Test Track`, 224 KB):
+**ten times the track for the same bytes.** At this scale nobody can call either container large.
+
 ## The format (V3 model, JSON container)
 
 ```json
