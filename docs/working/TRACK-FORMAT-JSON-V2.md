@@ -22,6 +22,32 @@ array). All of the saving is per-record tag overhead, which is why the gain scal
 count: 35 % at 21 records, 61 % at 4,200. The second benefit is not size at all: any language,
 any browser, and a JSON Schema can describe the format instead of prose in a plan doc.
 
+### A 4 km track, measured by composing real files (2026-12-02)
+
+His objection — «I opened the latest Height xml file and I notice its not THAT verbose as xml.
+Might not be even necessary to scale down to json» — is correct, and this is the measurement that
+settles it. Built from the per-record costs read off his own files (an `<Anchor>` block is
+199.6 B, stable to ±0.2 B across five files; a height is 5.0 B as integer centimetres; a `<Prop>`
+is 262.5 B), then composed into a 4 km, 1 m-pitch route:
+
+| 4 km track | V3 XML | JSON compact | saving |
+|---|---|---|---|
+| no props, 30 m anchors (133) | **46 KB** | 31 KB | 32 % |
+| 100 props | 72 KB | 42 KB | 42 % |
+| 500 props (heavy custom props) | 178 KB | 83 KB | 53 % |
+| same route in the V1 point format, for scale | ~430 KB | — | — |
+
+In the prop-free case the whole file is two numbers: 133 anchors × 199.6 B = 26.6 KB, and 4,000
+heights × 5.0 B = 20.0 KB. **The heights array, 43 % of the file, does not shrink at all in
+JSON** — it is the same digits with commas instead of newlines. Everything JSON wins is tag
+overhead on anchors and props.
+
+So the conclusion this page has to state honestly: **the size argument is dead.** V3 already cut
+a 4 km route from ~430 KB (V1) to ~46 KB, and 46 KB is smaller than one screenshot. JSON would
+take it to ~31 KB, which buys nothing anyone can feel, see, or store twice. What survives of the
+case for JSON is the second paragraph above — a describable format for external tools — and that
+is a tooling argument, not a storage one. If a tool never gets written, the XML is fine forever.
+
 ## The format (V3 model, JSON container)
 
 ```json
@@ -102,14 +128,14 @@ contents are independent of how the file is spelled.
 Worth picking up when one of these becomes true:
 
 - **An external tool must read or write tracks.** A schema beats prose; today the format is
-  described in a plan doc and parsed by one C# reader.
-- **File size starts to matter for a real reason** (sharing tracks, a large library, a tool over
-  HTTP). V1-class files go 473,485 → 183,578 B; V3-class go 7,993 → 5,202 B.
+  described in a plan doc and parsed by one C# reader. This is the only argument still standing.
 - **Per-anchor or per-object fields grow** enough that tag overhead dominates the file again.
 
-Not worth doing on its own account: the change carries no new model information, the version
-counter already expresses the real change (3), and the adapter below is a shim that a future
-`TrackFileModel` would retire — so doing it "while we are in the area" buys a debt, not a feature.
+Not worth doing on its own account, and no longer for size: a 4 km V3 file is 46 KB and the
+heights array does not shrink in JSON at all (see the measurement above). The change carries no
+new model information, the version counter already expresses the real change (3), and the adapter
+below is a shim that a future `TrackFileModel` would retire — so doing it "while we are in the
+area" buys a debt, not a feature.
 
 ## Implementation order, when he says go
 
