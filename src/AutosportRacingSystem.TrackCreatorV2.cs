@@ -36,6 +36,7 @@ namespace ARS
         List<TrackPoint> _v2CornerPoints = new List<TrackPoint>();
         int _v2CornersNodes = -1;
         string _v2ParitySignature = null;   // the table as the pass produced it, for the save-time proof
+        bool _v2ParityIsPointToPoint;       // the pass's verdict on the draft, not the raced route's
 
         // Stage 2 knobs (drive-tuned constants; ini KeySpecs once values settle).
         const float V2GrabRadius = 3f;        // metres, XY — click within this of an anchor grabs it
@@ -45,9 +46,13 @@ namespace ARS
         // How far the creator draws: the spine and the apex overlay are culled to this radius
         // (his spec 2026-12-02 — nearby only, no whole-track view; curvature and apex visible).
         const float V2ViewRangeMeters = 300f;
+        // The spine is a sphere per node (~1 m apart), so it is culled closer: at 300 m it
+        // would be three hundred markers a frame for a line the markers already outline.
+        const float V2SpineRangeMeters = 150f;
 
         // Drag state (D3 + Stage 2 rulings: directions FROZEN during a drag, exactly the
-        // two flanking spans regenerate, no apex rebuild ever).
+        // two flanking spans regenerate; the apex table is rebuilt once the drag LANDS,
+        // never per frame).
         int _v2DragAnchor = -1;
         Vector3 _v2DragOriginalPos;
         Vector3 _v2DragOriginalDir;
@@ -349,8 +354,9 @@ namespace ARS
         // Live drag: the anchor follows the ground hit while Attack is held; the two
         // flanking spans re-solve every frame into the preview buffers. The DRAGGED
         // anchor's direction re-derives live by the creation law (horizontal reflection +
-        // grade). Neighbours' directions stay frozen. No apex rebuild ever; preview uses
-        // interpolated Z only — snapping happens once, on commit.
+        // grade). Neighbours' directions stay frozen. No apex pass runs mid-drag (the table is
+        // stale by design and the overlay hides); preview uses interpolated Z only — snapping
+        // happens once, on commit.
         void UpdateV2Drag(Vector3 target)
         {
             int k = _v2DragAnchor;
@@ -527,6 +533,7 @@ namespace ARS
             _v2CornerPoints.Clear();
             _v2CornersNodes = -1;
             _v2ParitySignature = null;
+            _v2ParityIsPointToPoint = false;
         }
 
         // The apex overlay's one entry (his spec 2026-12-02): full recomputation on every edit,
@@ -541,19 +548,38 @@ namespace ARS
             if (_v2Anchors.Count < 2) return;
 
             // One width per ANCHOR (the phantom takes the closing span's width); the cache
-            // is one per SPAN.
+            // is one per SPAN. Truncated to whole metres because the file stores <Wide> as an
+            // int, and the parity lattice has to be the file's lattice.
             List<float> apexWidths = new List<float>(_v2Anchors.Count);
             for (int i = 0; i < _v2Anchors.Count; i++)
             {
-                if (i < _v2SpanWidths.Count) apexWidths.Add(_v2SpanWidths[i]);
-                else if (_v2SpanWidths.Count > 0) apexWidths.Add(_v2SpanWidths[_v2SpanWidths.Count - 1]);
-                else apexWidths.Add(_pathHalfWidthMetres);
+                float spanWidth;
+                if (i < _v2SpanWidths.Count) spanWidth = _v2SpanWidths[i];
+                else if (_v2SpanWidths.Count > 0) spanWidth = _v2SpanWidths[_v2SpanWidths.Count - 1];
+                else spanWidth = _pathHalfWidthMetres;
+                apexWidths.Add((float)(int)spanWidth);
+            }
+
+            // PARITY LATTICE: run the pass on the numbers the FILE will hold, not on the live
+            // floats. The race loads 4-decimal positions and 6-decimal directions, and a
+            // sub-millimetre shift is enough to flip a 0.###-formatted radius through a
+            // nearly-degenerate circumradius — signing the table from unrounded anchors would
+            // make the save-time proof cry MISMATCH on healthy tracks. Quantised here, both
+            // sides compute from bit-identical inputs and a MISMATCH is a real divergence.
+            List<Vector3> parityAnchors = new List<Vector3>(_v2Anchors.Count);
+            List<Vector3> parityDirs = new List<Vector3>(_v2Anchors.Count);
+            for (int i = 0; i < _v2Anchors.Count; i++)
+            {
+                Vector3 anchor = _v2Anchors[i];
+                parityAnchors.Add(new Vector3(QuantiseV2Number(anchor.X, 4), QuantiseV2Number(anchor.Y, 4), QuantiseV2Number(anchor.Z, 4)));
+                Vector3 dir = i < _v2AnchorDirs.Count ? _v2AnchorDirs[i] : (i > 0 ? parityDirs[i - 1] : Vector3.Zero);
+                parityDirs.Add(new Vector3(QuantiseV2Number(dir.X, 6), QuantiseV2Number(dir.Y, 6), QuantiseV2Number(dir.Z, 6)));
             }
 
             List<Vector3> nodes, directions;
             List<float> widths;
             string error;
-            if (!TrackLoader.ExpandAnchors(_v2Anchors, _v2AnchorDirs, apexWidths, out nodes, out directions, out widths, out error))
+            if (!TrackLoader.ExpandAnchors(parityAnchors, parityDirs, apexWidths, out nodes, out directions, out widths, out error))
             {
                 Log(LogImportance.Info, "V2 apex pass skipped: " + error);
                 return;
@@ -565,17 +591,15 @@ namespace ARS
                 TrackLoader.ApexPassResult result = TrackLoader.RunApexPassOnCopy(nodes, widths, false);
                 if (result.Corners == null || result.TrackPoints == null) return;
 
-                for (int i = 0; i < result.Corners.Count; i++)
-                {
-                    CornerPoint corner = result.Corners[i];
-                    if (corner.Node < 0 || corner.Node >= result.TrackPoints.Count) continue;
-                    if (float.IsNaN(corner.DetectedRadius) || float.IsInfinity(corner.DetectedRadius)) continue;
-                    _v2Corners.Add(corner);
-                }
+                // The table is taken WHOLE — never a filtered copy: a scrubbed list would
+                // disagree with the loaded count the save-time proof reports, and the overlay
+                // guards its own draws. What is previewed is exactly what racing computes.
+                _v2Corners.AddRange(result.Corners);
 
                 _v2CornerPoints = result.TrackPoints;
                 _v2CornersNodes = result.NodeCount;
                 _v2ParitySignature = result.Signature;
+                _v2ParityIsPointToPoint = result.IsPointToPoint;
                 // Log only when the table actually changes: this runs on every edit and
                 // LogImportance has no debug tier (Info/Error/Fatal/None). The parity list is
                 // creator-private, so ARS.CornersRevision — which describes ARS.Corners — is
@@ -806,7 +830,7 @@ namespace ARS
             for (int i = 0; i < RouteNodes.Count; i++)
             {
                 Vector3 n = RouteNodes[i] + new Vector3(0, 0, 0.2f);
-                if (n.DistanceTo(cam) > 150f) continue;
+                if (n.DistanceTo(cam) > V2SpineRangeMeters) continue;
                 World.DrawMarker(MarkerType.DebugSphere, n, Vector3.Zero, Vector3.Zero, new Vector3(0.12f, 0.12f, 0.12f), Color.White);
             }
         }
@@ -835,13 +859,14 @@ namespace ARS
 
             if (_v2Corners.Count == 0) return;
 
-            TrackVisuals.DrawCornerCheckpoints(cam, V2ViewRangeMeters, _v2Corners, _v2CornerPoints);
+            TrackVisuals.DrawCornerCheckpoints(cam, V2ViewRangeMeters, _v2Corners, _v2CornerPoints, _v2ParityIsPointToPoint);
             TrackVisuals.DrawCornerRegions(cam, V2ViewRangeMeters, _v2Corners, _v2CornerPoints);
 
             for (int i = 0; i < _v2Corners.Count; i++)
             {
                 CornerPoint corner = _v2Corners[i];
                 if (corner.Node < 0 || corner.Node >= _v2CornerPoints.Count) continue;
+                if (float.IsNaN(corner.DetectedRadius) || float.IsInfinity(corner.DetectedRadius)) continue;
                 Vector3 at = _v2CornerPoints[corner.Node].Position;
                 if (at.DistanceTo(cam) > V2ViewRangeMeters) continue;
                 DrawText(at + new Vector3(0, 0, 3.5f), ((int)Math.Round(corner.DetectedRadius)).ToString() + " r", Color.White, 0.5f);

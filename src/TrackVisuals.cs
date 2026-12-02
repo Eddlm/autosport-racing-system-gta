@@ -52,6 +52,14 @@ namespace ARS
 
         public static void DrawCornerCheckpoints(Vector3 center, float radiusMeters, List<CornerPoint> corners, List<TrackPoint> trackPoints)
         {
+            DrawCornerCheckpoints(center, radiusMeters, corners, trackPoints, ARS.IsPointToPoint);
+        }
+
+        // The V2 creator supplies its own verdict: mid-draft the global still describes the
+        // route being RACED, so an open sprint would otherwise draw its last chevron pointing
+        // back across the map at the first apex.
+        public static void DrawCornerCheckpoints(Vector3 center, float radiusMeters, List<CornerPoint> corners, List<TrackPoint> trackPoints, bool pointToPoint)
+        {
             if (corners.Count == 0 || trackPoints.Count == 0) return;
 
             for (int i = 0; i < corners.Count; i++)
@@ -62,11 +70,16 @@ namespace ARS
                 Vector3 apexGround = trackPoints[node].Position;
                 if (apexGround.DistanceTo2D(center) > radiusMeters) continue;
 
-                DrawCornerApexMarker(i, apexGround, corners, trackPoints);
+                DrawCornerApexMarker(i, apexGround, corners, trackPoints, pointToPoint);
             }
         }
 
         static void DrawCornerApexMarker(int cornerIndex, Vector3 apexGround, List<CornerPoint> corners, List<TrackPoint> trackPoints)
+        {
+            DrawCornerApexMarker(cornerIndex, apexGround, corners, trackPoints, ARS.IsPointToPoint);
+        }
+
+        static void DrawCornerApexMarker(int cornerIndex, Vector3 apexGround, List<CornerPoint> corners, List<TrackPoint> trackPoints, bool pointToPoint)
         {
             CornerPoint corner = corners[cornerIndex];
             int node = corner.Node;
@@ -76,7 +89,7 @@ namespace ARS
             MarkerType chevronMarker = corner.IsChicane ? MarkerType.ChevronUpx2 : (MarkerType)20;
             if (corner.IsChicane) chevronColor = Color.FromArgb(242, 0, 200, 255);
 
-            int nextCornerIndex = cornerIndex == corners.Count - 1 ? (ARS.IsPointToPoint ? -1 : 0) : cornerIndex + 1;
+            int nextCornerIndex = cornerIndex == corners.Count - 1 ? (pointToPoint ? -1 : 0) : cornerIndex + 1;
             Vector3 nextApex = nextCornerIndex >= 0 ? trackPoints[corners[nextCornerIndex].Node].Position : apexGround;
 
             float trackWidth = trackPoints[node].TrackHalfWidth * 2f;

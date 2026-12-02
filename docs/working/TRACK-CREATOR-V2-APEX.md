@@ -1,7 +1,14 @@
 # Track Creator V2 — apex rendering (single-source apex info)
 
-Status: **PROPOSAL, REVIEWED (GLM 5.3-flash, deleg_89de9929), AMENDED — NOT IMPLEMENTED**
-(2026-12-02). Written against: `src/AutosportRacingSystem.TrackCreatorV2.cs` (729 lines),
+Status: **IMPLEMENTED (Items 1, 2, 3, 4, 6) — build 0.9.0.2193, commits `ac7459d`,
+`636f046`, `3196d86`, `4301b7e`; Item 5 deferred on measured cost; awaiting the in-game drive.**
+(2026-12-02). Plan reviewed by GLM 5.3-flash (deleg_89de9929, deleg_18d8b3db, deleg_0360e409).
+Build 0.9.0.2195 folds the last review: the creator signs its table from the **file's own
+quantised anchors** (4-dp positions, 6-dp directions, whole-metre widths) so a MISMATCH is a real
+divergence instead of 4-decimal noise through a nearly-degenerate circumradius; the table is
+refreshed at save so a mid-drag save cannot compare stale numbers; sprint chevrons take the pass's
+own point-to-point verdict instead of the raced route's global; the table is stored whole (no
+scrub) so the proof's counts always agree.
 `src/TrackLoader.cs` (2,021), `src/TrackVisuals.cs` (280), `src/DataStructures.cs`
 (`CornerPoint` :381), `src/AutosportRacingSystem.cs` (4,513),
 `src/AutosportRacingSystem.TrackCreator.cs` (V1 precedent).
@@ -188,21 +195,22 @@ ground on the tracks he draws.
   lattice guard (:90-101) exits V2 editing, so `SaveRoute` would take the V1 branch.
 - **Effort**: S (~25 lines). **Risk**: low-med (runs at save; must not disturb live state).
 
-### Item 5 — offline harness
-- **What**: extend `tools/v2roundtrip` (links the real `BiarcGenerator`, has a `Vector3` shim)
-  with a corner-parity sweep: N random anchor chains — length-filtered to the load floors
-  (six nodes, 50 circuit, 151 p2p, `TrackLoader.cs:151-168`) so it never proves parity for a
-  track the loader refuses — creator path vs loader path → `RunApexPassOnCopy` on each →
-  compare `CornerSignature()` and corner count.
-- **Named test cases**: the **seam-grade bump suppression** (:1203-1215) is Z-driven and sits
-  where snapped and interpolated Z diverge most — the first place a real break shows, so it gets
-  its own case; plus a crest case and a knife-edge anchor-Z case.
-- **Partial-track sweep (his spec 2026-12-02)**: run the pass across node counts 6/8/12/20/40/60/
-  100/150/500 and assert no exception, no NaN radius, and corners either empty or in range.
-- **Mutation check**: shift one anchor's Z → the comparison must go red.
-- **Unknown to resolve first**: whether the harness's `Vector3` shim covers `SignedAngle` and
-  `DistanceTo2D`, both used in the pass path — check before quoting effort.
-- **Effort**: M (~120-160 lines). **Risk**: medium (shim coverage).
+### Item 5 — offline harness (COST RE-ASSESSED 2026-12-02 — deferred, see below)
+- **Measured blocker**: the plan assumed the harness could link the pass the way it links
+  `BiarcGenerator.cs`. It cannot: `TrackLoader.cs` references **32 distinct `ARS.*` members**
+  (`RouteNodes`, `TrackPoints`, `Corners`, `CornerCeilingMeters`, `CrestCurvature`, `Log`, …)
+  and **25 `World`/`Game`/`Function.Call` sites**, against a 12-line `Vector3` shim in
+  `tools/v2roundtrip`. Compiling the real pass headless therefore means stubbing the whole ARS
+  static surface plus GTA — a harness larger than the feature, and one that breaks every time an
+  ARS member is added.
+- **Decision (deferred)**: the same parity claim is proved **stronger** by Item 4, which runs in
+  the game on the real written file through the real loader path. The partial-track sweep
+  (6/8/12/20/40/60/100/150/500 nodes) moves to an in-game checklist: draft a start straight, a
+  short ring, a long open route and a full circuit, and confirm no exception and no overlay
+  garbage at each.
+- The harness stays in this plan as a sketch: worth building only if the pass ever needs
+  proving without a drive (e.g. a maths change), and only by first extracting the pure-math core
+  into a World-free compilation unit — which is its own refactor, not a release-week item.
 
 ### Item 6 — lifecycle
 - Creator start already calls `ClearRouteInfo()` (:67) — verified; it empties

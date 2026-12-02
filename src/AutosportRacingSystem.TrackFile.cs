@@ -62,6 +62,12 @@ namespace ARS
                 return;
             }
 
+            // The table the save-time proof compares against must describe the anchors being
+            // written. A save can land mid-drag, where _v2Anchors has already moved but the
+            // last commit's table has not — refresh first, or the proof reports a MISMATCH
+            // for a route that is fine.
+            RebuildV2ApexPass();
+
             if (filename == null || filename == "") filename = World.GetStreetName(_v2Anchors[0]);
 
             foreach (char invalid in Path.GetInvalidFileNameChars()) filename = filename.Replace(invalid, '_');
@@ -256,7 +262,11 @@ namespace ARS
                 saved.Load(path);
                 XmlNode root = saved.SelectSingleNode("Data");
                 XmlNodeList anchors = root == null ? null : root.SelectNodes("Route/Anchor");
-                if (anchors == null || anchors.Count == 0) return;
+                if (anchors == null || anchors.Count == 0)
+                {
+                    Log(LogImportance.Info, "V2 apex parity: the saved file has no anchors - skipped.");
+                    return;
+                }
 
                 List<Vector3> positions;
                 List<float> widths;
@@ -290,6 +300,17 @@ namespace ARS
             XmlElement e = document.CreateElement(elementName);
             e.InnerText = Math.Round(value, decimals).ToString(System.Globalization.CultureInfo.InvariantCulture);
             parent.AppendChild(e);
+        }
+
+        // The exact value a float gets back once the writer above and ReadV2Float have touched
+        // it: round to the field's decimals, invariant text, parse back. Anything that has to
+        // agree with the LOADED route (the creator's apex parity table) must run on these, not
+        // on the live floats.
+        static float QuantiseV2Number(float value, int decimals)
+        {
+            string text = Math.Round(value, decimals).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            float parsed;
+            return float.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out parsed) ? parsed : 0f;
         }
 
         void SaveRouteV1(string filename)

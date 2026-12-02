@@ -328,6 +328,7 @@ namespace ARS
             public List<CornerPoint> Corners;
             public List<TrackPoint> TrackPoints;
             public int NodeCount;
+            public bool IsPointToPoint;   // the pass's own verdict, so a caller can draw without the global
             public string Signature;   // CornerSignature() of this pass's table, taken before restore
         }
 
@@ -374,6 +375,7 @@ namespace ARS
                     Corners = new List<CornerPoint>(ARS.Corners),
                     TrackPoints = new List<TrackPoint>(ARS.TrackPoints),
                     NodeCount = ARS.RouteNodes.Count,
+                    IsPointToPoint = ARS.IsPointToPoint,
                     Signature = CornerSignature(ARS.Corners, ARS.Bumps)
                 };
             }
