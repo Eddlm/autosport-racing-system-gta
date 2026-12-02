@@ -2271,8 +2271,11 @@ const float RequirementLookaheadSeconds = 3.95f;
                 // Only the OUTSIDE is a speed verdict. Running wide means the car could not
                 // hold the corner. Leaving by the INSIDE is a cut — what a car that is too slow,
                 // or turned in too tight, does; slowing it further would drive it deeper into
-                // the same mistake. The side comes from the corner's own geometry; with no
-                // usable sign nothing is armed either way.
+                // the same mistake. The side comes from the corner's own geometry.
+                // Default is VOID: if the side cannot be resolved, the sample must not reach the
+                // clearance verdict below — a car off the inside inflates that clearance, and the
+                // verdict would then EARN speed for a corner it cut.
+                _cornerSpeedCutInside = true;
                 if (TryGetCornerContext(_cornerSpeedApexNode, out CornerContext excursion) && excursion.Point != null)
                 {
                     // The side comes from the APEX (his standing law): CornerOutsideSign(corner) is
@@ -2286,8 +2289,11 @@ const float RequirementLookaheadSeconds = 3.95f;
                         float probeOffset = ARS.SignedLaneOffset(Car.Position, CurrentTrackPoint.Position, CurrentTrackPoint.Direction);
                         float side = probeOffset * outside;
                         bool wide = side > 0f;
-                        if (wide) _cornerSpeedHitOffTrack = true;
-                        else _cornerSpeedCutInside = true;
+                        if (wide)
+                        {
+                            _cornerSpeedHitOffTrack = true;
+                            _cornerSpeedCutInside = false;
+                        }
                         // Probe: the numbers that decided it, so a wrong side is readable from the log
                         // instead of argued about.
                         ARS.Log(ARS.LogImportance.Info, "corner speed probe " + Name + " ("
