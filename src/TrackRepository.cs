@@ -35,10 +35,10 @@ namespace ARS
                 if (anchors == null || anchors.Count < 2) return null;
                 XmlNode dataNode = document.SelectSingleNode("Data");
                 XmlAttribute versionAttr = dataNode == null ? null : dataNode.Attributes["Version"];
-                if (versionAttr == null || versionAttr.InnerText != "2")
+                if (versionAttr == null || !TrackLoader.IsExpandableVersion(versionAttr.InnerText))
                 {
                     // say why rather than letting the track vanish from the menu silently
-                    GTA.UI.Notify("~r~Track skipped: anchors without Version 2 cannot be read.");
+                    GTA.UI.Notify("~r~Track skipped: this route format version cannot be read.");
                     return null;
                 }
                 if (!TrackLoader.ExpandRouteForStartInfo(anchors, out positions, out widths)) return null;

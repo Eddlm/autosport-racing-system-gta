@@ -114,7 +114,7 @@ namespace ARS
                 XmlElement dataElement = r as XmlElement;
                 XmlAttribute versionAttr = dataElement == null ? null : dataElement.Attributes["Version"];
                 string version = versionAttr == null ? null : versionAttr.InnerText;
-                if (version == null || (version != "2" && version != "3"))
+                if (version == null || !IsExpandableVersion(version))
                 {
                     ARS.Log(ARS.LogImportance.Error, "Track refused: sparse anchors with Version=" + (version ?? "absent") + " — only V2 files are expandable.");
                     GTA.UI.Notify("~r~That track uses a route format this version cannot read.");
@@ -1145,6 +1145,15 @@ namespace ARS
         // stored anchor Zs (no raycast budget here), so X/Y is bit-identical to authoring
         // and Z interpolates the authored profile exactly. A refused span refuses the
         // whole track — never a partial route.
+        // ONE law for "which Version attributes can be expanded", because the loader
+        // (TrackLoader.cs) and the menu's start-info path (TrackRepository.cs) both ask it and
+        // two copies drift: the Version-3 bump updated one and silently left the other refusing
+        // every new track.
+        public static bool IsExpandableVersion(string version)
+        {
+            return version == "2" || version == "3";
+        }
+
         static bool ExpandRoute(XmlNodeList anchors, out string error)
         {
             List<Vector3> positions, directions;
