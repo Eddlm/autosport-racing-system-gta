@@ -213,7 +213,6 @@ namespace ARS
             CrestRegion crest = ARS.CrestRegions[region];
             int node = crest.PeakNode;
             if (node < 0 || node >= count) return;
-            if (trackPoints[node].SweepCurveRadius > ARS.CrestNodeRouteRadiusMaxMeters) return;
 
             Color markColor = racer.CrestIsBinding ? CrestLineColor : CrestIgnoredColor;
             DrawTrackCrossingLine(trackPoints, node, markColor);
