@@ -415,7 +415,8 @@ namespace ARS
         int _cornerSpeedApexNode = -1;
         int _cornerSpeedLastSampleMs = -1;
         float _cornerSpeedMinOutsideClearanceMetres = float.MaxValue;
-        bool _cornerSpeedHitOffTrack;
+        bool _cornerSpeedHitOffTrack;      // went wide: a speed verdict
+        bool _cornerSpeedCutInside;        // went in tight: a line error, not a speed verdict
         int _cornerSpeedOutsideSamples;
 
         const int CornerVerdictMs = 2000;
@@ -2266,7 +2267,23 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (_cornerSpeedApexNode < 0) return;
 
             if (!_cornerSpeedHitOffTrack && SignedMetresBeyondTrackEdge() > 0f)
-                _cornerSpeedHitOffTrack = true;
+            {
+                // Only the OUTSIDE is a speed verdict. Running wide means the car could not
+                // hold the corner. Leaving by the INSIDE is a cut — what a car that is too slow,
+                // or turned in too tight, does; slowing it further would drive it deeper into
+                // the same mistake. The side comes from the corner's own geometry; with no
+                // usable sign nothing is armed either way.
+                if (TryGetCornerContext(_cornerSpeedApexNode, out CornerContext excursion) && excursion.Point != null)
+                {
+                    float outside = CornerOutsideSign(excursion.Point);
+                    if (outside != 0f)
+                    {
+                        float side = ARS.SignedLaneOffset(Car.Position, CurrentTrackPoint.Position, CurrentTrackPoint.Direction) * outside;
+                        if (side > 0f) _cornerSpeedHitOffTrack = true;
+                        else _cornerSpeedCutInside = true;
+                    }
+                }
+            }
             if (!HasPassedApex(_cornerSpeedApexNode)) return;
             if (VehicleData.LastAccelSampleTime == _cornerSpeedLastSampleMs) return;
 
@@ -2294,6 +2311,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             _cornerSpeedMinOutsideClearanceMetres = float.MaxValue;
             _cornerSpeedOutsideSamples = 0;
             _cornerSpeedHitOffTrack = false;
+            _cornerSpeedCutInside = false;
         }
 
         void CommitCornerSpeedLearningFor(int apexNode)
@@ -2322,6 +2340,15 @@ const float RequirementLookaheadSeconds = 3.95f;
                     : "";
                 AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · off track" + hitWhen + " · " + hitDelta,
                     "~r~off track~w~ - " + hitDelta);
+                return;
+            }
+
+            if (_cornerSpeedCutInside)
+            {
+                // A cut says the LINE was wrong, not that the speed was too high — and it inflates
+                // the outside clearance the verdict below reads, so leaving it in would let a cut
+                // EARN speed. Void the sample, leave the lock alone: the next clean lap decides.
+                AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · inside cut", "~b~inside cut~w~ - no change");
                 return;
             }
 
