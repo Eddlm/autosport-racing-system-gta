@@ -1,7 +1,8 @@
 # Track Creator V2 — apex rendering (single-source apex info)
 
-Status: **IMPLEMENTED (Items 1, 2, 3, 4, 6) — build 0.9.0.2193, commits `ac7459d`,
-`636f046`, `3196d86`, `4301b7e`; Item 5 deferred on measured cost; awaiting the in-game drive.**
+Status: **IMPLEMENTED (Items 1, 2, 3, 4, 6) — build 0.9.0.2196, commits `ac7459d`,
+`636f046`, `3196d86`, `4301b7e`, `0954afe`, `1c56228`; Item 5 deferred on measured cost;
+awaiting the in-game drive.**
 (2026-12-02). Plan reviewed by GLM 5.3-flash (deleg_89de9929, deleg_18d8b3db, deleg_0360e409).
 Build 0.9.0.2195 folds the last review: the creator signs its table from the **file's own
 quantised anchors** (4-dp positions, 6-dp directions, whole-metre widths) so a MISMATCH is a real

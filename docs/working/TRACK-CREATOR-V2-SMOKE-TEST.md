@@ -1,11 +1,15 @@
 # Track Creator V2 — in-game smoke test (run this first tomorrow)
 
+> STATUS 2026-12-02: the end-to-end flow below was driven 2026-12-01 on build
+> 0.9.0.2186 — his verdict "EVERYTHING works as intended… not a single direct
+> issue", log-backed in the plan's status line. The watch items remain a checklist
+> for future V2 tracks, not a pending gate; "not run yet" below is superseded.
+
 Purpose: prove the end-to-end claim — a V2 track can be created, saved, selected
 in a race, and driven by AI that cannot tell it apart from a V1 track.
 
 Offline proofs already pass (`tools/v2roundtrip`): round-trip identity, 200-shape
 differential sweep, 1000/1000 usable click sequences, uniform 0.98–1.00 m pitch.
-Nothing below has been run in-game yet.
 
 Set **Settings → Log Level = Info** first: every check below has a log line, and
 `ARS.log` (next to the exe) is the evidence.
@@ -74,6 +78,36 @@ Start a race on that track with rivals, a few laps.
 
 Race a V1 track back to back. If the AI behaves the same, the expand-then-hand-over
 design has done its job: the pipeline genuinely cannot tell them apart.
+
+---
+
+## 5. Apex overlay + parity proof (0.9.1 gate)
+
+The creator now runs the race's own apex pass on a parity lattice, so what you see is
+what racing will compute. Build 0.9.0.2196 and later.
+
+**While drafting**
+- Nothing appears until the draft is long enough for the loader's own geometry law
+  (an open draft shows no corners under ~50 nodes; a circuit needs its ring closed).
+  That is the loader's rule kept deliberately, not a bug.
+- Once it passes: a **yellow ring + orange chevron** on each corner, **magenta** on
+  the tight bits (where the swept radius is under the corner ceiling), and a
+  **"NN r"** radius label above the apex.
+- Everything hides while you drag an anchor and returns on release — the table is
+  rebuilt from the lattice the moment the drag lands, never per frame.
+- Draw range: markers within 300 m, the grey spine spheres within 150 m.
+
+**On save** (do it twice — the proof runs every save)
+- `V2 apex parity: MATCH (N nodes, M corners) - creator N nodes, M corners.`
+  The two counts must be equal; a MATCH with unequal counts is a defect, tell me.
+- `V2 Z confidence: ...` unchanged.
+- A `MISMATCH` line dumps both signatures — paste it, it names the corner that differs.
+
+**Failure lines worth sending me verbatim**
+- `V2 apex parity: MISMATCH ...`
+- `V2 apex pass skipped: <reason>`
+- `V2 save warning: the written anchors did not expand at save time ...`
+- a corner visibly tight in the world with no magenta on it
 
 ---
 
