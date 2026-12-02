@@ -2529,6 +2529,9 @@ const float RequirementLookaheadSeconds = 3.95f;
 
         public void ComputeTargetSpeed()
         {
+            // Cleared on entry, before the early returns: a racer that parks or finishes must not
+            // carry the last racing tick's label into the log forever.
+            _rampdownWindowBound = false;
             if (BaseBehavior == RacerBaseBehavior.GridWait)
             {
                 Brain.CurrentIntention.Speed = 200f;

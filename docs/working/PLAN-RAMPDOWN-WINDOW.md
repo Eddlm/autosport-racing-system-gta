@@ -63,6 +63,14 @@ takes over". If a pure takeover is what he wants, it is one line, but it can rai
 the car was already far under it (a bad learner seed); re-imposing the same envelope would
 pull the car back up toward it and partly defeat the hysteresis.
 
+**The term flip is load-bearing, not a readout trick** (post-hook finding). `ComposeBrakeCap`
+keys the brake-pedal cap on the term: `Route` → 0.33, `Corner` → 1.0. The cap therefore sets
+`Term = SpeedTerm.Corner`, or the car would be asked for the envelope's speed while refusing
+to brake harder than a third — the exact "arrives hot" symptom this law exists to remove.
+Two side effects, both acceptable: the route-speed learner's growth gate pauses while the
+window holds (protective), and its wash-out penalty is skipped for those 3 s (marginal,
+learner-side only).
+
 ## Distance anchor — the APEX, not the aim node
 
 The gate measures `SignedMetresToNode(apex)`; the envelope it caps already integrates to
