@@ -30,6 +30,12 @@ namespace ARS
         Vector3[] _v2SpanNodesC = new Vector3[BiarcGenerator.MaxNodes + 1];   // the closing span, always its own buffer
         List<Vector3> _v2SurgeryNodes = new List<Vector3>();   // reused insert buffer (commits only)
 
+        // Apex overlay state (his spec 2026-12-02): the parity pass's corner table plus the
+        // parity per-node points the markers are drawn at. Rebuilt on every edit.
+        List<CornerPoint> _v2Corners = new List<CornerPoint>();
+        List<TrackPoint> _v2CornerPoints = new List<TrackPoint>();
+        int _v2CornersNodes = -1;
+
         // Stage 2 knobs (drive-tuned constants; ini KeySpecs once values settle).
         const float V2GrabRadius = 3f;        // metres, XY — click within this of an anchor grabs it
         const float V2MinSpanMeters = BiarcGenerator.MinSpanMetres;    // pitch floor — applies shorter than this refuse
@@ -502,6 +508,65 @@ namespace ARS
 
             RebuildV2Widths();
             Log(LogImportance.Info, "V2 drag: anchor " + k + " moved " + moved.ToString("0.0") + " m, flanking spans regenerated.");
+            RebuildV2ApexPass();   // the drag landed; a reverted drag never reaches here
+        }
+
+        // The apex overlay's one entry (his spec 2026-12-02): full recomputation on every edit,
+        // through the loader's own expansion + the race's own pass — never a re-implementation.
+        // Runs on the PARITY lattice (anchor-interpolated Z), so what is drawn is what racing
+        // will compute; the drawn lattice stays raycast-snapped.
+        void RebuildV2ApexPass()
+        {
+            _v2Corners.Clear();
+            _v2CornerPoints.Clear();
+            _v2CornersNodes = -1;
+
+            if (_v2Anchors.Count < 2) return;
+
+            // One width per ANCHOR (the phantom takes the closing span's width); the cache
+            // is one per SPAN.
+            List<float> apexWidths = new List<float>(_v2Anchors.Count);
+            for (int i = 0; i < _v2Anchors.Count; i++)
+            {
+                if (i < _v2SpanWidths.Count) apexWidths.Add(_v2SpanWidths[i]);
+                else if (_v2SpanWidths.Count > 0) apexWidths.Add(_v2SpanWidths[_v2SpanWidths.Count - 1]);
+                else apexWidths.Add(_pathHalfWidthMetres);
+            }
+
+            List<Vector3> nodes, directions;
+            List<float> widths;
+            string error;
+            if (!TrackLoader.ExpandAnchors(_v2Anchors, _v2AnchorDirs, apexWidths, out nodes, out directions, out widths, out error))
+            {
+                Log(LogImportance.Info, "V2 apex pass skipped: " + error);
+                return;
+            }
+            if (nodes.Count < 6) return;   // the loader's own floor
+
+            try
+            {
+                TrackLoader.ApexPassResult result = TrackLoader.RunApexPassOnCopy(nodes, widths, false);
+                if (result.Corners == null || result.TrackPoints == null) return;
+
+                for (int i = 0; i < result.Corners.Count; i++)
+                {
+                    CornerPoint corner = result.Corners[i];
+                    if (corner.Node < 0 || corner.Node >= result.TrackPoints.Count) continue;
+                    if (float.IsNaN(corner.DetectedRadius) || float.IsInfinity(corner.DetectedRadius)) continue;
+                    _v2Corners.Add(corner);
+                }
+
+                _v2CornerPoints = result.TrackPoints;
+                _v2CornersNodes = result.NodeCount;
+                Log(LogImportance.Info, "V2 apex pass: " + _v2Corners.Count + " corner(s) on " + _v2CornersNodes + " nodes.");
+            }
+            catch (Exception exception)
+            {
+                Log(LogImportance.Error, "V2 apex pass failed: " + exception.Message);
+                _v2Corners.Clear();
+                _v2CornerPoints.Clear();
+                _v2CornersNodes = -1;
+            }
         }
 
         void RevertV2Drag(int k)
@@ -599,6 +664,7 @@ namespace ARS
             _v2SpanCounts.Add(span.NodeCount);
             _v2SpanWidths.Add(_pathHalfWidthMetres);
             RebuildV2Widths();
+            RebuildV2ApexPass();
             LogV2Span(span, "apply");
         }
 
@@ -618,6 +684,7 @@ namespace ARS
             _v2SpanWidths.Add(_pathHalfWidthMetres);
             RebuildV2Widths();
             _v2CircuitClosed = true;
+            RebuildV2ApexPass();
             LogV2Span(closing, "circuit closure");
             UI.Notify("~g~V2 circuit closed~w~: the ring is sealed at the start line.");
         }
@@ -635,6 +702,7 @@ namespace ARS
             _v2SpanWidths.RemoveAt(_v2SpanWidths.Count - 1);
             _v2CircuitClosed = false;
             RebuildV2Widths();
+            RebuildV2ApexPass();
             Log(LogImportance.Info, "V2 circuit reopened: closing span removed.");
         }
 
@@ -648,6 +716,7 @@ namespace ARS
                 _v2AnchorDirs.Clear();
                 _v2SpanCounts.Clear();
                 _v2SpanWidths.Clear();
+                RebuildV2ApexPass();
                 return;
             }
             int n = _v2SpanCounts[_v2SpanCounts.Count - 1];
@@ -657,6 +726,7 @@ namespace ARS
             _v2SpanCounts.RemoveAt(_v2SpanCounts.Count - 1);
             _v2SpanWidths.RemoveAt(_v2SpanWidths.Count - 1);
             RebuildV2Widths();
+            RebuildV2ApexPass();
         }
 
         void LogV2Span(BiarcSpan span, string context)

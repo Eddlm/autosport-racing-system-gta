@@ -26,9 +26,8 @@ closure seam that every circuit shares. Save also logs a Z-CONFIDENCE line
 interpolates anchor Zs, and the report names the worst node + a good/acceptable/
 ROUGH verdict so a rough span announces itself at save. REMAINING: in-game smoke
 tests (below), the grid is still placed by 10-NODE stride (Stage 3 item not yet
-built — emergent spacing can stack it, see the grid-stride bullet), the
-glm-designed test ceremony, and POC 1 (Z re-derivation on a stripped shipped
-track) still needs his drive. Stage 2b
+built — emergent spacing can stack it, see the grid-stride bullet), and POC 1 (Z
+re-derivation on a stripped shipped track) still needs his drive. Stage 2b
 rulings (pre-hook deleg_89e6e738 R1-R6 + review deleg_aead4e5c F1-F6, all
 folded at 2171): phantom-anchor model (last anchor = anchor 0's twin →
 lattice invariant holds with no special cases); closure zone = aim within
@@ -122,7 +121,11 @@ own recon of the wiring points.
 
 1. **Z re-derivation** — strip Z from an existing ~4,200-node shipped track, attempt
    load-law re-derivation, measure hit rate + ΔZ histogram. Decides D1. Needs his
-   drive (in-game raycast truth).
+   drive (in-game raycast truth). **⚠️ RELEASE GATE (his ruling 2026-12-02): must be
+   answered before the next publication.** Note D1 is already SETTLED (store
+   per-anchor Z, interpolate along the 3D biarc), so what POC 1 still answers is
+   interpolation error against in-game ground truth on real terrain — not the
+   storage decision.
 2. **10k-case biarc sweep** — offline console harness (no game, minutes): weighted
    to near-straight (θ<10⁻³° → r>10⁶ m; `centre + r·(sin,cos)` in float carries
    0.5–1 m absolute error — the wobble ruling 18 forbids) and 180° reversals.
@@ -178,6 +181,8 @@ draw path; thin the spine to every 2nd–3rd node if it shows.
 3. **No apex rebuild ever in V2** (quarantine consequence, supersedes the old "apex
    rebuild on release" wording): drag regenerates V2 geometry only; the apex/route-info
    pass enters at Stage 3, on V2's own terms, with his OK for any shared file.
+   ⚠️ **SUPERSEDED 2026-12-02 (his order):** apex rendering is now a feature, and the pass
+   is shared and single-sourced — see `TRACK-CREATOR-V2-APEX.md` §The law this changes.
 4. Knobs (grab radius 3 m, min span 4 m) are in-code constants for the drive; ini
    KeySpecs (the SettingsRepair one-liner shape) only after values settle.
 5. Edge laws from the pre-hook, all adopted: release is seen even on ray-miss frames;
@@ -316,12 +321,16 @@ V1 parser before any node is read.
   anchor where V1 never does; downstream consumers read widths per index with
   `widths[0]` as the start reference and tolerate the step (verified in
   `BuildGridSlots`).
-- Grid stride: `RouteNodes[(Racers.Count+1)*10]` at AutosportRacingSystem.cs:4326
-  places cars by 10-NODE stride — emergent spacing stacks the grid. V2 tracks need
+- Grid stride: `RouteNodes[(Racers.Count+1)*10]` at AutosportRacingSystem.cs:4353
+  (re-verified 2026-12-02; the earlier 4326 had drifted) places cars by 10-NODE
+  stride — emergent spacing stacks the grid. V2 tracks need
   grid-by-cumulative-distance (V2-only path — shared code, quarantine-aware).
-- Round-trip dev tool + full TrackLoader `RouteNodes[` consumer audit + the
-  different-model test ceremony (glm-designed, mutation-tested) — against the
-  FROZEN law.
+  STATUS 2026-12-02: he drove his V2 tracks and noticed no stacking; held until a
+  targeted check confirms the symptom before any code is written.
+- Round-trip dev tool + full TrackLoader `RouteNodes[` consumer audit — SHIPPED
+  (`tools/v2roundtrip`, lattice audit). The different-model test ceremony is
+  DROPPED on his call 2026-12-02: an artifact of the autonomous development phase,
+  never a standing requirement — do not resurrect it.
 
 ## What is genuinely fine (⚠️ scout-era text — the "anchor k = node 10k" index law
 ## was superseded by ruling 7's variable lattice; the cost arguments stand)

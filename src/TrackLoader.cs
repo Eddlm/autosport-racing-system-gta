@@ -296,7 +296,7 @@ namespace ARS
             return true;
         }
 
-        public static void GenerateRouteInfo()
+        public static void GenerateRouteInfo(bool surfaceProbe = true)
         {
             ARS.Log(ARS.LogImportance.Info, "Generating route info...");
             ARS.TrackPoints.Clear();
@@ -312,11 +312,79 @@ namespace ARS
             foreach (TrackPoint point in ARS.TrackPoints) ComputePointGeometry(point, nodeCount);
             LogCrestField();
 
-            AssignSurfaceGrip();
+            if (surfaceProbe) AssignSurfaceGrip();
             BuildApexTable();
             LogCrestRegions();
-            LogSurfaceAtApexes();
+            if (surfaceProbe) LogSurfaceAtApexes();
             ARS.Log(ARS.LogImportance.Info, "Route generated");
+        }
+
+        // Apex pass on a COPY of a route (Track Creator V2, his ruling 2026-12-02: the creator
+        // runs the race's own pass, on the parity lattice, without disturbing the live route).
+        // Everything the pass touches is stashed and restored in a finally; the caller gets the
+        // corner table AND the parity per-node points the markers are drawn at.
+        public struct ApexPassResult
+        {
+            public List<CornerPoint> Corners;
+            public List<TrackPoint> TrackPoints;
+            public int NodeCount;
+        }
+
+        public static ApexPassResult RunApexPassOnCopy(List<Vector3> nodes, List<float> widths, bool surfaceProbe)
+        {
+            if (nodes == null || nodes.Count < 6) return new ApexPassResult();
+
+            // Stash CONTENT, not the list object: the pass clears and refills these lists in place.
+            List<Vector3> savedNodes = new List<Vector3>(ARS.RouteNodes);
+            Dictionary<int, float> savedWidths = new Dictionary<int, float>(ARS.NodeHalfWidths);
+            List<TrackPoint> savedPoints = new List<TrackPoint>(ARS.TrackPoints);
+            List<CornerPoint> savedCorners = new List<CornerPoint>(ARS.Corners);
+            List<Bump> savedBumps = new List<Bump>(ARS.Bumps);
+            List<CrestRegion> savedCrests = new List<CrestRegion>(ARS.CrestRegions);
+            List<int> savedDips = new List<int>(ARS.DipPeaks);
+            bool savedPointToPoint = ARS.IsPointToPoint;
+            float savedLength = ARS.RouteLengthMeters;
+            int savedRevision = ARS.CornersRevision;
+
+            try
+            {
+                ARS.RouteNodes.Clear();
+                ARS.RouteNodes.AddRange(nodes);
+                ARS.NodeHalfWidths.Clear();
+                for (int i = 0; i < nodes.Count; i++)
+                    ARS.NodeHalfWidths[i] = widths != null && i < widths.Count ? widths[i] : 5f;
+
+                RefreshRouteTopology();
+                DensifyRoute();
+                GenerateRouteInfo(surfaceProbe);
+
+                return new ApexPassResult
+                {
+                    Corners = new List<CornerPoint>(ARS.Corners),
+                    TrackPoints = new List<TrackPoint>(ARS.TrackPoints),
+                    NodeCount = ARS.RouteNodes.Count
+                };
+            }
+            finally
+            {
+                ARS.RouteNodes.Clear();
+                ARS.RouteNodes.AddRange(savedNodes);
+                ARS.NodeHalfWidths.Clear();
+                foreach (KeyValuePair<int, float> pair in savedWidths) ARS.NodeHalfWidths[pair.Key] = pair.Value;
+                ARS.TrackPoints.Clear();
+                ARS.TrackPoints.AddRange(savedPoints);
+                ARS.Corners.Clear();
+                ARS.Corners.AddRange(savedCorners);
+                ARS.Bumps.Clear();
+                ARS.Bumps.AddRange(savedBumps);
+                ARS.CrestRegions.Clear();
+                ARS.CrestRegions.AddRange(savedCrests);
+                ARS.DipPeaks.Clear();
+                ARS.DipPeaks.AddRange(savedDips);
+                ARS.IsPointToPoint = savedPointToPoint;
+                ARS.RouteLengthMeters = savedLength;
+                ARS.CornersRevision = savedRevision;
+            }
         }
         const int GeometryWindowNodes = 10;
         const int PointToPointEndBandNodes = 50;
@@ -1060,24 +1128,33 @@ namespace ARS
         static bool ExpandAnchors(XmlNodeList anchors, out List<Vector3> positions, out List<Vector3> directions, out List<float> widths, out string error)
         {
             error = null;
+            List<Vector3> parsedPositions = new List<Vector3>();
+            List<Vector3> parsedDirections = new List<Vector3>();
+            List<float> parsedWidths = new List<float>();
+
+            foreach (XmlElement a in anchors)
+            {
+                parsedPositions.Add(new Vector3(ReadV2Float(a, "X"), ReadV2Float(a, "Y"), ReadV2Float(a, "Z")));
+                parsedDirections.Add(new Vector3(ReadV2Float(a, "DirX"), ReadV2Float(a, "DirY"), ReadV2Float(a, "DirZ")));
+                parsedWidths.Add(ReadV2Float(a, "Wide"));
+            }
+            return ExpandAnchors(parsedPositions, parsedDirections, parsedWidths, out positions, out directions, out widths, out error);
+        }
+
+        // Shared core. The V2 creator hands its in-memory anchors straight in, so the creator and
+        // the loader run the SAME expansion (his ruling 2026-12-02: one code path, never a fork).
+        public static bool ExpandAnchors(List<Vector3> anchorPositions, List<Vector3> anchorDirections, List<float> anchorWidths, out List<Vector3> positions, out List<Vector3> directions, out List<float> widths, out string error)
+        {
+            error = null;
             positions = new List<Vector3>();
             directions = new List<Vector3>();
             widths = new List<float>();
 
-            foreach (XmlElement a in anchors)
-            {
-                positions.Add(new Vector3(ReadV2Float(a, "X"), ReadV2Float(a, "Y"), ReadV2Float(a, "Z")));
-                directions.Add(new Vector3(ReadV2Float(a, "DirX"), ReadV2Float(a, "DirY"), ReadV2Float(a, "DirZ")));
-                widths.Add(ReadV2Float(a, "Wide"));
-            }
-            if (positions.Count < 2) { error = "a route needs at least two anchors"; return false; }
+            if (anchorPositions == null || anchorPositions.Count < 2) { error = "a route needs at least two anchors"; return false; }
+            if (anchorDirections == null || anchorDirections.Count < anchorPositions.Count) { error = "an anchor has no direction"; return false; }
+            if (anchorWidths == null || anchorWidths.Count < anchorPositions.Count) { error = "an anchor has no width"; return false; }
 
-            List<Vector3> anchorPositions = positions;
-            List<Vector3> anchorDirections = directions;
-            List<float> anchorWidths = widths;
-
-            positions = new List<Vector3>();
-            widths = new List<float>();
+            for (int i = 0; i < anchorPositions.Count; i++) directions.Add(anchorDirections[i]);
             Vector3[] buffer = new Vector3[BiarcGenerator.MaxNodes + 1];
             positions.Add(anchorPositions[0]);
             widths.Add(anchorWidths[0]);
