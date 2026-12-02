@@ -588,6 +588,22 @@ namespace ARS
             }
             if (nodes.Count < 6) return;   // the loader's own floor
 
+            // Version 3 writes one height per node FROM THIS LIST (the raycast-snapped drawing
+            // lattice), and the loader applies them instead of the chord. The parity lattice must
+            // do the same, or the save-time proof compares the stored law against the chord law
+            // and cries MISMATCH on a healthy track. Counts agree by construction (same generator,
+            // same anchors); a mismatch falls back to the chord exactly as the loader would.
+            if (RouteNodes.Count == nodes.Count)
+            {
+                for (int i = 0; i < nodes.Count; i++)
+                    nodes[i] = new Vector3(nodes[i].X, nodes[i].Y, RouteNodes[i].Z);
+            }
+            else
+            {
+                Log(LogImportance.Info, "V2 apex pass: drawn lattice " + RouteNodes.Count + " nodes vs parity "
+                    + nodes.Count + " — stored heights not applied, the pass runs on the chord.");
+            }
+
             try
             {
                 TrackLoader.ApexPassResult result = TrackLoader.RunApexPassOnCopy(nodes, widths, false);

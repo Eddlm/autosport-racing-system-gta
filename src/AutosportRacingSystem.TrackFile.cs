@@ -87,7 +87,7 @@ namespace ARS
             XmlDocument document = new XmlDocument();
             XmlElement element = document.CreateElement("Data");
             XmlAttribute version = document.CreateAttribute("Version");
-            version.InnerText = "2";
+            version.InnerText = "3";
             element.Attributes.Append(version);
             document.AppendChild(element);
 
@@ -187,6 +187,64 @@ namespace ARS
             }
 
             element.AppendChild(route);
+
+            // Stored node heights (Version 3, his call 2026-12-02). Node Z interpolated linearly
+            // between anchors is the geometry of the joints, not the ground: on Chi2 every crest
+            // and dip node sat within 8 nodes of a joint and 58 % of the route read curvature 0.
+            // The drawn lattice below is raycast-snapped per node at commit, so this writes the
+            // ground the author actually drew on. One centimetre integer per node is 11 KB on a
+            // 2 km route and 1/8 of the smallest sag that defines a 400 m crest (8 cm).
+            // The heights are only as good as the lattice they came from. A save landing mid-drag
+            // leaves one anchor moved and the lattice one commit behind; the node COUNT still
+            // matches, so the loader's guard cannot see it, and the file would pin the OLD ground
+            // to the NEW shape. Verify the invariant ExpandAnchors guarantees — anchor a sits on
+            // node sum(spanCounts[0..a-1]) — and ship no heights at all when it fails, which is
+            // the safe chord.
+            bool latticeMatchesAnchors = RouteNodes.Count > 1;
+            int anchorNode = 0;
+            for (int a = 0; latticeMatchesAnchors && a < _v2Anchors.Count; a++)
+            {
+                if (anchorNode >= RouteNodes.Count) { latticeMatchesAnchors = false; break; }
+                float anchorDx = RouteNodes[anchorNode].X - _v2Anchors[a].X;
+                float anchorDy = RouteNodes[anchorNode].Y - _v2Anchors[a].Y;
+                if (Math.Sqrt(anchorDx * anchorDx + anchorDy * anchorDy) > 0.05f) latticeMatchesAnchors = false;
+                if (a < _v2SpanCounts.Count) anchorNode += _v2SpanCounts[a];
+            }
+            if (!latticeMatchesAnchors)
+                Log(LogImportance.Error, "V2 heights: the drawn lattice no longer sits on the anchors (" + RouteNodes.Count
+                    + " nodes), so no heights are written — node Z falls back to the chord on load.");
+
+            if (latticeMatchesAnchors)
+            {
+                XmlElement heights = document.CreateElement("Heights");
+
+                float run = 0f;
+                for (int i = 1; i < RouteNodes.Count; i++) run += RouteNodes[i - 1].DistanceTo(RouteNodes[i]);
+                XmlAttribute heightPitch = document.CreateAttribute("Pitch");
+                heightPitch.InnerText = (run / (RouteNodes.Count - 1)).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+                heights.Attributes.Append(heightPitch);
+
+                XmlAttribute heightUnit = document.CreateAttribute("Unit");
+                heightUnit.InnerText = "cm";
+                heights.Attributes.Append(heightUnit);
+
+                XmlAttribute heightCount = document.CreateAttribute("Count");
+                heightCount.InnerText = RouteNodes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                heights.Attributes.Append(heightCount);
+
+                // Count is the loader's guard: the node count belongs to the generator, so a
+                // mismatch must fall back to the chord rather than shift every height by a node.
+                System.Text.StringBuilder heightsText = new System.Text.StringBuilder(RouteNodes.Count * 6);
+                for (int i = 0; i < RouteNodes.Count; i++)
+                {
+                    if (i > 0) heightsText.Append(',');
+                    heightsText.Append(((int)Math.Round(RouteNodes[i].Z * 100f, MidpointRounding.AwayFromZero))
+                        .ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+                heights.InnerText = heightsText.ToString();
+                element.AppendChild(heights);
+            }
+
             element.AppendChild(objects);
 
             document.Save(ScriptsFolder + @"\Tracks\" + filename + ".xml");

@@ -428,6 +428,63 @@ loose**, the loose ones at 1.103 m on tight arcs (R ≈ 4.94 m). A loose gap wid
 metre reach and cannot shrink a window, so it is harmless — and it is
 pre-existing, untouched by the floor change.
 
+## Stored node heights — Version 3 (HIS CALL 2026-12-02: "Lets build it, slow")
+
+**WHY.** Node Z is exactly linear between anchors (`BiarcGenerator.cs:116`), so the vertical
+field the physics reads is the geometry of the anchor joints, not the ground: on Chi2 100 % of
+crest and dip nodes sit within 8 nodes of a joint, 58 % of the route has curvature exactly 0 by
+construction, and the tightest "crest" is a 47 m kink worth a 30 mph ceiling. Crests are not
+representable at anchor density at *any* error magnitude — the 0.21 m interpolation error was
+never the problem. The creator already raycasts every node (`SnapV2SpanToGround`); the file
+discarded the result.
+
+**WHAT.** `Version="3"` adds one element beside `<Route>`:
+
+```xml
+<Heights Pitch="1.000" Unit="cm" Count="2265">4373,4370,4369,…</Heights>
+```
+
+One plain integer centimetre per **derived** node, in node order. Text, not base64: packing
+saves 5 KB on a 20 KB file and buys a silent-corruption mode (a blob has no redundancy), so the
+readable form wins. Measured cost 5.0 bytes/node → 11.1 KB on Chi2's 2265 nodes (13.3 KB at
+2-dp floats); the file goes 14.5 → ~26 KB, against 130–470 KB for a V1 track. One centimetre is
+1/8 of the smallest sag that defines a 400 m crest (8 cm), so it sits below the resolution the
+physics can use.
+
+**WHERE THE LAW LIVES — one choke point, not three.** The XML overload of `ExpandAnchors`
+(`TrackLoader.cs:1157`) is what the loader, the start-info path (`TrackRepository.cs:44`) and
+the save-time parity report (`TrackFile.cs:278`) all pass through; heights are applied there,
+so no caller can be handed a chord lattice that the file says otherwise.
+
+**THE GUARD.** `Count` is a property of the GENERATOR, not of the file. The loader expands
+first, then compares `Heights/@Count` with the lattice it just built: equal → apply; different
+→ log an Error naming both counts and fall back to the chord (today's behaviour). A silent
+index shift would put every height on the wrong node — a staircase with no warning — so the
+fallback is mandatory, not defensive.
+
+**A second guard, at the WRITE end (found in recon).** The node count does not catch a save that
+lands mid-drag: one anchor has moved, the lattice is a commit behind, and the count still
+matches — so the file would pin the OLD ground to the NEW shape and the loader could not tell.
+`SaveRouteV2` therefore re-checks the invariant `ExpandAnchors` guarantees (anchor *a* sits on
+node `sum(spanCounts[0..a-1])`, within 5 cm on X/Y) and writes **no** `<Heights>` when it fails,
+which lands the track on the chord — the safe answer.
+
+**VERSION.** Writer emits 3; the reader accepts 2 and 3 (`TrackLoader.cs:117` refuses anything
+but 2 today). A Version-2 file has no `<Heights>`, derives exactly as now, and says so in one
+Info line.
+
+**CREATOR SIDE.** Two edits: `SaveRouteV2` writes the array from the drawn lattice
+`RouteNodes` (the raycast-snapped list `ReportV2ZConfidence` already measures); and
+`RebuildV2ApexPass` must apply the same heights to its parity lattice
+(`TrackCreatorV2.cs:584`), or the save-time proof compares two different height laws and
+prints MISMATCH on a healthy track.
+
+**VERIFICATION.** (1) Build, then load a Version-2 track (Chi2): must log "no stored heights"
+and behave exactly as now. (2) His save of a new track: `Count` must equal the node count the
+save line reports, and `V2 Z confidence` must now read ~0.00 m — the stored heights ARE the
+raycast truth, so any non-zero worst there is a round-trip defect. (3) Save-time parity must
+stay MATCH. In-game behaviour stays his to judge.
+
 ## Discipline
 
 Every landed item updates its status line here in the same pass; every claim about

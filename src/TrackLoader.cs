@@ -114,7 +114,7 @@ namespace ARS
                 XmlElement dataElement = r as XmlElement;
                 XmlAttribute versionAttr = dataElement == null ? null : dataElement.Attributes["Version"];
                 string version = versionAttr == null ? null : versionAttr.InnerText;
-                if (version == null || version != "2")
+                if (version == null || (version != "2" && version != "3"))
                 {
                     ARS.Log(ARS.LogImportance.Error, "Track refused: sparse anchors with Version=" + (version ?? "absent") + " — only V2 files are expandable.");
                     GTA.UI.Notify("~r~That track uses a route format this version cannot read.");
@@ -1167,7 +1167,74 @@ namespace ARS
                 parsedDirections.Add(new Vector3(ReadV2Float(a, "DirX"), ReadV2Float(a, "DirY"), ReadV2Float(a, "DirZ")));
                 parsedWidths.Add(ReadV2Float(a, "Wide"));
             }
-            return ExpandAnchors(parsedPositions, parsedDirections, parsedWidths, out positions, out directions, out widths, out error);
+            if (!ExpandAnchors(parsedPositions, parsedDirections, parsedWidths, out positions, out directions, out widths, out error))
+                return false;
+            ApplyStoredNodeHeights(anchors, positions);
+            return true;
+        }
+
+        // Stored node heights (Version 3): the creator raycasts every node and writes one
+        // centimetre integer per node. They are applied HERE — in the one expansion the loader,
+        // the start-info path and the save-time parity report all go through — so no caller can
+        // be handed a chord lattice the file says otherwise. A Version-2 file carries none and
+        // derives exactly as it always has.
+        //
+        // The count check is mandatory, not defensive: the node COUNT belongs to the generator,
+        // so a change to the span floor, the pitch or the joint rule would land an index-keyed
+        // array on the wrong nodes — a staircase with no warning. Mismatch = chord, plus an
+        // Error naming both counts.
+        static void ApplyStoredNodeHeights(XmlNodeList anchors, List<Vector3> positions)
+        {
+            XmlElement root = anchors != null && anchors.Count > 0 && anchors[0].OwnerDocument != null
+                ? anchors[0].OwnerDocument.DocumentElement
+                : null;
+            XmlNode heights = root == null ? null : root.SelectSingleNode("Heights");
+            if (heights == null)
+            {
+                ARS.Log(ARS.LogImportance.Info, "V2 heights: none stored (Version 2) — node Z interpolated between anchors.");
+                return;
+            }
+
+            string unit = heights.Attributes != null && heights.Attributes["Unit"] != null
+                ? heights.Attributes["Unit"].InnerText : null;
+            if (unit != "cm")
+            {
+                ARS.Log(ARS.LogImportance.Error, "V2 heights: unit '" + (unit ?? "absent") + "' is not supported — node Z falls back to the chord.");
+                return;
+            }
+
+            int declared = -1;
+            string countText = heights.Attributes != null && heights.Attributes["Count"] != null
+                ? heights.Attributes["Count"].InnerText : null;
+            int.TryParse(countText, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out declared);
+
+            string[] parts = heights.InnerText.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            if (declared != positions.Count || parts.Length != positions.Count)
+            {
+                ARS.Log(ARS.LogImportance.Error, "V2 heights: the file declares " + declared + " and lists " + parts.Length
+                    + ", but this generator makes " + positions.Count + " nodes — ignored, node Z falls back to the chord.");
+                return;
+            }
+
+            // Parse the whole array before touching the route: a value that fails halfway would
+            // otherwise leave the first half stored and the rest derived.
+            float[] metres = new float[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                float centimetres;
+                if (!float.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out centimetres))
+                {
+                    ARS.Log(ARS.LogImportance.Error, "V2 heights: value " + i + " ('" + parts[i] + "') is not a number — ignored, node Z falls back to the chord.");
+                    return;
+                }
+                metres[i] = centimetres / 100f;
+            }
+
+            for (int i = 0; i < positions.Count; i++)
+                positions[i] = new Vector3(positions[i].X, positions[i].Y, metres[i]);
+
+            ARS.Log(ARS.LogImportance.Info, "V2 heights: " + positions.Count + " stored node heights applied.");
         }
 
         // Shared core. The V2 creator hands its in-memory anchors straight in, so the creator and
