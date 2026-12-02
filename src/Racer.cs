@@ -2266,7 +2266,7 @@ const float RequirementLookaheadSeconds = 3.95f;
 
             if (_cornerSpeedApexNode < 0) return;
 
-            if (!_cornerSpeedHitOffTrack && SignedMetresBeyondTrackEdge() > 0f)
+            if (!_cornerSpeedHitOffTrack && !_cornerSpeedCutInside && SignedMetresBeyondTrackEdge() > 0f)
             {
                 // Only the OUTSIDE is a speed verdict. Running wide means the car could not
                 // hold the corner. Leaving by the INSIDE is a cut — what a car that is too slow,
@@ -2275,12 +2275,28 @@ const float RequirementLookaheadSeconds = 3.95f;
                 // usable sign nothing is armed either way.
                 if (TryGetCornerContext(_cornerSpeedApexNode, out CornerContext excursion) && excursion.Point != null)
                 {
-                    float outside = CornerOutsideSign(excursion.Point);
+                    // The side comes from the APEX (his standing law): CornerOutsideSign(corner) is
+                    // -InsideSign(corner.Angle), the lane's own convention, so the two cannot drift.
+                    // Never from the track under the car or from a turn resolved over the span — an
+                    // S-bend flips the curvature under the car and the verdict inverts silently.
+                    CornerPoint judged = excursion.Point;
+                    float outside = CornerOutsideSign(judged);
                     if (outside != 0f)
                     {
-                        float side = ARS.SignedLaneOffset(Car.Position, CurrentTrackPoint.Position, CurrentTrackPoint.Direction) * outside;
-                        if (side > 0f) _cornerSpeedHitOffTrack = true;
+                        float probeOffset = ARS.SignedLaneOffset(Car.Position, CurrentTrackPoint.Position, CurrentTrackPoint.Direction);
+                        float side = probeOffset * outside;
+                        bool wide = side > 0f;
+                        if (wide) _cornerSpeedHitOffTrack = true;
                         else _cornerSpeedCutInside = true;
+                        // Probe: the numbers that decided it, so a wrong side is readable from the log
+                        // instead of argued about.
+                        ARS.Log(ARS.LogImportance.Info, "corner speed probe " + Name + " ("
+                            + (wide ? "wide" : "cut") + "): corner " + CornerId(_cornerSpeedApexNode)
+                            + " node " + CurrentTrackPoint.Node
+                            + " offset " + probeOffset.ToString("0.00", CultureInfo.InvariantCulture)
+                            + " outsideSign " + outside.ToString("0", CultureInfo.InvariantCulture)
+                            + " apexAngle " + judged.Angle.ToString("0.0", CultureInfo.InvariantCulture)
+                            + " half " + CurrentTrackPoint.TrackHalfWidth.ToString("0.00", CultureInfo.InvariantCulture));
                     }
                 }
             }
