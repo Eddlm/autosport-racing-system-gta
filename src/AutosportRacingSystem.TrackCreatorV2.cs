@@ -41,6 +41,10 @@ namespace ARS
         const float V2MinSpanMeters = BiarcGenerator.MinSpanMetres;    // pitch floor — applies shorter than this refuse
         const float V2DragCommitEpsilon = 0.01f; // metres — a grab released under this moves nothing
 
+        // How far the creator draws: the spine and the apex overlay are culled to this radius
+        // (his spec 2026-12-02 — nearby only, no whole-track view; curvature and apex visible).
+        const float V2ViewRangeMeters = 300f;
+
         // Drag state (D3 + Stage 2 rulings: directions FROZEN during a drag, exactly the
         // two flanking spans regenerate, no apex rebuild ever).
         int _v2DragAnchor = -1;
@@ -132,6 +136,7 @@ namespace ARS
 
             DrawV2Anchors();
             DrawV2RouteSpine();
+            DrawV2ApexOverlay();
 
             if (_v2CircuitClosed)
             {
@@ -373,6 +378,7 @@ namespace ARS
 
             DrawV2Anchors();
             DrawV2RouteSpine();
+            DrawV2ApexOverlay();
             if (k >= 1) DrawV2SpanPreview2(spanA, _v2SpanNodes, _v2Anchors[k - 1], _v2Anchors[k], okA);
             if (k + 1 < _v2Anchors.Count) DrawV2SpanPreview2(spanB, _v2SpanNodesB, _v2Anchors[k], _v2Anchors[k + 1], okB);
             if (k == 0 && _v2CircuitClosed) DrawV2SpanPreview2(spanC, _v2SpanNodesC, _v2Anchors[_v2Anchors.Count - 2], _v2Anchors[0], okC);
@@ -785,17 +791,57 @@ namespace ARS
         // of spheres. Yellow stays exclusive to the live span.
         void DrawV2RouteSpine()
         {
+            Vector3 cam = GameplayCamera.Position;
             for (int i = 0; i + 1 < RouteNodes.Count; i++)
             {
-                DrawLine(RouteNodes[i] + new Vector3(0, 0, 0.2f), RouteNodes[i + 1] + new Vector3(0, 0, 0.2f), Color.White);
+                Vector3 a = RouteNodes[i];
+                Vector3 b = RouteNodes[i + 1];
+                if (a.DistanceTo(cam) > V2ViewRangeMeters && b.DistanceTo(cam) > V2ViewRangeMeters) continue;
+                DrawLine(a + new Vector3(0, 0, 0.2f), b + new Vector3(0, 0, 0.2f), Color.White);
             }
 
-            Vector3 cam = GameplayCamera.Position;
             for (int i = 0; i < RouteNodes.Count; i++)
             {
                 Vector3 n = RouteNodes[i] + new Vector3(0, 0, 0.2f);
                 if (n.DistanceTo(cam) > 150f) continue;
                 World.DrawMarker(MarkerType.DebugSphere, n, Vector3.Zero, Vector3.Zero, new Vector3(0.12f, 0.12f, 0.12f), Color.White);
+            }
+        }
+
+        // The apex overlay (his spec 2026-12-02). Everything here is drawn from the PARITY table,
+        // so it is what racing will compute; the drawn lattice stays raycast-snapped. Nearby only.
+        //   magenta segments = corner-grade curvature by the detector's own threshold
+        //   ring + chevron   = the race's own apex marker
+        //   green/yellow/red = the corner's start, apex and end crossing lines
+        //   "120 r"          = the radius the race HUD would show
+        void DrawV2ApexOverlay()
+        {
+            if (_v2DragAnchor >= 0) return;             // the table is stale mid-drag
+            if (_v2CornerPoints.Count == 0) return;
+
+            Vector3 cam = GameplayCamera.Position;
+
+            for (int i = 0; i + 1 < _v2CornerPoints.Count; i++)
+            {
+                if (_v2CornerPoints[i].SweepCurveRadius >= CornerCeilingMeters) continue;
+                Vector3 a = _v2CornerPoints[i].Position + new Vector3(0, 0, 0.25f);
+                Vector3 b = _v2CornerPoints[i + 1].Position + new Vector3(0, 0, 0.25f);
+                if (a.DistanceTo(cam) > V2ViewRangeMeters && b.DistanceTo(cam) > V2ViewRangeMeters) continue;
+                DrawLine(a, b, Color.Magenta);
+            }
+
+            if (_v2Corners.Count == 0) return;
+
+            TrackVisuals.DrawCornerCheckpoints(cam, V2ViewRangeMeters, _v2Corners, _v2CornerPoints);
+            TrackVisuals.DrawCornerRegions(cam, V2ViewRangeMeters, _v2Corners, _v2CornerPoints);
+
+            for (int i = 0; i < _v2Corners.Count; i++)
+            {
+                CornerPoint corner = _v2Corners[i];
+                if (corner.Node < 0 || corner.Node >= _v2CornerPoints.Count) continue;
+                Vector3 at = _v2CornerPoints[corner.Node].Position;
+                if (at.DistanceTo(cam) > V2ViewRangeMeters) continue;
+                DrawText(at + new Vector3(0, 0, 3.5f), ((int)Math.Round(corner.DetectedRadius)).ToString() + " r", Color.White, 0.5f);
             }
         }
 
