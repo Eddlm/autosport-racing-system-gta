@@ -355,7 +355,17 @@ namespace ARS
                     ARS.NodeHalfWidths[i] = widths != null && i < widths.Count ? widths[i] : 5f;
 
                 RefreshRouteTopology();
+                int beforeDensify = ARS.RouteNodes.Count;
                 DensifyRoute();
+                if (ARS.RouteNodes.Count != beforeDensify)
+                {
+                    // The loader densifies above 1.5 m and the creator's pitch is <= 1.125 m, so a
+                    // firing densify means this lattice is NOT what the loader would build from
+                    // the same anchors — refuse loudly instead of drawing a different route.
+                    ARS.Log(ARS.LogImportance.Error, "Apex pass refused: densify inserted "
+                        + (ARS.RouteNodes.Count - beforeDensify) + " node(s) - the route is not at loader pitch.");
+                    return new ApexPassResult();
+                }
                 GenerateRouteInfo(surfaceProbe);
 
                 return new ApexPassResult

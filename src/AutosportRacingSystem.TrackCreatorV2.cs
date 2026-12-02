@@ -71,6 +71,7 @@ namespace ARS
             _v2DragAnchor = -1;
             _v2CircuitClosed = false;
             TrackLoader.ClearRouteInfo();
+            ClearV2ApexPass();
             _v2RouteEditorActive = true;
             if (!_freeCam.IsActive) _freeCam.Toggle();
         }
@@ -103,6 +104,7 @@ namespace ARS
                 _v2DragAnchor = -1;
                 _v2CircuitClosed = false;
                 _v2RouteEditorActive = false;
+                ClearV2ApexPass();
                 return;
             }
 
@@ -511,15 +513,22 @@ namespace ARS
             RebuildV2ApexPass();   // the drag landed; a reverted drag never reaches here
         }
 
+        // Empties the creator's parity table on start, bail-out and undo-to-empty.
+        void ClearV2ApexPass()
+        {
+            _v2Corners.Clear();
+            _v2CornerPoints.Clear();
+            _v2CornersNodes = -1;
+        }
+
         // The apex overlay's one entry (his spec 2026-12-02): full recomputation on every edit,
         // through the loader's own expansion + the race's own pass — never a re-implementation.
         // Runs on the PARITY lattice (anchor-interpolated Z), so what is drawn is what racing
         // will compute; the drawn lattice stays raycast-snapped.
         void RebuildV2ApexPass()
         {
-            _v2Corners.Clear();
-            _v2CornerPoints.Clear();
-            _v2CornersNodes = -1;
+            int previousCorners = _v2Corners.Count;
+            ClearV2ApexPass();
 
             if (_v2Anchors.Count < 2) return;
 
@@ -558,7 +567,12 @@ namespace ARS
 
                 _v2CornerPoints = result.TrackPoints;
                 _v2CornersNodes = result.NodeCount;
-                Log(LogImportance.Info, "V2 apex pass: " + _v2Corners.Count + " corner(s) on " + _v2CornersNodes + " nodes.");
+                // Log only when the table actually changes: this runs on every edit and
+                // LogImportance has no debug tier (Info/Error/Fatal/None). The parity list is
+                // creator-private, so ARS.CornersRevision — which describes ARS.Corners — is
+                // deliberately NOT bumped here.
+                if (_v2Corners.Count != previousCorners)
+                    Log(LogImportance.Info, "V2 apex pass: " + _v2Corners.Count + " corner(s) on " + _v2CornersNodes + " nodes.");
             }
             catch (Exception exception)
             {
@@ -652,6 +666,7 @@ namespace ARS
             _v2SpanCounts.Add(span.NodeCount);
             _v2SpanWidths.Add(_pathHalfWidthMetres);
             RebuildV2Widths();
+            RebuildV2ApexPass();
             LogV2Span(span, "start straight");
         }
 
