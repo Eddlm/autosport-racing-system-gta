@@ -485,6 +485,17 @@ save line reports, and `V2 Z confidence` must now read ~0.00 m — the stored he
 raycast truth, so any non-zero worst there is a round-trip defect. (3) Save-time parity must
 stay MATCH. In-game behaviour stays his to judge.
 
+**STATUS — VERIFIED AT BUILD 2209 on his track `Height`** (20 anchors, 19 spans, 732 nodes,
+`Pitch 1.003`, file 8,045 bytes). Save logged `V2 heights: 732 stored node heights applied`,
+and the race load the same line plus an IDENTICAL crest and bump field both times: 257 crest
+nodes (tightest 35 m at node 307), 342 dips (tightest 71 m at 283), lips 517/539/553/559 with
+`lipCrestR` 30.2/99.6/74.3/30.5. Z confidence reads 0.16 m — the snap-vs-raycast residual, not
+interpolation (it read 0.21 m on Chi2 under the chord). Every Version-2 file logs `none stored
+(Version 2)` and loads on the chord as before. Offline comparison on his file (replicated
+field, validated by reproducing the log's own 257/35 m): the chord reported 113 crest nodes
+where the stored ground reports 257 — the ground carries 2.3× the crest information on that
+route, at max |dZ| 0.91 m.
+
 ## Discipline
 
 Every landed item updates its status line here in the same pass; every claim about
