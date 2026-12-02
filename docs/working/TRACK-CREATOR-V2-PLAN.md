@@ -139,6 +139,22 @@ own recon of the wiring points.
      279 reads R = 223 m (cap 66 mph) where the truth is R = 681 m; Chianski node 570's real
      R = 88 m (cap 42 mph) disappears entirely. Lips on Grapeseed 2: truth 3, interpolated 39.
      Crest cap law `v = √(MaxCrestLift · g · R)`, `Racer.cs:2907`.
+   - **In-game confirmation, his own track (Chi2, 2026-12-02, build 2207):** 69 anchors,
+     33 m mean span (max 142 m), 25 m of Z spread. Rebuilding the lattice from its anchors
+     reproduces the game's own crest field almost exactly (mine 2252 nodes / 415 crests /
+     498 dips / tightest R 47 m; the log's 2265 / 413 / 499 / 47 m — the 13-node gap is
+     chord-vs-biarc pitch). In that lattice **100 % of crest nodes and 100 % of dip nodes sit
+     within 8 nodes of an anchor joint**, 58 % of the route has curvature exactly 0 by
+     construction, and the tightest crest (R 47 m → a 30 mph ceiling by the cap law) is itself
+     a joint kink. The field the physics reads is an artefact field, not terrain.
+   - **⚠️ The save-time parity line cannot test this.** `TrackCreatorV2.cs:584` builds the
+     creator's signature through `ExpandAnchors` — the same interpolated lattice the loader
+     uses — so both sides of the comparison carry the same Z law. A MATCH proves the file
+     round-trips exactly (geometry, counts, determinism, and the 4-dp quantisation is absorbed);
+     it can never detect a terrain mismatch. Chi2 printed `MATCH (2265 nodes, 9 corners)`.
+     The Z-confidence line is the only ground-truth check there: `worst 0.21 m at node 1692,
+     0 of 127 sampled > 0.25 m — good`, i.e. the offset tracks ground, but an offset is not
+     curvature, and 0.21 m is 2.6× the 8 cm sag that defines a 400 m crest.
    - The X/Y biarc derivation is untouched by this and stays. Z is terrain, the one quantity
      the creator cannot derive — it already raycasts every node (`SnapV2SpanToGround`,
      `TrackCreatorV2.cs:554`) and the file discards the result.

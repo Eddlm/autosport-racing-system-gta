@@ -76,6 +76,12 @@ quantises anchors to 4 decimals (`TrackFile.cs:117-119`), the loader's span-end 
 anchor. `CornerSignature`'s `0.###` formatting absorbs that except at a knife-edge bump/crest —
 which is exactly what the save-time proof exists to catch. Do not chase bit-identity.
 
+⚠️ LIMIT OF THAT PROOF (measured 2026-12-02, Chi2): the creator's side of the comparison is
+built through `ExpandAnchors` (`TrackCreatorV2.cs:584`), the same interpolated lattice the
+loader uses, so a MATCH proves the file round-trips exactly — it says nothing about whether the
+interpolated Z matches the ground. Parity passing is necessary, never sufficient; terrain
+fidelity is only ever measured by the save-time Z-confidence raycasts.
+
 ⚠️ RETRACTED 2026-12-02 (POC 1, measured). The earlier reading — his save-time Z-confidence
 lines at "worst 0.00 m … good" — held only for his test tracks, and those are gently sloped
 (Z spread: TESTV2 0.01 m, Shortie 0.81 m, SoffShort 2.98 m). On real terrain the same chord law
