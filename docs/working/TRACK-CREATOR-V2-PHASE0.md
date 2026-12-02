@@ -103,7 +103,10 @@ dense files) remains canon; V2 is a strictly parallel alternative path.
     biarc's height chord), node Z interpolates (the 3D biarc — the deferred mode
     becomes the load law), raycast remains the CREATION-time law and an optional
     refinement where the world is streamed. POC 1 (re-derive Z on a stripped shipped
-    track) decides empirically. Original text kept below for the record:
+    track) decides empirically — ⚠️ ANSWERED 2026-12-02: yes, Z must be stored; node Z
+    interpolated linearly between anchors erases crests and invents lips (numbers in
+    TRACK-CREATOR-V2-PLAN.md POC 1). Ruling 19's "Z is never stored" is superseded at node
+    level; the pending choice is only the storage density. Original text kept below for the record:
     The file stores
     ONLY author intent: per anchor — position, direction, width. Everything else is
     derived at load by the generator: the biarc (joint rule = fixed constant IN CODE,

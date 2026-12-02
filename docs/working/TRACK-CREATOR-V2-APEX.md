@@ -76,9 +76,13 @@ quantises anchors to 4 decimals (`TrackFile.cs:117-119`), the loader's span-end 
 anchor. `CornerSignature`'s `0.###` formatting absorbs that except at a knife-edge bump/crest —
 which is exactly what the save-time proof exists to catch. Do not chase bit-identity.
 
-Supporting evidence that the offset stays invisible: his own V2 tracks' save-time Z-confidence
-lines read "worst 0.00 m … good" (plan status, 2026-12-01) — interpolation already tracks the
-ground on the tracks he draws.
+⚠️ RETRACTED 2026-12-02 (POC 1, measured). The earlier reading — his save-time Z-confidence
+lines at "worst 0.00 m … good" — held only for his test tracks, and those are gently sloped
+(Z spread: TESTV2 0.01 m, Shortie 0.81 m, SoffShort 2.98 m). On real terrain the same chord law
+errs p95 0.24–0.96 m and p99 0.5–1.7 m at his own anchor spacing, and because node Z is exactly
+linear in node index (`BiarcGenerator.cs:116`) it erases every crest inside a span longer than
+the ±8-node window and turns every anchor joint into a candidate lip. The offset is NOT
+invisible: per-track counts (crests lost/invented, fake lips) are in the plan's POC 1 entry.
 
 ## Shared plumbing (do this first — everything else is cheap afterwards)
 

@@ -26,8 +26,9 @@ closure seam that every circuit shares. Save also logs a Z-CONFIDENCE line
 interpolates anchor Zs, and the report names the worst node + a good/acceptable/
 ROUGH verdict so a rough span announces itself at save. REMAINING: in-game smoke
 tests (below), the grid is still placed by 10-NODE stride (Stage 3 item not yet
-built — emergent spacing can stack it, see the grid-stride bullet), and POC 1 (Z
-re-derivation on a stripped shipped track) still needs his drive. Stage 2b
+built — emergent spacing can stack it, see the grid-stride bullet), and POC 1 is
+ANSWERED offline (see the POC list: linear node Z erases crests and invents lips, so Z
+must be stored, not derived — his pick among the three storage options is pending). Stage 2b
 rulings (pre-hook deleg_89e6e738 R1-R6 + review deleg_aead4e5c F1-F6, all
 folded at 2171): phantom-anchor model (last anchor = anchor 0's twin →
 lattice invariant holds with no special cases); closure zone = aim within
@@ -40,8 +41,7 @@ dragging anchor 0 on a closed ring mirrors the phantom live and regenerates
 the closing span (refused → full revert incl. seam); Aim on a closed ring
 removes the closing span, Aim on an open route works everywhere including
 inside the closure disc. Stage 3 next: save/load/format + ExpandRoute
-(shared-file question = his call) + glm-designed test ceremony. POC 1 (Z
-re-derivation) still needs his drive. Stage-1 detail
+(shared-file question = his call) + glm-designed test ceremony. POC 1 answered offline (2026-12-02 — see the POC list: Z must be stored, not derived). Stage-1 detail
 (drive 2026-12-01, build 2164): constant-radius C-shaped arcs, no S; the
 **reflection direction rule is the D4 law at creation** (new anchor dir =
 arrival dir reflected about the chord; a single arc's chord bisects its
@@ -119,13 +119,39 @@ own recon of the wiring points.
    ⚠️ HIS ORDER: that comparison must be VISUAL — overlaid curves, same anchors ±
    direction wobble, radii/corner-speed shift written beside them (he must SEE it).
 
-1. **Z re-derivation** — strip Z from an existing ~4,200-node shipped track, attempt
-   load-law re-derivation, measure hit rate + ΔZ histogram. Decides D1. Needs his
-   drive (in-game raycast truth). **⚠️ RELEASE GATE (his ruling 2026-12-02): must be
-   answered before the next publication.** Note D1 is already SETTLED (store
-   per-anchor Z, interpolate along the 3D biarc), so what POC 1 still answers is
-   interpolation error against in-game ground truth on real terrain — not the
-   storage decision.
+1. **Z re-derivation — ANSWERED OFFLINE (2026-12-02), and the answer is: this law cannot
+   be derived.** The method as written ("strip Z from a shipped track; needs his drive for
+   in-game raycast truth") rested on a false premise: 15 shipped tracks in
+   `Dist/AutosportRacingSystem/Tracks` already store per-node `X/Y/Z` at 1.00 m pitch
+   (973–4,200 nodes, up to 70 m of Z range), so the ground truth is on disk and the whole
+   measurement runs without the game. Measured (python, stdlib, over those tracks, anchors
+   placed every S metres on the shipped lattice):
+   - **ΔZ** at the spans his own V2 files actually carry (Shortie 28 m mean, SoffShort 43,
+     v3 32, F82 40; median 23–41, max 133): p95 0.24–0.96 m, p99 0.5–1.7 m, worse than 0.5 m
+     on 7–16 % of nodes of the hilly tracks. Flat tracks (Airport, LSIA, Horsetrack) 0.02 m.
+   - **Why the magnitude is the smaller half:** node Z is exactly linear in node index
+     (`BiarcGenerator.cs:116`, `p0.Z + (p1.Z-p0.Z)·(i/NodeCount)`). Any ±8-node crest window
+     (`CrestSampleNodes = 8`) that sits inside one span is straight → curvature 0 → no crest,
+     while every anchor joint is a grade kink the bump detector reads as a lip
+     (`BumpMinLipDrop` 0.02 m over a 3 m rung, `BumpMinDepartureGrade` 0.03).
+   - **Consequence at 40 m anchors:** 40–227 real crests under 400 m radius LOST per track and
+     5–58 FAKE ones invented, the fakes clustering 3–4 nodes on the joints. Grapeseed 2 node
+     279 reads R = 223 m (cap 66 mph) where the truth is R = 681 m; Chianski node 570's real
+     R = 88 m (cap 42 mph) disappears entirely. Lips on Grapeseed 2: truth 3, interpolated 39.
+     Crest cap law `v = √(MaxCrestLift · g · R)`, `Racer.cs:2907`.
+   - The X/Y biarc derivation is untouched by this and stays. Z is terrain, the one quantity
+     the creator cannot derive — it already raycasts every node (`SnapV2SpanToGround`,
+     `TrackCreatorV2.cs:554`) and the file discards the result.
+   **Options put to him (his call, nothing built):** (1) Z per node, V1-style, ~30 KB per 4 km
+   — exact, and makes the drawn and raced lattices the same object so parity becomes an audit;
+   (2) Z on a coarse profile every 4–8 m, ~4–8 KB — keeps curvature inside spans but still
+   aliases a tight crest (the R = 88 m case); (3) one concavity scalar per span — fixes the
+   joints, but a span cannot then hold a crest and a dip. All three are a format bump.
+   **⚠️ RELEASE GATE (his ruling 2026-12-02):** the gate asked for the ANSWER, and it now
+   exists. The parity line is still unprinted (`ReportV2ApexParity`, `TrackFile.cs:196`, landed
+   at build 2193 / `4301b7e`, quantised-anchor fix at 2195): the log opens 16:17:38 today with
+   only `Loaded track (V2 route expanded)` — no V2 save has happened since. One hilly V2 save
+   prints both it and the Z-confidence line.
 2. **10k-case biarc sweep** — offline console harness (no game, minutes): weighted
    to near-straight (θ<10⁻³° → r>10⁶ m; `centre + r·(sin,cos)` in float carries
    0.5–1 m absolute error — the wobble ruling 18 forbids) and 180° reversals.
