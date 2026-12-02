@@ -4173,9 +4173,16 @@ const float RequirementLookaheadSeconds = 3.95f;
             return wrapped < 0 ? wrapped + count : wrapped;
         }
 
+        // OFF THE ROAD means the WHOLE car is off it (his law 2026-12-02): past the track edge by more
+        // than half the car's own width. Straddling the line is not off track — a wheel over the paint
+        // has not left the road, and charging the corner for it is how this learner ends up slowing
+        // cars that never left the surface. Measured from the car's own lane offset, never the cached
+        // perception value: this is the one number that has to be the truth.
         float SignedMetresBeyondTrackEdge()
         {
-            return Math.Abs(Brain.CurrentPerception.CurrentLaneOffsetMetres) - CurrentTrackPoint.TrackHalfWidth;
+            float offset = ARS.SignedLaneOffset(Car.Position, CurrentTrackPoint.Position, CurrentTrackPoint.Direction);
+            float halfCar = VehicleData.SlidingWidthMetres * 0.5f;
+            return Math.Abs(offset) - CurrentTrackPoint.TrackHalfWidth - halfCar;
         }
 
         void UpdateRivalInfo()
