@@ -595,8 +595,15 @@ namespace ARS
             // same anchors); a mismatch falls back to the chord exactly as the loader would.
             if (RouteNodes.Count == nodes.Count)
             {
+                // Quantised to the FILE's grid, not the live float: the writer stores integer
+                // centimetres, and the loader applies exactly centimetre/100. A half-centimetre
+                // of difference is enough to flip a bump across BumpMinLipDrop — measured on
+                // `Height`, where the live lattice found 4 lips and the stored file 5 (node 553).
+                // Same argument as the 4-decimal anchors above: both sides must compute from
+                // bit-identical inputs for a MISMATCH to mean divergence.
                 for (int i = 0; i < nodes.Count; i++)
-                    nodes[i] = new Vector3(nodes[i].X, nodes[i].Y, RouteNodes[i].Z);
+                    nodes[i] = new Vector3(nodes[i].X, nodes[i].Y,
+                        (float)(int)Math.Round(RouteNodes[i].Z * 100f, MidpointRounding.AwayFromZero) / 100f);
             }
             else
             {

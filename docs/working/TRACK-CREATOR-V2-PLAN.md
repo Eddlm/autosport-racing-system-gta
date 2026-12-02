@@ -496,6 +496,17 @@ field, validated by reproducing the log's own 257/35 m): the chord reported 113 
 where the stored ground reports 257 — the ground carries 2.3× the crest information on that
 route, at max |dZ| 0.91 m.
 
+**⚠️ The parity proof caught a real defect on that same save, and the fix is build 2210.** The
+line printed MISMATCH with both sides at 732 nodes / 3 corners, differing by exactly one bump:
+the creator's lattice found 4 lips, the loaded file 5 — `b553,545,0.084` present only in the
+loaded table, and `b559` reading 0.053 against 0.054. Cause: the creator's parity lattice was
+running on the live float Z while the file stores integer centimetres, and half a centimetre is
+enough to cross `BumpMinLipDrop` (2 cm) at that node. `RebuildV2ApexPass` now quantises to the
+file's centimetre grid — the same argument the 4-decimal anchors already carry, that both sides
+must compute from bit-identical inputs for a MISMATCH to mean divergence. The saved FILE was
+never wrong: racing loads the 5-bump table (the real one); it was the previewed overlay and the
+proof that disagreed.
+
 ## Discipline
 
 Every landed item updates its status line here in the same pass; every claim about
