@@ -10,6 +10,12 @@ day — the container is a size-and-tooling question, never a behaviour one.
 **Decision in one line:** V1 stays XML forever; V2 saves as JSON under the **same data model and
 the same version counter**; the XML reader stays, and no existing file migrates.
 
+**Size, settled 2026-12-02 — do not chase:** he asked what else could be gained and answered
+himself, «Noted, so not worth the chase.» A 20.832 km route is 244 KB as V3 XML; JSON buys 34 % and
+a better encoding buys 78 %, and neither is needed at a quarter-megabyte file. If this question
+comes back, answer from the sections below and do not re-measure: *Encoding levers* holds the
+per-record costs, the ladder and the two negative results.
+
 ## Why bother (measured on his own track, not estimated)
 
 | file | XML | JSON compact |
