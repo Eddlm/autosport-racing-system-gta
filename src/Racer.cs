@@ -217,6 +217,7 @@ namespace ARS
         float _speedCorner;
         float _speedCornerArrival;
         float _speedRoute;
+        bool _rampdownWindowBound;   // the 3 s braking cap, not the corner-mode latch, set the offer
         float _routeSpeedOffsetMph;
         float _routeOffsetSeedMph;
         float _cornerOffsetSeedMph;
@@ -241,6 +242,7 @@ namespace ARS
         public float CornerTermMps { get { return _speedCorner; } }
         public float CornerArrivalMps { get { return _speedCornerArrival; } }
         public float RouteTermMps { get { return _speedRoute; } }
+        public bool RampdownWindowBound { get { return _rampdownWindowBound; } }
         float _probeMaxInwardOffsetMetres;
         int _probeNode = -1;
         float _probeOffsetAtApexMetres;
@@ -419,6 +421,11 @@ namespace ARS
         const int CornerVerdictMs = 2000;
 
         const float CornerDeselectMps = 25f;
+        // His law 2026-12-02: the braking envelope owns the last N seconds of road before the
+        // apex, whatever the corner-mode latch decides. Worst-case braking from any speed down
+        // to a standing apex is v/(2·decel) — 40 m/s at 8 m/s² is 2.5 s — so 3 s always covers
+        // the whole ramp and the envelope can never be reached late.
+        public const float ApexRampdownWindowSeconds = 3f;
         bool _cornerMode;
         bool _cornerSpeedAuthority;
         int _cornerModeNode = -1;
@@ -950,6 +957,7 @@ namespace ARS
                         + " | src " + ARS.SpeedSourceName(this)
                         + " | d " + _thrDelta.ToString("+0.00;-0.00") + " tgt " + _thrTarget.ToString("0.0")
                         + " corner " + (_speedCorner >= 900f ? "-" : _speedCorner.ToString("0.0"))
+                        + (_rampdownWindowBound ? " capped" : "")
                         + " route " + (_speedRoute >= 900f ? "-" : _speedRoute.ToString("0.0"))
                         + " now " + _thrActualMps.ToString("0.0") + " (" + _thrTerm + ")"
                         + " | floor " + _thrFloor.ToString("0.00") + (ThrottleSlewLimited ? " slew" : "")
@@ -2728,6 +2736,34 @@ const float RequirementLookaheadSeconds = 3.95f;
                 Brain.CurrentIntention.TermNode = -1;
                 Brain.CurrentIntention.TermMetres = 0f;
                 Brain.CurrentIntention.TermRadius = Brain.CurrentPerception.CurveRadiusToFollowPoint;
+            }
+
+            // HIS LAW 2026-12-02 — the braking envelope owns the approach. The route term looks
+            // one second ahead, so two to three seconds from an apex it is blind to the corner
+            // while the envelope is not; on a precise V2 lattice the corner-mode latch then fires
+            // too far out, the fell-under exit releases it, and the refused apex leaves the whole
+            // approach ruled by the blind route number. Inside the last
+            // ApexRampdownWindowSeconds of road the offer therefore can never exceed the envelope.
+            //
+            // A CAP, never a takeover: a route term that is already lower still wins, so a crest,
+            // dip or lane limit cannot be overridden by an envelope that knows only the corner.
+            // While corner mode holds authority this is a no-op (the offer IS this number).
+            _rampdownWindowBound = false;
+            if (!_cornerSpeedAuthority && rampdownSpd < 998f && cornerSourceNode >= 0
+                && cornerSourceNode != _cornerFallUnderRefusedNode)
+            {
+                float toApex = SignedMetresToNode(cornerSourceNode);
+                if (toApex >= 0f && toApex <= ARS.GetForwardSpeed(Car) * ApexRampdownWindowSeconds
+                    && rampdownSpd < Brain.CurrentIntention.Speed)
+                {
+                    Brain.CurrentIntention.Speed = rampdownSpd;
+                    Brain.CurrentIntention.Term = SpeedTerm.Corner;
+                    Brain.CurrentIntention.TermNode = cornerSourceNode;
+                    Brain.CurrentIntention.TermMetres = toApex;
+                    CornerPoint capped = ARS.Corners.Find(c => c.Node == cornerSourceNode);
+                    Brain.CurrentIntention.TermRadius = capped != null ? capped.DetectedRadius : 0f;
+                    _rampdownWindowBound = true;
+                }
             }
 
             if (ActiveManeuver.Type == ManeuverType.ChillOut)
