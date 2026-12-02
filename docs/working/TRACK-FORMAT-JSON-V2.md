@@ -90,6 +90,52 @@ So the anchor system alone bought 18×, and storing the terrain deliberately bou
 back — because chord Z was the geometry of the anchor joints, not the ground. Net ~10×, and the
 ceiling case still finishes under 500 KB with a third of it to spare.
 
+## Encoding levers — where the bytes are, measured (2026-12-02)
+
+He asked what else could be gained, especially anything that scales. Measured per-record costs on
+disk: **anchor 209.2 B, height 5.00 B, prop 273.5 B**; a prop-free 20.832 km route is 58 % anchors
+and 42 % heights. The ladder below composes those shapes exactly, at 694 anchors / 20,832 nodes:
+
+| variant | 20.832 km | vs shipped |
+|---|---|---|
+| current V3 XML | 244 KB | — |
+| one record per line, same numbers | 150 KB | −39 % |
+| + heights as delta text (`-1,0,1,…`) | 94 KB | −61 % |
+| + heights as delta + base64 | 75 KB | −69 % |
+| + anchors as packed integers | 54 KB | −78 % |
+| 300 props, current encoding | 324 KB | +33 % |
+| 300 props, lean prop records | 67 KB | −73 % |
+
+Per record: anchor **209.2 → 70.2 → 39.2 B**, height **5.00 → 2.29 → 1.33 B**, prop **273.5 →
+45 B**. An anchor block spends ~14 B of markup on every 9-byte number; that is the single largest
+inefficiency in the format, and it is pure syntax.
+
+Four findings that came out of measuring rather than guessing:
+
+- **Delta encoding the heights is a clean 3.7× on every one of his 15 tracks** (147 KB → 39 KB of
+  heights across the library, 1.33 B/node). It works because the array is a raycast walk, so
+  consecutive values differ by centimetres. Uniform across flat, hilly and offroad routes.
+- **Adaptive sparsity is DEAD, do not propose it again.** Storing only the nodes where the chord
+  is wrong by more than 5 cm keeps **93–99 %** of nodes on real roads — the ground has centimetre
+  roughness everywhere, so the array is nearly incompressible by omission. The only exceptions are
+  genuinely flat routes (Airport Quick 1 keeps 16 %, Horsetrack and LSIA keep 0 %).
+- **Run-length only pays on flat tracks.** On Horsetrack it takes 1.3 KB → 0.2 KB, but on El Burro
+  Rally it *loses* to plain delta (2.1 → 3.0 KB). Delta-varint is the robust transform; RLE is a
+  per-track coin flip.
+- **Props are the real scale bomb, not length.** At 273.5 B each, 300 placed objects cost more
+  than the entire 20.8 km route's geometry (80 KB vs 102 KB of heights). Lean records with the
+  defaults omitted (TextureVariation 0, RotX/RotY 0, IsDynamic False) go 6× smaller.
+
+The conclusion that matters: **syntax (JSON) buys 34 %; encoding buys 78 %.** If size ever becomes
+a real constraint, the answer is a better encoding inside the current XML, never a different
+container. The cheapest step — one record per line, same numbers, no binary — is a writer change
+with the reader accepting both shapes, and it is worth 39 % on its own.
+
+The last row's 39.2 B per anchor assumes `DirZ` can be dropped because it is the road grade
+between neighbouring anchors. **That is not verified in the code** and it is authored data, so
+treat 54 KB as the floor only if that derivation is proven bit-identical; keeping DirZ moves it to
+~58 KB.
+
 ## The format (V3 model, JSON container)
 
 ```json
