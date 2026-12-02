@@ -3689,11 +3689,128 @@ const float RequirementLookaheadSeconds = 3.95f;
             return 1f - 2f * rise;
         }
 
-        // His second prototype (2026-12-02): a CONSTANT angular increment per node. Walking back from
-        // the apex, the lane turns by ProtoTurnPerNode each step and its offset accumulates until the
-        // line leaves the road on the outside — so the entrance falls out of the construction instead
-        // of being chosen by a length. On a 1 m lattice 3 deg/node is a lane radius of about 19 m.
-        const float ProtoTurnPerNode = 3f * (float)Math.PI / 180f;
+        const int ProtoTurnMaxNodes = 400;
+
+        void DrawProtoTurnArc(CornerPoint corner)
+        {
+            int count = ARS.TrackPoints.Count;
+            int apex = _laneShapeApexNode;
+            if (count < 3 || apex < 0 || apex >= count) return;
+            float side = ARS.InsideSign(corner.Angle);
+            TrackPoint apexPoint = ARS.TrackPoints[apex];
+            float edge = Math.Max(apexPoint.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0.1f);
+            Vector3 apexInward = InwardNormal(apexPoint, side);
+            if (apexInward.LengthSquared() < 0.5f) return;
+            Vector3 apexLane = apexPoint.Position + apexInward * edge;
+
+            int back = (int)Math.Round(3f * apexPoint.TrackHalfWidth);
+            back = Math.Max(8, Math.Min(back, count - 2));
+            int endNode = apex - back;
+            if (ARS.IsPointToPoint) endNode = Math.Max(endNode, 0);
+            else endNode = ((endNode % count) + count) % count;
+            TrackPoint farPoint = ARS.TrackPoints[endNode];
+            Vector3 farInward = InwardNormal(farPoint, side);
+            float farEdge = Math.Max(farPoint.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0.1f);
+            Vector3 far = farPoint.Position + farInward * -farEdge;
+
+            Vector3 farBack = new Vector3(-farPoint.Direction.X, -farPoint.Direction.Y, 0f);
+            if (farBack.Length() < 1e-4f) return;
+            farBack = Vector3.Normalize(farBack);
+            Vector3 farNormal = RotateFlat(farBack, (float)(Math.PI * 0.5));
+
+            Vector3 chord = apexLane - far;
+            float lean = Vector3.Dot(chord, farNormal);
+            if (Math.Abs(lean) < 0.05f) return;
+            float signedRadius = chord.LengthSquared() / (2f * lean);
+            float arcRadius = Math.Abs(signedRadius);
+            float turnPerMetre = 1f / Math.Max(arcRadius, 0.1f);
+            Vector3 centre = far + farNormal * signedRadius;
+
+            int prevApex = -1;
+            int cornerIndex = ARS.Corners.IndexOf(corner);
+            if (!ARS.IsPointToPoint && ARS.Corners.Count > 1 && cornerIndex >= 0)
+                prevApex = ARS.Corners[(cornerIndex + ARS.Corners.Count - 1) % ARS.Corners.Count].Node;
+
+            Vector3 lane = apexLane;
+            float offset = edge;
+            float laneWalked = 0f;
+            int shown = 0;
+            int reached = apex;
+            bool atEdge = false;
+            int steps = Math.Min(count, ProtoTurnMaxNodes);
+
+            for (int step = 0; step < steps; step++)
+            {
+                int n = apex - step;
+                if (ARS.IsPointToPoint) { if (n < 0) break; }
+                else n = ((n % count) + count) % count;
+                TrackPoint point = ARS.TrackPoints[n];
+                Vector3 inward = InwardNormal(point, side);
+                if (inward.LengthSquared() < 0.5f) break;
+
+                if (step > 0)
+                {
+                    float hit;
+                    if (!CircleOffset(point.Position, inward, centre, arcRadius, offset, out hit)) break;
+                    offset = Math.Max(hit, -edge);
+                    Vector3 placed = point.Position + inward * offset;
+                    laneWalked += Vector3.Distance(placed, lane);
+                    lane = placed;
+                    if (offset <= -edge + 1e-3f) atEdge = true;
+                }
+
+                reached = n;
+                if ((step & 1) == 0)
+                {
+                    shown++;
+                    World.DrawMarker(MarkerType.DebugSphere,
+                        point.Position + Vector3.WorldUp * 0.6f + inward * offset,
+                        Vector3.Zero, Vector3.Zero, new Vector3(0.25f, 0.25f, 0.25f), Color.Cyan);
+                }
+                if (atEdge) break;
+                if (n == endNode) break;
+                if (prevApex >= 0 && n == prevApex) break;
+            }
+
+            if (_protoTurnLoggedApex != apex)
+            {
+                _protoTurnLoggedApex = apex;
+                ARS.Log(ARS.LogImportance.Info, "lane proto2 (circle, draw only): apex " + apex
+                    + ", " + shown + " markers over " + laneWalked.ToString("0.0") + " m, ends at node " + reached
+                    + " at offset " + offset.ToString("0.00") + " m"
+                    + (atEdge ? " (meets the outside edge)" : " (stopped before the edge)")
+                    + " - " + (turnPerMetre * 180f / (float)Math.PI).ToString("0.00")
+                    + " deg/m (R " + corner.DetectedRadius.ToString("0") + ", edge " + edge.ToString("0.0") + " m)");
+            }
+        }
+
+        // The lane offset is signed along this vector: positive is one edge INSIDE the corner.
+        static Vector3 InwardNormal(TrackPoint point, float side)
+        {
+            float length = (float)Math.Sqrt(point.Direction.X * point.Direction.X + point.Direction.Y * point.Direction.Y);
+            if (length < 1e-4f) return Vector3.Zero;
+            return new Vector3(point.Direction.Y / length, -point.Direction.X / length, 0f) * side;
+        }
+
+        static Vector3 RotateFlat(Vector3 v, float angle)
+        {
+            float c = (float)Math.Cos(angle);
+            float s = (float)Math.Sin(angle);
+            return new Vector3(v.X * c - v.Y * s, v.X * s + v.Y * c, 0f);
+        }
+
+        static bool CircleOffset(Vector3 pointPosition, Vector3 normal, Vector3 centre, float radius, float nearTo, out float offset)
+        {
+            Vector3 w = pointPosition - centre;
+            float along = Vector3.Dot(w, normal);
+            float disc = along * along - w.LengthSquared() + radius * radius;
+            if (disc < 0f) { offset = nearTo; return false; }
+            float root = (float)Math.Sqrt(disc);
+            float one = -along + root;
+            float two = -along - root;
+            offset = Math.Abs(one - nearTo) <= Math.Abs(two - nearTo) ? one : two;
+            return true;
+        }
 
         void DrawDebug()
         {
@@ -3785,52 +3902,8 @@ const float RequirementLookaheadSeconds = 3.95f;
                 }
             }
 
-            // Prototype 2 (his idea): constant 3 degrees of turn per node, walked back from the apex,
-            // cut where the lane runs off the outside edge. Cyan. The entrance is not chosen — it is
-            // where the walk leaves the road.
             if (ARS.DebugToggles[Options.ShowTrackAnalysis] && shapedCorner != null && _laneShapeApexNode >= 0)
-            {
-                int turnCount = ARS.TrackPoints.Count;
-                float turnSide = ARS.InsideSign(shapedCorner.Angle);
-                float turnEdge = Math.Max(ARS.TrackPoints[_laneShapeApexNode].TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0.1f);
-                float turned = 0f;
-                float share = 1f;                       // +1 = the apex's own side, -1 = the outer edge
-                float walked = 0f;
-                int turnPrev = _laneShapeApexNode;
-                int turnEnd = _laneShapeApexNode;
-                for (int step = 0; step < turnCount; step++)
-                {
-                    int n = _laneShapeApexNode - step;
-                    if (ARS.IsPointToPoint) { if (n < 0) break; }
-                    else n = ((n % turnCount) + turnCount) % turnCount;
-                    TrackPoint p = ARS.TrackPoints[n];
-                    if (step > 0)
-                    {
-                        float ds = Vector3.Distance(ARS.TrackPoints[turnPrev].Position, p.Position);
-                        walked += ds;
-                        turned += ProtoTurnPerNode;
-                        share -= (float)Math.Sin(turned) * ds / turnEdge;
-                    }
-                    turnPrev = n;
-                    turnEnd = n;
-                    if ((step & 1) == 0)
-                    {
-                        Vector3 right = Vector3.Normalize(Vector3.Cross(p.Direction, Vector3.WorldUp));
-                        World.DrawMarker(MarkerType.DebugSphere,
-                            p.Position + Vector3.WorldUp * 0.6f + right * (turnSide * share * turnEdge),
-                            Vector3.Zero, Vector3.Zero, new Vector3(0.25f, 0.25f, 0.25f), Color.Cyan);
-                    }
-                    if (share <= -1f) break;            // off the outside: this is the entrance
-                }
-
-                if (_protoTurnLoggedApex != _laneShapeApexNode)
-                {
-                    _protoTurnLoggedApex = _laneShapeApexNode;
-                    ARS.Log(ARS.LogImportance.Info, "lane proto2 (3 deg/node, draw only): apex " + _laneShapeApexNode
-                        + " leaves the outside at node " + turnEnd + " after " + walked.ToString("0.0") + " m, "
-                        + (turned * 180f / (float)Math.PI).ToString("0") + " deg of turn");
-                }
-            }
+                DrawProtoTurnArc(shapedCorner);
 
             if (ARS.DebugToggles[Options.ShowInputs]) DrawInputTrail();
             if (ARS.DebugToggles[Options.ShowWheelSlip]) DrawWheelSlip();
