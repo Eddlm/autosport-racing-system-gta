@@ -194,6 +194,11 @@ namespace ARS
         int _probeApexNode = -1;
         int _laneApexNode = -1;
         int _laneShapeApexNode = -1;
+        // Prototype draw only: last apex whose entry-half prototype was logged, so the line appears
+        // once per corner instead of every frame.
+        int _protoLoggedApex = -1;
+        // Prototype 2 (constant turn per node) logs once per corner too.
+        int _protoTurnLoggedApex = -1;
 
         int _laneTraceAt;
         int _throttleLogAt;
@@ -867,7 +872,20 @@ namespace ARS
             float laneEdge = Math.Max(roadHalfWidthMetres - carHalfWidth, 0f);
             _laneField = ARS.TrackPoints[laneNode].LaneLineShare * laneEdge;
             int laneShapeNode = TrackLoader.NodeAhead(CurrentTrackPoint.Node, speedMps * ARS.LaneShapePreviewSeconds, ARS.TrackPoints.Count);
-            float laneShapeNow = ClampShapedLane(ARS.TrackPoints[laneShapeNode].LaneLineShare * laneEdge, laneEdge, lineCorner);
+            // The preview leads the car by LaneShapePreviewSeconds, so in the last half second before the
+            // apex the sampled node has already LEFT the shaped region and reads a cleared share of 0 —
+            // the ask fell to the centre line and gave up the line a moment early, exactly where it
+            // looked like the shape stopped holding and the route laning took over. Hold the region's
+            // own end value instead: the apex node carries the inside the car committed to.
+            float shapeShare = 0f;
+            if (lineCorner != null)
+            {
+                TrackPoint shapeSample = ARS.TrackPoints[laneShapeNode];
+                shapeShare = shapeSample.LaneShaped && shapeSample.LaneShapeApex == lineCorner.Node
+                    ? shapeSample.LaneLineShare
+                    : ARS.TrackPoints[lineCorner.Node].LaneLineShare;
+            }
+            float laneShapeNow = ClampShapedLane(shapeShare * laneEdge, laneEdge, lineCorner);
             float aimRadius = ARS.TrackPoints[steerRefPoint.Node].PreciseCurveRadius;
             CornerPoint laneApex = lineCorner;
             float toApex = laneApex != null ? SignedMetresToNode(laneApex.Node) : 0f;
@@ -3645,6 +3663,38 @@ const float RequirementLookaheadSeconds = 3.95f;
             return Car.Position + Car.Velocity * seconds + 0.5f * VehicleData.AverageAcceleration * seconds * seconds;
         }
 
+        // Prototype entry profile in offset space (his visual prototype, 2026-12-02).
+        // t = 0 at the apex, 1 at the entrance node. Returns the lane share: +1 = the apex's own side,
+        // -1 = the outside edge, 0 = the track centre.
+        // Curvature is a TRAPEZOID: full curvature over `arcShare` of each half, blended across the
+        // middle. arcShare = 0 is the smoothstep (triangle curvature — zero in the middle, so a long
+        // run-in straightens for metres around the centre); arcShare = 1 is the two-arc pair (square
+        // curvature, one hard flip at the centre). 0.75 keeps a metre and a half of blend.
+        internal static float ProtoEntryShare(float t, float arcShare)
+        {
+            if (t <= 0f) return 1f;
+            if (t >= 1f) return -1f;
+            if (t > 0.5f) return -ProtoEntryShare(1f - t, arcShare);   // antisymmetric about the centre
+            float a = 0.5f * arcShare;                                 // full-curvature span, per half
+            float m = 1f - 2f * a;                                     // blended span
+            float norm = 0.5f * a * a + 0.5f * a * m + m * m / 12f;
+            float curvature = 0.5f / Math.Max(norm, 1e-6f);
+            float rise;
+            if (t <= a) rise = 0.5f * curvature * t * t;
+            else
+            {
+                float u = t - a;
+                rise = curvature * (0.5f * a * a + a * u + 0.5f * u * u - u * u * u / (3f * Math.Max(m, 1e-4f)));
+            }
+            return 1f - 2f * rise;
+        }
+
+        // His second prototype (2026-12-02): a CONSTANT angular increment per node. Walking back from
+        // the apex, the lane turns by ProtoTurnPerNode each step and its offset accumulates until the
+        // line leaves the road on the outside — so the entrance falls out of the construction instead
+        // of being chosen by a length. On a 1 m lattice 3 deg/node is a lane radius of about 19 m.
+        const float ProtoTurnPerNode = 3f * (float)Math.PI / 180f;
+
         void DrawDebug()
         {
 
@@ -3655,36 +3705,130 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (ControlledByPlayer || ARS.DebugFocusRacer != this) return;
 
             CornerPoint shapedCorner = _laneShapeApexNode >= 0 ? ARS.Corners.FirstOrDefault(c => c.Node == _laneShapeApexNode) : null;
-            if (ARS.DebugToggles[Options.ShowTrackAnalysis] && _laneShapeApexNode >= 0
-                && (shapedCorner == null || TrackLoader.ApexAllowsOutsideApproach(shapedCorner)))
+
+            // The shipped shape's own overlay was removed on his call (2026-12-02): it cost a marker per
+            // shaped node per frame and only ever drew where `ApexAllowsOutsideApproach` held, so it was
+            // invisible on most corners while the prototype showed everywhere. One visual from now on.
+
+            // PROTOTYPE, DRAW ONLY (his call 2026-12-02): the entry half with the run-in as an INPUT —
+            // six half widths of road, measured back from the apex — and a smoothstep profile over it.
+            // It writes NOTHING to the lane field: the car keeps driving the shipped shape, so what
+            // changes on screen is the curve, never the behaviour.
+            if (ARS.DebugToggles[Options.ShowTrackAnalysis] && shapedCorner != null && _laneShapeApexNode >= 0)
             {
-                int count = ARS.TrackPoints.Count;
-                for (int direction = -1; direction <= 1; direction += 2)
+                int protoCount = ARS.TrackPoints.Count;
+                int protoApex = _laneShapeApexNode;
+                float protoHalf = Math.Max(ARS.TrackPoints[protoApex].TrackHalfWidth, 0.5f);
+                // The gate: 1.2 radii of run-in, clamped between one full track width and six half
+                // widths. L/R is not merely a ratio — it is the angle the ROAD turns during the prep
+                // (L/R radians), so holding it constant is what makes every corner one manoeuvre
+                // instead of a wide one and a tight one. The clamp keeps a hairpin from asking for
+                // more swing than the profile can express and a sweeper from eating its neighbours.
+                float protoGate = ARS.Clamp(1.2f * shapedCorner.DetectedRadius, 2f * protoHalf, 6f * protoHalf);
+                int protoPrevApex = -1;
+                int protoIndex = ARS.Corners.IndexOf(shapedCorner);
+                if (!ARS.IsPointToPoint && ARS.Corners.Count > 1 && protoIndex >= 0)
+                    protoPrevApex = ARS.Corners[(protoIndex + ARS.Corners.Count - 1) % ARS.Corners.Count].Node;
+
+                int protoEntrance = protoApex;
+                float protoRunIn = 0f;
+                int protoPrev = protoApex;
+                for (int step = 1; step < protoCount; step++)
                 {
-                    int lastShaped = _laneShapeApexNode;
-                    for (int step = (direction < 0 ? 0 : 1); step < count; step++)
+                    int n = protoApex - step;
+                    if (ARS.IsPointToPoint) { if (n < 0) break; }
+                    else n = ((n % protoCount) + protoCount) % protoCount;
+                    protoRunIn += Vector3.Distance(ARS.TrackPoints[protoPrev].Position, ARS.TrackPoints[n].Position);
+                    protoPrev = n;
+                    protoEntrance = n;
+                    if (protoRunIn >= protoGate) break;
+                    if (protoPrevApex >= 0 && n == protoPrevApex) break;   // never run into the previous corner
+                }
+
+                if (_protoLoggedApex != protoApex)
+                {
+                    _protoLoggedApex = protoApex;
+                    ARS.Log(ARS.LogImportance.Info, "lane proto (draw only): apex " + protoApex
+                        + " R " + shapedCorner.DetectedRadius.ToString("0")
+                        + " gate " + protoGate.ToString("0.0") + " m, entry " + protoEntrance
+                        + " run-in " + protoRunIn.ToString("0.0") + " m"
+                        + " (1.2 radii as the input, smoothstep profile, field untouched)");
+                }
+
+                if (protoRunIn > 1f)
+                {
+                    float protoSide = ARS.InsideSign(shapedCorner.Angle);
+                    float protoTravelled = 0f;
+                    protoPrev = protoApex;
+                    for (int step = 0; step < protoCount; step++)
                     {
-                        int n = direction < 0
-                            ? (_laneShapeApexNode - step)
-                            : (_laneShapeApexNode + step);
-                        if (ARS.IsPointToPoint) { if (n < 0 || n >= count) break; }
-                        else n = ((n % count) + count) % count;
-                        TrackPoint nodePoint = ARS.TrackPoints[n];
-                        if (!nodePoint.LaneShaped || nodePoint.LaneShapeApex != _laneShapeApexNode) break;
-                        lastShaped = n;
-                        if ((n & 1) == 0) continue;
-                        float half = Math.Max(nodePoint.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0f);
-                        Vector3 right = Vector3.Normalize(Vector3.Cross(nodePoint.Direction, Vector3.WorldUp));
-                        World.DrawMarker(MarkerType.DebugSphere, nodePoint.Position + Vector3.WorldUp * 0.6f + right * (nodePoint.LaneLineShare * half), Vector3.Zero, Vector3.Zero, new Vector3(0.25f, 0.25f, 0.25f), Color.Black);
+                        int n = protoApex - step;
+                        if (ARS.IsPointToPoint) { if (n < 0) break; }
+                        else n = ((n % protoCount) + protoCount) % protoCount;
+                        if (step > 0)
+                            protoTravelled += Vector3.Distance(ARS.TrackPoints[protoPrev].Position, ARS.TrackPoints[n].Position);
+                        protoPrev = n;
+                        if ((step & 1) == 0)
+                        {
+                            TrackPoint protoPoint = ARS.TrackPoints[n];
+                            float protoEdge = Math.Max(protoPoint.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0f);
+                            float protoU = ARS.Clamp(protoTravelled / protoRunIn, 0f, 1f);
+                            Vector3 protoRight = Vector3.Normalize(Vector3.Cross(protoPoint.Direction, Vector3.WorldUp));
+                            Vector3 protoAt = protoPoint.Position + Vector3.WorldUp * 0.6f;
+                            Vector3 protoSize = new Vector3(0.25f, 0.25f, 0.25f);
+                            World.DrawMarker(MarkerType.DebugSphere,
+                                protoAt + protoRight * (protoSide * protoEdge * ProtoEntryShare(protoU, 0f)),
+                                Vector3.Zero, Vector3.Zero, protoSize, Color.Orange);
+                        }
+                        if (protoTravelled >= protoRunIn) break;
                     }
-                    if (lastShaped != _laneShapeApexNode)
+                }
+            }
+
+            // Prototype 2 (his idea): constant 3 degrees of turn per node, walked back from the apex,
+            // cut where the lane runs off the outside edge. Cyan. The entrance is not chosen — it is
+            // where the walk leaves the road.
+            if (ARS.DebugToggles[Options.ShowTrackAnalysis] && shapedCorner != null && _laneShapeApexNode >= 0)
+            {
+                int turnCount = ARS.TrackPoints.Count;
+                float turnSide = ARS.InsideSign(shapedCorner.Angle);
+                float turnEdge = Math.Max(ARS.TrackPoints[_laneShapeApexNode].TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0.1f);
+                float turned = 0f;
+                float share = 1f;                       // +1 = the apex's own side, -1 = the outer edge
+                float walked = 0f;
+                int turnPrev = _laneShapeApexNode;
+                int turnEnd = _laneShapeApexNode;
+                for (int step = 0; step < turnCount; step++)
+                {
+                    int n = _laneShapeApexNode - step;
+                    if (ARS.IsPointToPoint) { if (n < 0) break; }
+                    else n = ((n % turnCount) + turnCount) % turnCount;
+                    TrackPoint p = ARS.TrackPoints[n];
+                    if (step > 0)
                     {
-                        TrackPoint end = ARS.TrackPoints[lastShaped];
-                        float half = Math.Max(end.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0f);
-                        Vector3 right = Vector3.Normalize(Vector3.Cross(end.Direction, Vector3.WorldUp));
-                        Vector3 at = end.Position + Vector3.WorldUp * 0.6f + right * (end.LaneLineShare * half);
-                        World.DrawMarker(MarkerType.DebugSphere, at, Vector3.Zero, Vector3.Zero, new Vector3(0.9f, 0.9f, 0.9f), direction < 0 ? Color.Red : Color.Green);
+                        float ds = Vector3.Distance(ARS.TrackPoints[turnPrev].Position, p.Position);
+                        walked += ds;
+                        turned += ProtoTurnPerNode;
+                        share -= (float)Math.Sin(turned) * ds / turnEdge;
                     }
+                    turnPrev = n;
+                    turnEnd = n;
+                    if ((step & 1) == 0)
+                    {
+                        Vector3 right = Vector3.Normalize(Vector3.Cross(p.Direction, Vector3.WorldUp));
+                        World.DrawMarker(MarkerType.DebugSphere,
+                            p.Position + Vector3.WorldUp * 0.6f + right * (turnSide * share * turnEdge),
+                            Vector3.Zero, Vector3.Zero, new Vector3(0.25f, 0.25f, 0.25f), Color.Cyan);
+                    }
+                    if (share <= -1f) break;            // off the outside: this is the entrance
+                }
+
+                if (_protoTurnLoggedApex != _laneShapeApexNode)
+                {
+                    _protoTurnLoggedApex = _laneShapeApexNode;
+                    ARS.Log(ARS.LogImportance.Info, "lane proto2 (3 deg/node, draw only): apex " + _laneShapeApexNode
+                        + " leaves the outside at node " + turnEnd + " after " + walked.ToString("0.0") + " m, "
+                        + (turned * 180f / (float)Math.PI).ToString("0") + " deg of turn");
                 }
             }
 

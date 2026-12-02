@@ -613,6 +613,12 @@ namespace ARS
         const int LaneShapeMinExitNodes = 6;
         const int LaneFieldRampMinNodes = 6;
         const int LaneFieldRampMaxNodes = 700;
+        // The entry is one manoeuvre at every corner when its length is a fixed multiple of the
+        // corner's radius: over the run-in the road turns L/R radians, so a constant ratio is a
+        // constant amount of corner carried by the prep. Metres do not do this — a fixed metre gate
+        // gives a hairpin 2.4 radii of road and a sweeper 1 radius, which is the same shape drawn
+        // over two different amounts of corner.
+        const float LaneRunInRadii = 1.2f;
 
         public static void RebuildLaneField()
         {
@@ -719,184 +725,115 @@ namespace ARS
             int corners = ARS.Corners.Count;
             if (corners == 0) return;
 
-            int[] entryStart = new int[corners];
-            int[] rampNodes = new int[corners];
             float[] runIns = new float[corners];
-            float[] crossTans = new float[corners];
             int[] shapedStarts = new int[corners];
-            int[] shapedEnds = new int[corners];
 
-            for (int c = 0; c < corners; c++)
-            {
-                shapedStarts[c] = -1;
-                shapedEnds[c] = -1;
-            }
-            for (int c = 0; c < corners; c++)
-            {
-                CornerPoint corner = ARS.Corners[c];
-                float apexHalf = Math.Max(ARS.TrackPoints[corner.Node].TrackHalfWidth, 0.5f);
-                float traverse = 2f * apexHalf;
-                float geometric = (float)(Math.Atan(traverse / Math.Max(corner.DetectedRadius, 5f)) * 180.0 / Math.PI);
-                float crossing = ARS.Clamp(LaneShapeAngleScale * geometric, 4f, 80f);
-                float crossTan = Math.Max((float)Math.Tan(crossing * (float)(Math.PI / 180.0)), 0.1f);
-                float apexHalfLength = 0.75f * traverse / crossTan;
-                float outsideHalfLength = traverse / crossTan;
-                float runIn = apexHalfLength + outsideHalfLength;
-                crossTans[c] = crossTan;
-                int ramp = (int)ARS.Clamp((float)Math.Ceiling(runIn), LaneFieldRampMinNodes, LaneFieldRampMaxNodes);
-                rampNodes[c] = ramp;
-                runIns[c] = runIn;
-                entryStart[c] = ArcNode(corner.Node, -ramp, count);
+            for (int c = 0; c < corners; c++) shapedStarts[c] = -1;
 
-                if (!ARS.IsPointToPoint && corners > 1)
-                {
-                    int previousApex = ARS.Corners[(c + corners - 1) % corners].Node;
-                    if (ArcSpan(previousApex, entryStart[c], count) > count / 2) entryStart[c] = ArcNode(previousApex, 1, count);
-                }
-            }
-
+            // Sizing: the run-in is a DISTANCE walked back from the apex, never a node count — the two
+            // are only the same thing at ~1 m pitch, which is why V1 and V2 disagreed. The length is
+            // 1.2 radii, clamped between one full track width and six half widths, and it stops at the
+            // previous apex rather than walking into it.
             for (int c = 0; c < corners; c++)
             {
                 CornerPoint corner = ARS.Corners[c];
-                float sign = Math.Sign(corner.Angle);
-                if (sign == 0f) continue;
-                int intoApex = ArcSpan(entryStart[c], corner.Node, count);
-                if (intoApex < 2) continue;
+                int apexNode = corner.Node;
+                float apexHalf = Math.Max(ARS.TrackPoints[apexNode].TrackHalfWidth, 0.5f);
+                float gate = ARS.Clamp(LaneRunInRadii * corner.DetectedRadius, 2f * apexHalf, 6f * apexHalf);
+                int previousApex = !ARS.IsPointToPoint && corners > 1
+                    ? ARS.Corners[(c + corners - 1) % corners].Node
+                    : -1;
 
-                float inside = ARS.InsideSign(corner.Angle);
-                float outside = -inside;
-                float runIn = runIns[c];
-                float crossTan = crossTans[c];
-                float halfTraverse = Math.Max(ARS.TrackPoints[corner.Node].TrackHalfWidth, 0.5f);
-                float apexHalfLength = 0.75f * 2f * halfTraverse / crossTan;
-                float outsideHalfLength = 2f * halfTraverse / crossTan;
-                bool apexRoad = ApexAllowsOutsideApproach(corner);
-                bool laned = Racer.CornerIsLaned(corner);
-                float travelled = 0f;
-                int previousNode = corner.Node;
-                for (int step = 0; step <= intoApex; step++)
+                float walked = 0f;
+                int node = apexNode;
+                int behind = apexNode;
+                for (int step = 1; step < count; step++)
                 {
-                    int node = ArcNode(corner.Node, -step, count);
-                    if (step > 0) travelled += Vector3.Distance(ARS.TrackPoints[previousNode].Position, ARS.TrackPoints[node].Position);
-                    previousNode = node;
-                    float share;
-                    if (!laned) share = 0f;
-                    else if (step <= LaneShapeApexHoldNodes) share = inside;
-                    else if (travelled <= apexHalfLength)
-                    {
-                        float u = ARS.Clamp(1f - travelled / (2f * apexHalfLength), 0f, 1f);
-                        float nodeOutside = apexRoad ? outside : 0f;
-                        share = nodeOutside + (inside - nodeOutside) * LaneSmoothStep(u);
-                    }
-                    else
-                    {
-                        float z = Math.Min(travelled - apexHalfLength, outsideHalfLength);
-                        float outward = halfTraverse + crossTan * z - crossTan * z * z / (2f * outsideHalfLength);
-                        share = inside * (1f - outward / halfTraverse);
-                    }
-                    ARS.TrackPoints[node].LaneLineShare = share;
-                    if (laned)
-                    {
-                        ARS.TrackPoints[node].LaneShaped = true;
-                        ARS.TrackPoints[node].LaneShapeApex = corner.Node;
-                    }
-                    if (travelled >= runIn) break;
+                    node = ArcNode(apexNode, -step, count);
+                    walked += Vector3.Distance(ARS.TrackPoints[behind].Position, ARS.TrackPoints[node].Position);
+                    behind = node;
+                    if (walked >= gate) break;
+                    if (previousApex >= 0 && node == previousApex) break;
                 }
-
-                shapedStarts[c] = previousNode;
+                runIns[c] = Math.Max(walked, 0.01f);
+                shapedStarts[c] = node;
             }
 
+            // Writing: the entry half only. One smoothstep of the distance back to the entrance node —
+            // +1 at the apex, −1 at the outer edge — which is the same curve the prototype drew. The
+            // exit half is deliberately NOT written: nothing reads LaneShapeExit, and everything past
+            // the apex belongs to the live dynamic ask.
             for (int c = 0; c < corners; c++)
             {
                 CornerPoint corner = ARS.Corners[c];
                 if (Math.Sign(corner.Angle) == 0f) continue;
-                int bound = c + 1 < corners ? shapedStarts[c + 1] : (ARS.IsPointToPoint ? -1 : shapedStarts[0]);
-                float inside = ARS.InsideSign(corner.Angle);
-                float outside = -inside;
-                float crossTan = crossTans[c];
-                float halfTraverse = Math.Max(ARS.TrackPoints[corner.Node].TrackHalfWidth, 0.5f);
-                float apexHalfLength = 0.75f * 2f * halfTraverse / crossTan;
-                float outsideHalfLength = 2f * halfTraverse / crossTan;
-                float runIn = runIns[c];
+                if (!Racer.CornerIsLaned(corner)) continue;
 
+                int apexNode = corner.Node;
+                float inside = ARS.InsideSign(corner.Angle);
                 bool apexRoad = ApexAllowsOutsideApproach(corner);
-                bool laned = Racer.CornerIsLaned(corner);
-                float outTravelled = 0f;
-                int outPrevious = corner.Node;
-                int outWritten = 0;
-                shapedEnds[c] = corner.Node;
-                for (int step = 1; step <= rampNodes[c]; step++)
+                float runIn = runIns[c];
+                float travelled = 0f;
+                int behind = apexNode;
+                for (int step = 0; step < count; step++)
                 {
-                    int node = ArcNode(corner.Node, step, count);
-                    if (bound >= 0 && node == bound && outWritten >= LaneShapeMinExitNodes) break;
-                    outTravelled += Vector3.Distance(ARS.TrackPoints[outPrevious].Position, ARS.TrackPoints[node].Position);
-                    outPrevious = node;
-                    float outShare;
-                    if (!laned) outShare = 0f;
-                    else if (outTravelled <= apexHalfLength)
-                    {
-                        float u = ARS.Clamp(1f - outTravelled / (2f * apexHalfLength), 0f, 1f);
-                        float nodeOutside = apexRoad ? outside : 0f;
-                        outShare = nodeOutside + (inside - nodeOutside) * LaneSmoothStep(u);
-                    }
-                    else
-                    {
-                        float z = Math.Min(outTravelled - apexHalfLength, outsideHalfLength);
-                        float outward = halfTraverse + crossTan * z - crossTan * z * z / (2f * outsideHalfLength);
-                        outShare = inside * (1f - outward / halfTraverse);
-                    }
-                    ARS.TrackPoints[node].LaneLineShare = outShare;
-                    if (laned)
-                    {
-                        ARS.TrackPoints[node].LaneShaped = true;
-                        ARS.TrackPoints[node].LaneShapeApex = corner.Node;
-                    }
-                    shapedEnds[c] = node;
-                    outWritten++;
-                    if (outTravelled >= runIn) break;
+                    int node = ArcNode(apexNode, -step, count);
+                    if (step > 0)
+                        travelled += Vector3.Distance(ARS.TrackPoints[behind].Position, ARS.TrackPoints[node].Position);
+                    behind = node;
+                    float t = ARS.Clamp(travelled / runIn, 0f, 1f);
+                    float shape = Racer.ProtoEntryShare(t, 0f);
+                    if (!apexRoad) shape = 0.5f * (shape + 1f);   // no outside approach: end on the centre line
+                    ARS.TrackPoints[node].LaneLineShare = inside * shape;
+                    ARS.TrackPoints[node].LaneShaped = true;
+                    ARS.TrackPoints[node].LaneShapeApex = apexNode;
+                    if (node == shapedStarts[c]) break;
                 }
             }
 
             for (int c = 0; c < corners; c++)
             {
-                if (shapedStarts[c] >= 0) entryStart[c] = shapedStarts[c];
-                TrackPoint apex = ARS.TrackPoints[ARS.Corners[c].Node];
+                CornerPoint corner = ARS.Corners[c];
+                TrackPoint apex = ARS.TrackPoints[corner.Node];
                 apex.LaneShapeStart = shapedStarts[c];
-                apex.LaneShapeExit = shapedEnds[c];
-                int entryNodes = ArcSpan(shapedStarts[c], ARS.Corners[c].Node, count);
-                int exitNodes = ArcSpan(ARS.Corners[c].Node, shapedEnds[c], count);
-                ARS.Log(ARS.LogImportance.Info, "lane shape apex " + ARS.Corners[c].Node
-                    + ": entry " + shapedStarts[c] + " (" + entryNodes + " nodes)"
-                    + " | exit " + shapedEnds[c] + " (" + exitNodes + " nodes)"
-                    + " | wanted " + rampNodes[c] + " nodes each way"
-                    + (exitNodes == 0 ? " | EXIT HAS NO ROOM: next entrance is node " + (c + 1 < corners ? shapedStarts[c + 1].ToString() : "loop start") : ""));
+                apex.LaneShapeExit = corner.Node;
+                int entryNodes = ArcSpan(shapedStarts[c], corner.Node, count);
+                // How much of the prep is spent before the road actually starts bending? A run-in that
+                // is right in metres can still read short if the corner begins late, because then the
+                // outside half of the shape happens inside the bend. Printed so a corner that looks
+                // wrong can be attributed to its length or to its span instead of guessed at.
+                float spanToApex = 0f;
+                if (corner.StartNode >= 0)
+                {
+                    int walk = corner.StartNode;
+                    for (int step = 0; step < count && walk != corner.Node; step++)
+                    {
+                        int next = ArcNode(walk, 1, count);
+                        spanToApex += Vector3.Distance(ARS.TrackPoints[walk].Position, ARS.TrackPoints[next].Position);
+                        walk = next;
+                    }
+                }
+                float shareAtStart = corner.StartNode >= 0 && corner.StartNode < count
+                    ? ARS.TrackPoints[corner.StartNode].LaneLineShare : 0f;
+                ARS.Log(ARS.LogImportance.Info, "lane shape apex " + corner.Node
+                    + " R " + corner.DetectedRadius.ToString("0")
+                    + ": entry " + shapedStarts[c] + " (" + entryNodes + " nodes, "
+                    + runIns[c].ToString("0.0") + " m, L/R "
+                    + (runIns[c] / Math.Max(corner.DetectedRadius, 0.1f)).ToString("0.00") + ")"
+                    + (corner.StartNode >= 0
+                        ? " | bend starts " + spanToApex.ToString("0.0") + " m before the apex, share there "
+                            + shareAtStart.ToString("+0.00;-0.00;0.00")
+                        : "")
+                    + (Racer.CornerIsLaned(corner) ? "" : " | NOT LANED (radius over "
+                        + Racer.IdealLineMaxRadiusMeters.ToString("0") + " m): no shape written"));
             }
 
             float widestStep = 0f;
             for (int node = 1; node < count; node++)
                 widestStep = Math.Max(widestStep, Math.Abs(ARS.TrackPoints[node].LaneLineShare - ARS.TrackPoints[node - 1].LaneLineShare));
-            ARS.Log(ARS.LogImportance.Info, "Lane field: " + corners + " corner(s), each shaped over the length its crossing angle asks for, widest share step between adjacent nodes " + widestStep.ToString("0.000"));
-            for (int c = 0; c < ARS.Corners.Count; c++)
-            {
-                CornerPoint probe = ARS.Corners[c];
-                int gapFromPrevious = c == 0 ? -1 : ArcSpan(ARS.Corners[c - 1].Node, probe.Node, count);
-                int intoApex = ArcSpan(entryStart[c], probe.Node, count);
-                int hold = Math.Min(ArcSpan(probe.Node, probe.EndNode, count), ArcSpan(probe.Node, entryStart[(c + 1) % corners], count)) - 1;
-                ARS.Log(ARS.LogImportance.Info, "lane field apex " + probe.Node
-                    + ": inside " + ARS.InsideSign(probe.Angle).ToString("0.0")
-                    + " | ramp " + intoApex + " nodes (entry " + entryStart[c] + ")"
-                    + " | gap to previous apex " + gapFromPrevious
-                    + " | exit hold " + hold
-                    + " | apex " + ARS.TrackPoints[probe.Node].LaneLineShare.ToString("0.00")
-                    + " +20 " + ARS.TrackPoints[ArcNode(probe.Node, 20, count)].LaneLineShare.ToString("0.00")
-                    + " +60 " + ARS.TrackPoints[ArcNode(probe.Node, 60, count)].LaneLineShare.ToString("0.00"));
-                if (intoApex + 2 < rampNodes[c])
-                    ARS.Log(ARS.LogImportance.Info, "lane field: apex " + probe.Node + " ramp cut to " + intoApex
-                        + " of " + rampNodes[c] + " nodes (gap to previous apex " + gapFromPrevious + ")");
-                if (gapFromPrevious >= 0 && intoApex > gapFromPrevious)
-                    ARS.Log(ARS.LogImportance.Info, "lane field CONFLICT: apex " + c + " ramp (" + intoApex
-                        + ") is longer than the gap to the previous apex (" + gapFromPrevious + "): it overwrites it");
-            }
+            ARS.Log(ARS.LogImportance.Info, "Lane field: " + corners + " corner(s), entry shaped at "
+                + LaneRunInRadii.ToString("0.0") + " radii each, widest share step between adjacent nodes "
+                + widestStep.ToString("0.000"));
         }
 
         static int ArcSpan(int fromNode, int toNode, int count)
