@@ -67,6 +67,11 @@ namespace ARS
             // last commit's table has not — refresh first, or the proof reports a MISMATCH
             // for a route that is fine.
             RebuildV2ApexPass();
+            // If the QUANTISED anchors will not expand, the file about to be written will not
+            // load — a span can sit a fraction of a millimetre above the length floor and fall
+            // under it once rounded. Say it at save time, not at the next launch.
+            if (_v2ParitySignature == null)
+                Log(LogImportance.Error, "V2 save warning: the written anchors did not expand at save time, so this file may not load. Lengthen the short span or nudge an anchor.");
 
             if (filename == null || filename == "") filename = World.GetStreetName(_v2Anchors[0]);
 

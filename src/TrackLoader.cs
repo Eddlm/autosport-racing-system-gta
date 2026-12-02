@@ -347,6 +347,7 @@ namespace ARS
             bool savedPointToPoint = ARS.IsPointToPoint;
             float savedLength = ARS.RouteLengthMeters;
             int savedRevision = ARS.CornersRevision;
+            List<string> savedRejects = new List<string>(ApexRejects);   // the pass refills it; log-only, but it is state
 
             try
             {
@@ -376,7 +377,7 @@ namespace ARS
                     TrackPoints = new List<TrackPoint>(ARS.TrackPoints),
                     NodeCount = ARS.RouteNodes.Count,
                     IsPointToPoint = ARS.IsPointToPoint,
-                    Signature = CornerSignature(ARS.Corners, ARS.Bumps)
+                    Signature = CornerSignature(ARS.Corners, ARS.Bumps, ARS.RouteNodes.Count)
                 };
             }
             finally
@@ -398,6 +399,8 @@ namespace ARS
                 ARS.IsPointToPoint = savedPointToPoint;
                 ARS.RouteLengthMeters = savedLength;
                 ARS.CornersRevision = savedRevision;
+                ApexRejects.Clear();
+                ApexRejects.AddRange(savedRejects);
             }
         }
         const int GeometryWindowNodes = 10;
@@ -573,15 +576,18 @@ namespace ARS
 
         public static string CornerSignature()
         {
-            return CornerSignature(ARS.Corners, ARS.Bumps);
+            return CornerSignature(ARS.Corners, ARS.Bumps, ARS.TrackPoints.Count);
         }
 
         // Signature over a GIVEN corner/bump table: the creator's save-time proof compares two
-        // tables produced at different moments, so it cannot read the live globals.
-        public static string CornerSignature(List<CornerPoint> corners, List<Bump> bumps)
+        // tables produced at different moments, so it cannot read the live globals. The node
+        // count leads because a dead-straight route has no corners and no bumps: without it an
+        // empty table would sign identically on two different lattices, and the proof would
+        // report a MATCH for a route it never actually checked.
+        public static string CornerSignature(List<CornerPoint> corners, List<Bump> bumps, int nodeCount)
         {
             System.Text.StringBuilder text = new System.Text.StringBuilder();
-            text.Append("bumps=").Append(bumps.Count);
+            text.Append("nodes=").Append(nodeCount).Append(" bumps=").Append(bumps.Count);
             foreach (Bump bump in bumps)
             {
                 text.Append(" b").Append(bump.LipNode).Append(',').Append(bump.RiseStartNode)
