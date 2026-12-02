@@ -328,6 +328,7 @@ namespace ARS
             public List<CornerPoint> Corners;
             public List<TrackPoint> TrackPoints;
             public int NodeCount;
+            public string Signature;   // CornerSignature() of this pass's table, taken before restore
         }
 
         public static ApexPassResult RunApexPassOnCopy(List<Vector3> nodes, List<float> widths, bool surfaceProbe)
@@ -372,7 +373,8 @@ namespace ARS
                 {
                     Corners = new List<CornerPoint>(ARS.Corners),
                     TrackPoints = new List<TrackPoint>(ARS.TrackPoints),
-                    NodeCount = ARS.RouteNodes.Count
+                    NodeCount = ARS.RouteNodes.Count,
+                    Signature = CornerSignature(ARS.Corners, ARS.Bumps)
                 };
             }
             finally
@@ -503,6 +505,8 @@ namespace ARS
             ARS.TrackPoints.Clear();
             ARS.Corners.Clear();
             ARS.Bumps.Clear();
+            ARS.CrestRegions.Clear();
+            ARS.DipPeaks.Clear();
             ARS.RouteLengthMeters = 0f;
             ARS.IsPointToPoint = false;
             ARS.CornersRevision++;
@@ -565,16 +569,23 @@ namespace ARS
                 + (incremental == full ? "" : "\n  incremental " + incremental + "\n  full        " + full));
         }
 
-        static string CornerSignature()
+        public static string CornerSignature()
+        {
+            return CornerSignature(ARS.Corners, ARS.Bumps);
+        }
+
+        // Signature over a GIVEN corner/bump table: the creator's save-time proof compares two
+        // tables produced at different moments, so it cannot read the live globals.
+        public static string CornerSignature(List<CornerPoint> corners, List<Bump> bumps)
         {
             System.Text.StringBuilder text = new System.Text.StringBuilder();
-            text.Append("bumps=").Append(ARS.Bumps.Count);
-            foreach (Bump bump in ARS.Bumps)
+            text.Append("bumps=").Append(bumps.Count);
+            foreach (Bump bump in bumps)
             {
                 text.Append(" b").Append(bump.LipNode).Append(',').Append(bump.RiseStartNode)
                     .Append(',').Append(bump.DepartureGrade.ToString("0.###", CultureInfo.InvariantCulture));
             }
-            foreach (CornerPoint corner in ARS.Corners)
+            foreach (CornerPoint corner in corners)
             {
                 text.Append(" | ").Append(corner.Node).Append(':').Append(corner.StartNode).Append('-').Append(corner.EndNode)
                     .Append('@').Append(corner.Angle.ToString("0.###", CultureInfo.InvariantCulture))

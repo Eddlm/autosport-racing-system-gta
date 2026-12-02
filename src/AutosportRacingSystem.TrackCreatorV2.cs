@@ -35,6 +35,7 @@ namespace ARS
         List<CornerPoint> _v2Corners = new List<CornerPoint>();
         List<TrackPoint> _v2CornerPoints = new List<TrackPoint>();
         int _v2CornersNodes = -1;
+        string _v2ParitySignature = null;   // the table as the pass produced it, for the save-time proof
 
         // Stage 2 knobs (drive-tuned constants; ini KeySpecs once values settle).
         const float V2GrabRadius = 3f;        // metres, XY — click within this of an anchor grabs it
@@ -525,6 +526,7 @@ namespace ARS
             _v2Corners.Clear();
             _v2CornerPoints.Clear();
             _v2CornersNodes = -1;
+            _v2ParitySignature = null;
         }
 
         // The apex overlay's one entry (his spec 2026-12-02): full recomputation on every edit,
@@ -573,6 +575,7 @@ namespace ARS
 
                 _v2CornerPoints = result.TrackPoints;
                 _v2CornersNodes = result.NodeCount;
+                _v2ParitySignature = result.Signature;
                 // Log only when the table actually changes: this runs on every edit and
                 // LogImportance has no debug tier (Info/Error/Fatal/None). The parity list is
                 // creator-private, so ARS.CornersRevision — which describes ARS.Corners — is

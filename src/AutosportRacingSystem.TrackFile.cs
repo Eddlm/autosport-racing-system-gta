@@ -182,6 +182,7 @@ namespace ARS
             Log(LogImportance.Info, "V2 track saved: " + filename + " (" + _v2Anchors.Count + " anchors, " + _v2SpanCounts.Count + " spans, " + RouteNodes.Count + " nodes derived).");
 
             ReportV2ZConfidence(filename);
+            ReportV2ApexParity(ScriptsFolder + @"\Tracks\" + filename + ".xml");
 
             DisplayHelpTextTimed("Refreshing the track list...", 1000);
             FillKnownTracks(false);
@@ -230,6 +231,58 @@ namespace ARS
             if (delta > worst) { worst = delta; worstNode = i; }
             if (delta > 0.25f) over25++;
             if (delta > 0.5f) over50++;
+        }
+
+        // Save-time parity proof (the 0.9.1 gate): re-read the file that was just written, expand
+        // it with the loader's own ExpandAnchors, run the race's own pass on it, and compare the
+        // corner signature with the table the creator is showing. The bytes differ from the
+        // in-memory anchors on purpose (4-decimal save), so this is a real check, not a replay.
+        void ReportV2ApexParity(string path)
+        {
+            if (_v2CornersNodes < 0 || string.IsNullOrEmpty(_v2ParitySignature))
+            {
+                Log(LogImportance.Info, "V2 apex parity: skipped (no parity table).");
+                return;
+            }
+            if (DebugToggles[Options.ReverseRoute])
+            {
+                Log(LogImportance.Info, "V2 apex parity: skipped (ReverseRoute is on, so the raced route is not the drawn one).");
+                return;
+            }
+
+            try
+            {
+                XmlDocument saved = new XmlDocument();
+                saved.Load(path);
+                XmlNode root = saved.SelectSingleNode("Data");
+                XmlNodeList anchors = root == null ? null : root.SelectNodes("Route/Anchor");
+                if (anchors == null || anchors.Count == 0) return;
+
+                List<Vector3> positions;
+                List<float> widths;
+                if (!TrackLoader.ExpandRouteForStartInfo(anchors, out positions, out widths))
+                {
+                    Log(LogImportance.Info, "V2 apex parity: the saved file did not expand - skipped.");
+                    return;
+                }
+
+                TrackLoader.ApexPassResult loaded = TrackLoader.RunApexPassOnCopy(positions, widths, false);
+                if (loaded.Corners == null)
+                {
+                    Log(LogImportance.Info, "V2 apex parity: the loaded pass produced no table - skipped.");
+                    return;
+                }
+
+                bool match = loaded.Signature == _v2ParitySignature;
+                Log(LogImportance.Info, "V2 apex parity: " + (match ? "MATCH" : "MISMATCH") + " (" + loaded.NodeCount
+                    + " nodes, " + loaded.Corners.Count + " corners) - creator " + _v2CornersNodes + " nodes, "
+                    + _v2Corners.Count + " corners."
+                    + (match ? "" : "\n  creator " + _v2ParitySignature + "\n  loaded  " + loaded.Signature));
+            }
+            catch (Exception exception)
+            {
+                Log(LogImportance.Error, "V2 apex parity check failed: " + exception.Message);
+            }
         }
 
         static void AppendV2Number(XmlDocument document, XmlElement parent, string elementName, float value, int decimals)
