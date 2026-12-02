@@ -2221,9 +2221,9 @@ namespace ARS
                         string cornerSpeedLine = apexReader != null
                             ? "~n~" + apexReader.CornerSpeedOffsetFor(marked.Node).ToString("+0.0;-0.0;0", CultureInfo.InvariantCulture) + " m/s"
                             : string.Empty;
-                        bool apexCrestCapped = apexReader != null && apexReader.CrestCeilingAt(marked.Node) < ARS.CornerApexSpeedUncapped(marked, apexReader);
+                        bool apexCrestCapped = apexReader != null && CornerCrestCeiling(marked, apexReader) < ARS.CornerApexSpeedUncapped(marked, apexReader);
                         string crestLine = apexCrestCapped
-                            ? "~n~crest " + Math.Round(ARS.MpsToMph(apexReader.CrestCeilingAt(marked.Node))).ToString(CultureInfo.InvariantCulture) + " mph"
+                            ? "~n~crest " + Math.Round(ARS.MpsToMph(CornerCrestCeiling(marked, apexReader))).ToString(CultureInfo.InvariantCulture) + " mph"
                             : string.Empty;
                         DrawText(apexPos, "Apex #" + (apexIndex + 1) + "~n~"
                             + Math.Round(marked.DetectedRadius) + "r"
@@ -3240,14 +3240,45 @@ namespace ARS
             return 1f - Math.Min((1f - factor) * HillGripEffect, 0.9f);
         }
 
-        // The crest at the apex caps the corner's held speed: the unload lands exactly where the tyre needs its normal
-        // load most, so the apex is the one node that has to survive it.
+        public const int CornerCrestWindowNodes = 30;
+        public const float CrestNodeRouteRadiusMaxMeters = 500f;
+
+        public static float CornerWorstCrestRadius(CornerPoint corner)
+        {
+            if (corner.WorstCrestRadiusM != -1f) return corner.WorstCrestRadiusM;
+            int count = TrackPoints.Count;
+            float worst = 0f;
+            if (count > 0 && corner.Node >= 0 && corner.Node < count)
+            {
+                for (int offset = -CornerCrestWindowNodes; offset <= CornerCrestWindowNodes; offset++)
+                {
+                    int index = (corner.Node + offset) % count;
+                    if (index < 0) index += count;
+                    if (TrackPoints[index].SweepCurveRadius > CrestNodeRouteRadiusMaxMeters) continue;
+                    float radius = TrackPoints[index].CrestDipRadius;
+                    if (radius > 0f && (worst == 0f || radius < worst)) worst = radius;
+                }
+            }
+            corner.WorstCrestRadiusM = worst;
+            return worst;
+        }
+
+        public static float CornerCrestCeiling(CornerPoint corner, Racer r)
+        {
+            if (!TrackSpeed.CrestGate) return 999f;
+            float worst = CornerWorstCrestRadius(corner);
+            if (worst <= 0f) return 999f;
+            return (float)Math.Sqrt(MaxCrestLift * r.Handling.Gravity * worst);
+        }
+
+        // The crest caps the corner's held speed: the unload lands where the tyre needs its normal
+        // load most, so the sharpest crest within the window around the apex must survive it.
         public static float CornerApexSpeed(CornerPoint c, Racer r)
         {
             if (r == null) return AiConstants.MaxIntendedSpeedMps;
 
             float apexSpeed = CornerApexSpeedUncapped(c, r);
-            float crestCeiling = r.CrestCeilingAt(c.Node);
+            float crestCeiling = CornerCrestCeiling(c, r);
             if (crestCeiling >= apexSpeed) return apexSpeed;
             return Math.Max(crestCeiling, AiConstants.MinIntendedSpeedMps);
         }

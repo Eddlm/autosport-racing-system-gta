@@ -2903,6 +2903,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (region < 0) return 999f;
 
             CrestRegion crest = ARS.CrestRegions[region];
+            if (ARS.TrackPoints[crest.PeakNode].SweepCurveRadius > ARS.CrestNodeRouteRadiusMaxMeters) return 999f;
             crestNode = crest.PeakNode;
             return CrestCeilingAt(crestNode);
         }

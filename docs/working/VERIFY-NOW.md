@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2246** (`82d639e979d1d12a`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2251** (`d43713741e5c65d0`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -25,6 +25,8 @@ around the ideal — a pass arriving within it holds (`factor X holds`). The cod
 `0.5 × fullBrakeDecel × 0.3 s` band the reference doc described, so this is the band's first shipped form.
 
 Follow-up, same sitting (2245; 2246 = stray `;;` swept, same behaviour): the brake notify's red now fires only above the band's hot edge (delta > ideal + grace = +1.5 m/s), derived as `BrakeRampIdealDeltaMps + BrakeGraceBandMps`; under-aim arrivals stay white. Corner-speed colours unchanged (his call).
+
+Follow-up, same sitting (2248; 2249 adds the CrestGate bench-switch gate): the corner crest cap is now the WORST crest in ±30 nodes of the apex, not just the apex node itself — one scan per corner per track load (cached on the corner object as worst radius; ceiling derived per car from Handling.Gravity), applied in CornerApexSpeed after the learned offset. The crest readout in the apex overlay uses the same helper; the crest lookahead marker now prints the peak node's route (sweep) radius under the crest radius (2250). From 2251 both crest caps ignore crests whose node route radius exceeds 500 m (`CrestNodeRouteRadiusMaxMeters`), and the lookahead marker hides those crests too.
 
 Pass condition: on a figureight re-run with both notifies on — brake factors move in ≤ 0.25 jumps, `step capped`
 only prints past a +3.5 / −1.5 m/s miss, and a pass arriving within ±0.5 of the +1.0 aim announces `holds` instead of

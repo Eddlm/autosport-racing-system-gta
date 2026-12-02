@@ -213,11 +213,12 @@ namespace ARS
             CrestRegion crest = ARS.CrestRegions[region];
             int node = crest.PeakNode;
             if (node < 0 || node >= count) return;
+            if (trackPoints[node].SweepCurveRadius > ARS.CrestNodeRouteRadiusMaxMeters) return;
 
             Color markColor = racer.CrestIsBinding ? CrestLineColor : CrestIgnoredColor;
             DrawTrackCrossingLine(trackPoints, node, markColor);
             ARS.DrawText(trackPoints[node].Position + Vector3.WorldUp * 2.2f,
-                crest.Radius.ToString("0") + " m", markColor, 0.5f);
+                crest.Radius.ToString("0") + " m~n~route " + trackPoints[node].SweepCurveRadius.ToString("0") + " m", markColor, 0.5f);
         }
 
         public static void DrawRouteRadiusChecks(Racer racer, List<TrackPoint> trackPoints)

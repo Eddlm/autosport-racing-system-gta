@@ -394,6 +394,7 @@ namespace ARS
         public float WidestRadius = 0f;
 
         public float SurfaceGrip = 1f;
+        public float WorstCrestRadiusM = -1f;
 
         public float GetRadius() => ARS.TrackPoints[Node].GeneralCurveRadius;
         public float GetPreciseRadius() => ARS.TrackPoints[Node].PreciseCurveRadius;
