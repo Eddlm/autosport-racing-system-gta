@@ -843,7 +843,13 @@ namespace ARS
             }
             CornerPoint lineCorner = _laneHeldCorner;
 
-            float laneLimit = Math.Max(roadHalfWidthMetres - carHalfWidth - (IsWithinCorner(lineCorner) ? 0f : EdgeEmptySpaceMeters), 0f);
+            // The lane may not ask for an offset the road UNDER THE CAR cannot hold. `roadHalfWidthMetres`
+            // is read at the steer-reference point, 20-60 m ahead, so on a road that narrows (SoffShort
+            // runs 12 -> 9 -> 6 m) the ask was legal where it was aimed and a metre past the edge where
+            // the car actually was — the AI driving itself off its own road, which the corner-speed
+            // learner then booked as a corner taken too fast.
+            float laneWidthNow = Math.Min(roadHalfWidthMetres, CurrentTrackPoint.TrackHalfWidth);
+            float laneLimit = Math.Max(laneWidthNow - carHalfWidth - (IsWithinCorner(lineCorner) ? 0f : EdgeEmptySpaceMeters), 0f);
 
             int probeApexNode = lineCorner != null ? lineCorner.Node : -1;
             if (probeApexNode != _probeApexNode)
