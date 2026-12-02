@@ -507,6 +507,10 @@ must compute from bit-identical inputs for a MISMATCH to mean divergence. The sa
 never wrong: racing loads the 5-bump table (the real one); it was the previewed overlay and the
 proof that disagreed.
 
+**Companion:** the format's own question — whether V2 saves as JSON while V1 stays XML — is
+written up separately in `TRACK-FORMAT-JSON-V2.md` (proposal only, nothing built, three open
+questions for him). Read it there rather than growing this file.
+
 ## Discipline
 
 Every landed item updates its status line here in the same pass; every claim about

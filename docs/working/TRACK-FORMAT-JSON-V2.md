@@ -1,0 +1,112 @@
+# V2 tracks as JSON — proposal, nothing built
+
+**Status:** PROPOSAL. His instruction 2026-12-02: "lets not act on it, we discuss, we plan, we
+write down how it could go." No code exists for anything on this page. The V3 XML format is what
+ships today (build 2211), and V3 XML is what the verification lines below were measured on.
+
+**Decision in one line:** V1 stays XML forever; V2 saves as JSON under the **same data model and
+the same version counter**; the XML reader stays, and no existing file migrates.
+
+## Why bother (measured on his own track, not estimated)
+
+| file | XML | JSON compact |
+|---|---|---|
+| `Height` (V3, 20 anchors, 720 nodes) | 7,993 B | **5,202 B** (−35 %) |
+| `Around Grapeseed 2` (V1, 4,200 points) | 473,485 B | 183,578 B (−61 %, *not* migrated) |
+
+The heights array costs the same either way (3,599 B as an XML text node, 3,601 B as a JSON int
+array). All of the saving is per-record tag overhead, which is why the gain scales with record
+count: 35 % at 21 records, 61 % at 4,200. The second benefit is not size at all: any language,
+any browser, and a JSON Schema can describe the format instead of prose in a plan doc.
+
+## The format (V3 model, JSON container)
+
+```json
+{
+  "format": "ars.track",
+  "version": 3,
+  "name": "Height",
+  "tags": ["East Joshua Road", "SandyShores"],
+  "anchors": [
+    {"x": 2216.9238, "y": 3809.9553, "z": 41.2345, "dx": -0.708356, "dy": -0.705856, "dz": 0, "w": 5}
+  ],
+  "heights_cm": [4112, 4110, 4111],
+  "trackside": {"model": "prop_mp_cone_01", "frequency": 10, "flares": false},
+  "objects": [{"model": 282940568, "x": 0, "y": 0, "z": 0, "rx": 0, "ry": 0, "rz": 0,
+               "dynamic": true, "texture": 0}]
+}
+```
+
+- **`version` counts the DATA MODEL, not the syntax.** 1 = implicit (V1 points), 2 = anchors,
+  3 = anchors + stored heights. JSON starts at 3, so the same number means the same model in
+  either container, and the existing `IsExpandableVersion` law keeps working untouched.
+- **`format`** is a self-check for external tools, not a gate.
+- **Heights stay integer centimetres**, now a real array: its length replaces `@Count`, and
+  `@Pitch` becomes derivable (it is informational anyway).
+- **Booleans and numbers are native** — `IsDynamic` stops being the string "True".
+- The heights array is the one place a pretty-printer would hurt: the writer stays compact, and
+  only a tool prettifies.
+
+## The three wiring points (this is the whole blast radius)
+
+1. **`TrackRepository.Load`** (returning `XmlDocument` today) gains a dispatch by extension:
+   `.json` → parse → **build the equivalent XmlDocument in memory**. Everything downstream —
+   `LoadTrack`, `SpawnStartGateFlares`, `ReadFlareColor`, `ComputeTrackStartInfo` — keeps working
+   with no change at all.
+2. **`SaveRouteV2`** writes JSON instead of XML. The heights array, the lattice-matches-anchors
+   guard and the centimetre quantisation are already there and do not move.
+3. **The folder scan** lists `*.json` beside `*.xml`.
+
+## The honest smell, written down so it is not discovered later as an accident
+
+The adapter means JSON is translated into a DOM the rest of the code already speaks. That is a
+**syntax shim, not an architecture**. The clean alternative — parse both syntaxes into one
+`TrackFileModel` and have every reader take the model — is roughly ten times the work, because
+four functions read XPath today, and it is not worth doing in the same breath as 0.9.1. If the
+format keeps growing (more per-anchor fields, per-object data, vehicle overrides), the model
+becomes the right call and this shim becomes the thing to retire.
+
+## What does NOT change
+
+- No migration. V2 XML (version 2 and 3) keeps loading exactly as it does today; new saves are
+  JSON. Both containers are readable indefinitely.
+- The heights count guard, the chord fallback, the centimetre grid and the save-time parity
+  proof are untouched by the syntax.
+- The V1 XML path is untouched, forever.
+- `Version="2"`-era files keep logging `V2 heights: none stored (Version 2)`.
+
+## Costs and risks
+
+| risk | what it would look like | mitigation |
+|---|---|---|
+| two parsers drift | this already happened once: `TrackRepository` carried its own `!= "2"` check and refused every V3 track until build 2211 | ONE dispatch point, ONE `IsExpandableVersion`, and the adapter guarantees downstream sees a single shape |
+| duplicate names | `Height.xml` and `Height.json` both listed in the menu | prefer `.json` and log the choice; save already appends a timestamp on a name clash |
+| hand-editing | JSON is stricter — a stray comma or a missing quote fails the load | the loader must fail naming file and line, never skip silently |
+| serializer rigidity | `DataContractJsonSerializer` dictates the emitted shape | writer is hand-rolled (compact, byte-stable); the serializer only READS |
+| folder scan | the menu lists `.json` | one listing, two extensions |
+
+**Dependency position (settled in discussion):** no third-party DLL. .NET Framework 4.8 carries
+`DataContractJsonSerializer` in the GAC — a csproj reference, no file deployed — so the payload
+stays `ARS.dll` + `LemonUI.SHVDN2.dll`. Newtonsoft is rejected on the grounds that `Scripts\`
+already hosts three third-party DLLs and a version clash there breaks someone else's mod.
+
+## Implementation order, when he says go
+
+1. Writer + adapter + folder scan, all behind the existing version law. Build.
+2. **Offline round-trip before any drive**: XML V3 → JSON → read back → identical lattice,
+   identical heights, identical crest and bump field. Extend `tools/v2roundtrip` or add
+   `tools/trackjson`; the assertion is the one the log already prints (nodes, crest nodes,
+   tightest radius, lips).
+3. His save of a new track, then reload: expect `V2 heights: N stored node heights applied` with
+   N equal to the node count, `Z confidence 0.00 m`, and `apex parity: MATCH`.
+4. The Schema file (`docs/schema/ars-track-v3.schema.json`, JSON Schema draft-07) for external
+   tools. The game never reads it; it exists so a tool author, or a future me, reads one
+   authoritative description instead of this prose.
+
+## Open questions for him
+
+1. **One version counter for both containers** (recommended — version 3 means the same model
+   whichever syntax carries it), or a separate JSON counter?
+2. **New saves only** (recommended — zero migration), or also convert the eight existing V2 XML
+   files?
+3. **A name present as both `.xml` and `.json`**: prefer JSON, or list both as two tracks?
