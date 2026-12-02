@@ -87,6 +87,9 @@ The creator now runs the race's own apex pass on a parity lattice, so what you s
 what racing will compute. Build 0.9.0.2196 and later.
 
 **While drafting**
+- **Width ribbon (new, 0.9.0.2197)**: two cool-blue edge lines offset by the authored
+  half width, with a cross-bar and two dots every ~10 nodes. Culled to 120 m — it is a
+  close-up read. This is the V1 editor's ladder idiom, which the V2 preview never had.
 - Nothing appears until the draft is long enough for the loader's own geometry law
   (an open draft shows no corners under ~50 nodes; a circuit needs its ring closed).
   That is the loader's rule kept deliberately, not a bug.

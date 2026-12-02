@@ -142,6 +142,7 @@ namespace ARS
 
             DrawV2Anchors();
             DrawV2RouteSpine();
+            DrawV2WidthRibbon();
             DrawV2ApexOverlay();
 
             if (_v2CircuitClosed)
@@ -385,6 +386,7 @@ namespace ARS
 
             DrawV2Anchors();
             DrawV2RouteSpine();
+            DrawV2WidthRibbon();
             DrawV2ApexOverlay();
             if (k >= 1) DrawV2SpanPreview2(spanA, _v2SpanNodes, _v2Anchors[k - 1], _v2Anchors[k], okA);
             if (k + 1 < _v2Anchors.Count) DrawV2SpanPreview2(spanB, _v2SpanNodesB, _v2Anchors[k], _v2Anchors[k + 1], okB);
@@ -799,17 +801,79 @@ namespace ARS
         }
 
         // The author's handles: one marker per anchor plus a 3 m needle for its frozen
-        // direction — the lattice nodes stay blue, anchors are orange. Cost grows with
-        // anchor count; if it ever shows, cull by camera distance (draft routes are short).
+        // direction — the lattice nodes stay white, anchors are orange. Culled to the draw
+        // range, the dragged anchor excepted.
         void DrawV2Anchors()
         {
+            Vector3 cam = GameplayCamera.Position;
             for (int k = 0; k < _v2Anchors.Count; k++)
             {
                 bool held = k == _v2DragAnchor;
                 Vector3 a = _v2Anchors[k] + new Vector3(0, 0, 0.5f);
+                if (!held && a.DistanceTo(cam) > V2ViewRangeMeters) continue;   // the held one is always shown
                 World.DrawMarker(MarkerType.DebugSphere, a, Vector3.Zero, Vector3.Zero, new Vector3(0.4f, 0.4f, 0.4f), held ? Color.Red : Color.Orange);
                 DrawLine(a, a + _v2AnchorDirs[k] * 3f, held ? Color.Red : Color.Orange);
             }
+        }
+
+        // WIDTH — the authored fact the preview never showed (his catch 2026-12-02: the apexes
+        // arrived, the road's width did not). Same idiom as the V1 editor's ladder, kept because
+        // it reads at a glance: two edge lines offset by the node's half width, plus a cross-bar
+        // and two dots every few nodes. Cool blue, so it can never be mistaken for the white
+        // spine, the yellow draft span, the orange anchors or the magenta corner grade.
+        // Culled closer than the spine: this is two lines per node, and width is a close-up read.
+        const float V2WidthRangeMeters = 120f;
+        const int V2WidthBarStride = 10;
+        static readonly Color V2WidthColor = Color.FromArgb(170, 80, 170, 255);
+
+        void DrawV2WidthRibbon()
+        {
+            int count = RouteNodes.Count;
+            if (count < 2) return;
+
+            Vector3 cam = GameplayCamera.Position;
+            Vector3 lift = new Vector3(0, 0, 0.15f);
+
+            for (int i = 0; i + 1 < count; i++)
+            {
+                Vector3 a = RouteNodes[i];
+                Vector3 b = RouteNodes[i + 1];
+                if (a.DistanceTo(cam) > V2WidthRangeMeters && b.DistanceTo(cam) > V2WidthRangeMeters) continue;
+
+                Vector3 leftA = V2LeftOf(i) * V2HalfWidthAt(i);
+                Vector3 leftB = V2LeftOf(i + 1) * V2HalfWidthAt(i + 1);
+                DrawLine(a + leftA + lift, b + leftB + lift, V2WidthColor);
+                DrawLine(a - leftA + lift, b - leftB + lift, V2WidthColor);
+
+                if (i % V2WidthBarStride == 0)
+                {
+                    Vector3 l = a + leftA + lift;
+                    Vector3 r = a - leftA + lift;
+                    DrawLine(l, r, V2WidthColor);
+                    World.DrawMarker(MarkerType.DebugSphere, l, Vector3.Zero, Vector3.Zero, new Vector3(0.15f, 0.15f, 0.15f), V2WidthColor);
+                    World.DrawMarker(MarkerType.DebugSphere, r, Vector3.Zero, Vector3.Zero, new Vector3(0.15f, 0.15f, 0.15f), V2WidthColor);
+                }
+            }
+        }
+
+        float V2HalfWidthAt(int node)
+        {
+            float width;
+            return NodeHalfWidths.TryGetValue(node, out width) ? width : _pathHalfWidthMetres;
+        }
+
+        // Horizontal left of the lattice, taken from the node's neighbours: a one-sided
+        // difference flips sides at a span join, which would fold the ribbon onto itself.
+        Vector3 V2LeftOf(int node)
+        {
+            int count = RouteNodes.Count;
+            if (count < 2) return Vector3.Zero;
+            int before = node > 0 ? node - 1 : count - 1;
+            int after = node + 1 < count ? node + 1 : 0;
+            Vector3 dir = RouteNodes[after] - RouteNodes[before];
+            dir.Z = 0f;
+            if (dir.LengthSquared() < 0.0001f) return Vector3.Zero;
+            return Vector3.Cross(Vector3.WorldUp, dir.Normalized);
         }
 
         // The whole-route overview: a white line through every committed node (global
@@ -827,7 +891,7 @@ namespace ARS
                 DrawLine(a + new Vector3(0, 0, 0.2f), b + new Vector3(0, 0, 0.2f), Color.White);
             }
 
-            for (int i = 0; i < RouteNodes.Count; i++)
+            for (int i = 0; i < RouteNodes.Count; i += 2)   // every other node: pitch stays readable, half the markers
             {
                 Vector3 n = RouteNodes[i] + new Vector3(0, 0, 0.2f);
                 if (n.DistanceTo(cam) > V2SpineRangeMeters) continue;
