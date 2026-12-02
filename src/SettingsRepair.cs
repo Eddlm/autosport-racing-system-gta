@@ -175,7 +175,6 @@ namespace ARS
             development.Specs.Add(new KeySpec("LaneErrorTelemetry", "False", Kind.Bool));
 development.Specs.Add(new KeySpec("SteerTrace", "False", Kind.Bool));
             development.Specs.Add(new KeySpec("SlipFromMemory", "False", Kind.Bool));
-            development.Specs.Add(new KeySpec("ShapeAngleScale", "0.75", Kind.Number, ARS.LaneShapeStepValues));
             files.Add(development);
 
             FileSpec debug = Owned("Menu-Debug.ini");

@@ -1,14 +1,35 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2143** (`51957b0a025de1d5`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2246** (`82d639e979d1d12a`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
-**Section P is closed** (all eighteen verified). Open ledger measured 2026-11-28: **19 prose sections** (route-speed era onward, pass conditions in prose) and **86 pipe-rows** (AB back to AF).
+**Section P is closed** (all eighteen verified). Open ledger measured 2026-12-02: **20 prose sections** (route-speed era onward, pass conditions in prose; 19 + AZ) and **86 pipe-rows** (AB back to AF, script recount after AZ).
 Everything answered or disposed of sits in **Answered** at the bottom, out of the way, kept for provenance. The detail of the 30-10 hunt
 stays in `docs/audit/410-hunt-2026-10-30.md`.
 
 ---
+
+## AZ · 2026-12-02 (2143 → 2246) — the learners open up: divisor halved, steps widened, the stored clamp gone
+
+His order, four numbers, one build: **brake** — the error divisor 20 → 10 (a 10 m/s miss at the ramp point is now a full
+notch) and the per-pass step cap 0.1 → 0.25 (binding begins past a +3.0 / −2.0 m/s miss); **corner speed** — the per-pass
+step cap 2 → 10 m/s, and the stored ±10 m/s range clamp DELETED: `CornerSpeedLearnLimitMps` is gone and the offset is
+unbounded — the step cap is the only bound on how far a corner can walk. Synced in the same pass: the step-limit comment's
+binding numbers, the menu tooltip («Leaving the road pays 10 m/s flat»), FEATURES.md's two learner paragraphs (the brake
+one still said «one fiftieth of the miss», the corner-speed one still described the dead 2147 slide gates), and
+corner-speed-learning.md (the step numbers, the range bullet rewritten — there is no stored limit to bound separately).
+
+Follow-up, same sitting (2244): brake ideal 0.5 → 1.0 m/s over target, and the grace band landed as a flat ±0.5 m/s
+around the ideal — a pass arriving within it holds (`factor X holds`). The code never carried the derived
+`0.5 × fullBrakeDecel × 0.3 s` band the reference doc described, so this is the band's first shipped form.
+
+Follow-up, same sitting (2245; 2246 = stray `;;` swept, same behaviour): the brake notify's red now fires only above the band's hot edge (delta > ideal + grace = +1.5 m/s), derived as `BrakeRampIdealDeltaMps + BrakeGraceBandMps`; under-aim arrivals stay white. Corner-speed colours unchanged (his call).
+
+Pass condition: on a figureight re-run with both notifies on — brake factors move in ≤ 0.25 jumps, `step capped`
+only prints past a +3.5 / −1.5 m/s miss, and a pass arriving within ±0.5 of the +1.0 aim announces `holds` instead of
+a step; corner-speed verdicts move in up to 10 m/s jumps and a wide pass now pays
+−10 flat with nothing below it, so watch a corner that keeps leaving the road walk its offset down without a floor.
 
 ## AY · 2026-11-28 (2146 → 2147) — the verdict goes clearance-only: the road is the referee
 

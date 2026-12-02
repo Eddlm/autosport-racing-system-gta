@@ -151,7 +151,6 @@ namespace ARS
         public const float LaneInsideSign = -1f;
         public static float InsideSign(float cornerAngle) { return LaneInsideSign * Math.Sign(cornerAngle); }
         public const bool AbsoluteLaneEnabled = true;
-        public static readonly string[] LaneShapeStepValues = { "0.50", "0.55", "0.60", "0.65", "0.70", "0.75", "0.80", "0.85", "0.90", "0.95", "1.00" };
 
         public static bool RouteRadiusFar = false;
         public static float SlidRadiusLeadSeconds = 1f;
@@ -972,7 +971,7 @@ namespace ARS
             HookListTextPicker(routeOffsetItem);
 
             string brakeRampIdeal = Racer.BrakeRampIdealDeltaMps.ToString("0.0", CultureInfo.InvariantCulture);
-            NativeCheckboxItem brakeLearningItem = new NativeCheckboxItem("Brake Ramp Analysis", "Adjusts each braking corner's brake factor toward " + brakeRampIdeal + " m/s over the target at the fixed ramp point: more over lowers it, less or under raises it. One pass per corner, clamped to 0.33–1.30.", BrakeLearning);
+            NativeCheckboxItem brakeLearningItem = new NativeCheckboxItem("Brake Ramp Analysis", "Adjusts each braking corner's brake factor toward " + brakeRampIdeal + " m/s over the target at the fixed ramp point: more over lowers it, less or under raises it, and a pass within half a m/s of the aim holds. One pass per corner, clamped to 0.33–1.30.", BrakeLearning);
             brakeLearningItem.CheckboxChanged += (sender, args) =>
             {
                 BrakeLearning = brakeLearningItem.Checked;
@@ -980,7 +979,7 @@ namespace ARS
             };
             rivalPaceMenu.Add(brakeLearningItem);
 
-            NativeCheckboxItem cornerSpeedLearningItem = new NativeCheckboxItem("Corner Speed Learning", "Each corner learns how much speed rivals dare to carry through it: the learned number is an offset in m/s on the corner's target, starting at the Corner Speed Offset setting. Past the apex, the pass keeps the least clearance between the car's outer side and that corner's outer road edge — how much road the car used is the whole verdict: more clearance raises the offset, less lowers it, at 0.5 m/s per metre, and closing within a metre of the edge holds. Leaving the road pays 2 m/s flat. Off stops the learning and leaves every corner on the seeded offset.", CornerSpeedLearning);
+            NativeCheckboxItem cornerSpeedLearningItem = new NativeCheckboxItem("Corner Speed Learning", "Each corner learns how much speed rivals dare to carry through it: the learned number is an offset in m/s on the corner's target, starting at the Corner Speed Offset setting. Past the apex, the pass keeps the least clearance between the car's outer side and that corner's outer road edge — how much road the car used is the whole verdict: more clearance raises the offset, less lowers it, at 0.5 m/s per metre, and closing within a metre of the edge holds. Leaving the road pays 10 m/s flat. Off stops the learning and leaves every corner on the seeded offset.", CornerSpeedLearning);
             cornerSpeedLearningItem.CheckboxChanged += (sender, args) =>
             {
                 CornerSpeedLearning = cornerSpeedLearningItem.Checked;
@@ -1393,21 +1392,6 @@ namespace ARS
             AddDebugCheckbox(developmentMenu, Options.ShowThrottleReason, "Show Throttle Reason",
                 "Centre of the screen, top: why the throttle is not at full, with the plan's own numbers, and the one line a second in the log.");
             AddDebugCheckbox(developmentMenu, Options.ShowSlideAngle, "Show Slide Angle", "The focus car's slide angle in the subtitle, averaged live over the last half second of frames: signed, the sign being which side the car is sliding to, and not filtered for the car's direction of turn.");
-
-            NativeListItem<string> shapeStepItem = new NativeListItem<string>("Apex Shape", "What the lane's crossing angle is multiplied by: that angle starts as the lane's own traverse over the corner radius, so a wide corner crosses shallow and a tight one sharply, and this factor scales the whole family. Changing it rebuilds the lane field for the loaded track.", ARS.LaneShapeStepValues);
-            shapeStepItem.ItemChanged += (sender, args) =>
-            {
-                if (args.Index < 0 || args.Index >= ARS.LaneShapeStepValues.Length) return;
-                float step;
-                if (!float.TryParse(ARS.LaneShapeStepValues[args.Index], NumberStyles.Float, CultureInfo.InvariantCulture, out step)) return;
-                TrackLoader.LaneShapeAngleScale = step;
-                DevelopmentMenuStore.Set("ShapeAngleScale", step);
-                TrackLoader.RebuildLaneField();
-                Log(LogImportance.Info, "Apex shape " + step.ToString("0.00", CultureInfo.InvariantCulture) + " - lane field rebuilt.");
-            };
-            shapeStepItem.SelectedIndex = Math.Max(0, Array.IndexOf(ARS.LaneShapeStepValues, TrackLoader.LaneShapeAngleScale.ToString("0.##", CultureInfo.InvariantCulture)));
-            developmentMenu.Add(shapeStepItem);
-            HookListTextPicker(shapeStepItem);
 
             AddSub(_arsMenu, _raceMenu);
             AddSub(_arsMenu, rivalsMenu);
@@ -3781,7 +3765,6 @@ namespace ARS
             ARS.LaneErrorTelemetry = DevelopmentMenuStore.GetBool("LaneErrorTelemetry", ARS.LaneErrorTelemetry);
             SteerTrace = DevelopmentMenuStore.GetBool("SteerTrace", SteerTrace);
             SlipFromMemory = DevelopmentMenuStore.GetBool("SlipFromMemory", SlipFromMemory);
-            TrackLoader.LaneShapeAngleScale = DevelopmentMenuStore.GetFloat("ShapeAngleScale", TrackLoader.LaneShapeAngleScale);
             GsLaneThrottleFloor = SettingsMenuStore.GetBool("GsLaneThrottleFloor", GsLaneThrottleFloor);
             RouteRadiusFar = SettingsMenuStore.GetBool("RouteRadiusFar", RouteRadiusFar);
             SlidRadiusLeadSeconds = SettingsMenuStore.GetFloat("SlidRadiusLeadSeconds", SlidRadiusLeadSeconds);
