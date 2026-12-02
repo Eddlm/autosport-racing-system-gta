@@ -1,8 +1,11 @@
-# V2 tracks as JSON — proposal, nothing built
+# V2 tracks as JSON — parked possibility, nothing built, nothing scheduled
 
-**Status:** PROPOSAL. His instruction 2026-12-02: "lets not act on it, we discuss, we plan, we
-write down how it could go." No code exists for anything on this page. The V3 XML format is what
-ships today (build 2211), and V3 XML is what the verification lines below were measured on.
+**Status:** PARKED AS A POSSIBILITY. Notes only — no code, no branch, no schedule. His
+instructions, both 2026-12-02: «lets not act on it, we discuss, we plan, we write down how it
+could go», then «no code today, we only discuss and note down for the future of a possible json
+implementation». Nothing on this page exists as code, and nothing here is a commitment. V3 XML is
+what ships (build 2211) and it was driven and confirmed unchanged on his track `Height` the same
+day — the container is a size-and-tooling question, never a behaviour one.
 
 **Decision in one line:** V1 stays XML forever; V2 saves as JSON under the **same data model and
 the same version counter**; the XML reader stays, and no existing file migrates.
@@ -90,6 +93,24 @@ becomes the right call and this shim becomes the thing to retire.
 stays `ARS.dll` + `LemonUI.SHVDN2.dll`. Newtonsoft is rejected on the grounds that `Scripts\`
 already hosts three third-party DLLs and a version clash there breaks someone else's mod.
 
+## When it would earn its keep — and when it would not
+
+The container buys bytes and tooling, not behaviour: the same day the drive on `Height` confirmed
+the V3 contents working with no felt change, which is the useful half of the result — the format's
+contents are independent of how the file is spelled.
+
+Worth picking up when one of these becomes true:
+
+- **An external tool must read or write tracks.** A schema beats prose; today the format is
+  described in a plan doc and parsed by one C# reader.
+- **File size starts to matter for a real reason** (sharing tracks, a large library, a tool over
+  HTTP). V1-class files go 473,485 → 183,578 B; V3-class go 7,993 → 5,202 B.
+- **Per-anchor or per-object fields grow** enough that tag overhead dominates the file again.
+
+Not worth doing on its own account: the change carries no new model information, the version
+counter already expresses the real change (3), and the adapter below is a shim that a future
+`TrackFileModel` would retire — so doing it "while we are in the area" buys a debt, not a feature.
+
 ## Implementation order, when he says go
 
 1. Writer + adapter + folder scan, all behind the existing version law. Build.
@@ -103,7 +124,10 @@ already hosts three third-party DLLs and a version clash there breaks someone el
    tools. The game never reads it; it exists so a tool author, or a future me, reads one
    authoritative description instead of this prose.
 
-## Open questions for him
+## Open questions — unanswered, and they only need answers at pickup
+
+None of these blocks anything today; they are recorded so the decision is not re-derived from
+scratch if the work is ever picked up. My recommendation stands on each.
 
 1. **One version counter for both containers** (recommended — version 3 means the same model
    whichever syntax carries it), or a separate JSON counter?

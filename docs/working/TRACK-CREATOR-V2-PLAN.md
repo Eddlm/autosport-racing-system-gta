@@ -507,9 +507,19 @@ must compute from bit-identical inputs for a MISMATCH to mean divergence. The sa
 never wrong: racing loads the 5-bump table (the real one); it was the previewed overlay and the
 proof that disagreed.
 
+**DRIVEN — his verdict, 2026-12-02: no change at the wheel.** His words: «It worked fine, as if
+nothing under the hood changed, which I think is a good sign.» Read it exactly rather than as
+"identical": the two laws disagree hard on that same file (113 crest nodes on the chord against
+257 from the stored ground, max |dZ| 0.91 m), so what he drove was not the old field — it was a
+fuller field whose extra crests do not bind on `Height`. That is the wanted outcome at both ends
+(correct input, unchanged racing line), but it does not yet prove the feature where it matters:
+the discriminating route is one with a TIGHT, MID-SPAN crest, because that is the crest the chord
+deleted and the only one the cap law acts on. Named here so a future drive is aimed rather than
+lucky; nothing is owed on it.
+
 **Companion:** the format's own question — whether V2 saves as JSON while V1 stays XML — is
-written up separately in `TRACK-FORMAT-JSON-V2.md` (proposal only, nothing built, three open
-questions for him). Read it there rather than growing this file.
+written up separately in `TRACK-FORMAT-JSON-V2.md` (PARKED as a possibility on his 2026-12-02
+instruction: notes only, no code, no schedule). Read it there rather than growing this file.
 
 ## Discipline
 
