@@ -521,6 +521,41 @@ lucky; nothing is owed on it.
 written up separately in `TRACK-FORMAT-JSON-V2.md` (PARKED as a possibility on his 2026-12-02
 instruction: notes only, no code, no schedule). Read it there rather than growing this file.
 
+## The lane entry law, and the exit half on hold (2026-12-02, build 2217)
+
+Shipped: `BuildLaneField` sizes the entry by DISTANCE, not by node count —
+`runIn = clamp(1.2·R, one track width, six half widths)`, stopping at the previous apex — and
+writes ONE smoothstep of that distance (`Racer.ProtoEntryShare(t, 0f)`): +1 at the apex, −1 at the
+outer edge, or +1 → 0 where `ApexAllowsOutsideApproach` refuses the outside. The forward (exit)
+pass and the cubic-plus-constant-arc geometry are gone, along with ~90 lines.
+
+**Why 1.2 radii.** L/R is not merely a ratio, it is the angle the road turns during the prep, in
+radians. A fixed metre gate gave a hairpin 2.4 radii (134° of road) and a sweeper 1.2 (69°), and he
+reported exactly that imbalance on FigureightV2: apex 725 (R 13, L/R 2.34) "bad", apex 2126 (R 15,
+2.41) "misshapen", apex 226 (R 30, 1.20) "decent". Holding L/R makes every corner one manoeuvre.
+
+His verdict on 2217: «Works BUT remember the half we didn't care about? The end tail.» The entry
+law is accepted; the exit is the open half, **on hold by his instruction.**
+
+**The exit, designed and not built.** It is the same function run forward, but its far end must
+land on whatever the NEXT entry starts at: `X = −inside_next / inside`, which yields −1 (finish
+on the other side) for a same-handed pair and +1 (stay put) for an opposite-handed one — because
+the inside of one corner is the outside of the next. Length is compressed to end exactly at the
+next shaped start, so the two regions hand over at a matched value. The blend is one line:
+`share = 1 + (X − 1)·(1 − ProtoEntryShare(t)) / 2`.
+
+Blocked not on maths but on the reader: `Racer.cs:830` releases the held corner the instant the
+car passes the **apex** (`HasPassedApex(previousLaneCorner.Node)`), and `following` requires
+`SignedMetresToNode(apex) > 0`, so a written exit would be drawn and ignored — the exact state
+before 2217. The fix is the documented rule (release on the shaped end, reusing `HasPassedApex`
+against `LaneShapeExit`), but it moves adoption of the next corner later by the exit length, and
+that is the change that can yank a line out mid-corner. That risk is why it waits.
+
+Dead since 2217, to be deleted in a cleanup pass once the law is settled:
+`LaneFieldRampMinNodes`, `LaneFieldRampMaxNodes`, `LaneShapeApexHoldNodes`, `LaneShapeMinExitNodes`,
+`LaneSmoothStep`, and the development row that writes `LaneShapeAngleScale` — a knob that no longer
+reaches the builder and therefore looks alive while doing nothing.
+
 ## Discipline
 
 Every landed item updates its status line here in the same pass; every claim about
