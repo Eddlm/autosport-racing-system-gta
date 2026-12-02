@@ -2714,10 +2714,19 @@ const float RequirementLookaheadSeconds = 3.95f;
             // intended speed, and since rampdownSpd >= cornerArrival the guard below still
             // certifies it. `fallUnderRefusedNode` is the re-entry hysteresis the weaker
             // test needs: the fell-under exit would otherwise re-enter every tick.
+            // ...and the entry is bounded to the same window, because entering 500 m out arms the
+            // very refusal that disables the corner: at that range the envelope is enormous, so
+            // the fell-under test fires on the entry tick, and `_cornerFallUnderRefusedNode`
+            // outlives its cause until the apex is passed. The corner's authority therefore begins
+            // with its braking window, which is also early enough for steering (3 s at 115 mph is
+            // ~150 m).
+            float entryToApex = SignedMetresToNode(cornerSourceNode);
             if (!_cornerSpeedAuthority && rampdownSpd < 998f && cornerSourceNode >= 0
                 && cornerSourceNode != _cornerModeNode
                 && cornerSourceNode != _cornerFallUnderRefusedNode
-                && cornerArrival < ARS.GetForwardSpeed(Car))
+                && cornerArrival < ARS.GetForwardSpeed(Car)
+                && entryToApex >= 0f
+                && entryToApex <= ARS.GetForwardSpeed(Car) * ApexRampdownWindowSeconds)
                 EnterCornerMode(cornerSourceNode, cornerArrival, cornerTerm, routeTerm);
 
             _brakePlanActive = _cornerMode || (NextApexNode >= 0 && CornerRequiresBraking(NextApexNode));
@@ -2751,9 +2760,15 @@ const float RequirementLookaheadSeconds = 3.95f;
             // A CAP, never a takeover: a route term that is already lower still wins, so a crest,
             // dip or lane limit cannot be overridden by an envelope that knows only the corner.
             // While corner mode holds authority this is a no-op (the offer IS this number).
+            //
+            // It deliberately does NOT honour `_cornerFallUnderRefusedNode`. A refusal armed at
+            // long range — the grid start enters corner mode 500 m out, where the envelope reads
+            // 95 m/s against a car doing 16 — would otherwise disable braking for that apex for
+            // the whole approach, which is precisely the "first apex is never respected" report.
+            // A min against the route term cannot raise the offer, so honouring the refusal buys
+            // nothing; the entry gate below is what stops refusals being armed at all.
             _rampdownWindowBound = false;
-            if (!_cornerSpeedAuthority && rampdownSpd < 998f && cornerSourceNode >= 0
-                && cornerSourceNode != _cornerFallUnderRefusedNode)
+            if (!_cornerSpeedAuthority && rampdownSpd < 998f && cornerSourceNode >= 0)
             {
                 float toApex = SignedMetresToNode(cornerSourceNode);
                 if (toApex >= 0f && toApex <= ARS.GetForwardSpeed(Car) * ApexRampdownWindowSeconds

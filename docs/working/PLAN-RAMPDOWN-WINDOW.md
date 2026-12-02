@@ -58,10 +58,32 @@ about the corner — push the car *above* a route term that may be encoding a cr
 a lane limit. Taking the lower of the two is the only monotone-safe form of "the rampdown
 takes over". If a pure takeover is what he wants, it is one line, but it can raise speed.
 
-**The refused-apex guard (review finding, required).** The cap is skipped when
-`cornerSourceNode == _cornerFallUnderRefusedNode`. That exit released the envelope because
-the car was already far under it (a bad learner seed); re-imposing the same envelope would
-pull the car back up toward it and partly defeat the hysteresis.
+**The refused-apex guard: REMOVED (2026-12-02, field evidence).** The cap originally skipped
+`cornerSourceNode == _cornerFallUnderRefusedNode` on the pre-hook reviewer's advice. The log
+from his own track kills that: at the grid start every car enters corner mode ~523 m from
+apex 524 with the envelope reading 95 m/s against a car doing 16, the fell-under exit fires on
+the entry tick, and the refusal then blocks that apex until it is passed — so the cap was
+disabled for the whole approach to the first apex of every race. A min against the route term
+cannot raise the offer, so honouring the refusal buys nothing.
+
+**Instead the ENTRY is bounded to the same window** (`SignedMetresToNode(apex) ≤ speed × 3 s`):
+a corner cannot be entered from 500 m out, so the envelope is never enormous at entry, the
+fell-under test cannot fire on the entry tick, and no refusal is armed in the first place.
+3 s is still early enough for steering authority (~150 m at 115 mph).
+
+### Field evidence — track SoffShort, 2026-12-02, build 2199
+
+```
+3:49:30 mode Minty Hummer: pre route 140.1 corner 95.2 car 16.4 apex at 523.2 m
+3:49:30 mode Minty Hummer: ENTER corner #524, drinking 95.2 m/s, held 16.3 m/s
+3:49:30 mode Minty Hummer: EXIT to route (car fell well under the corner)
+3:49:42 Plan released apex 524 (apex passed)
+3:49:42 mode Minty Hummer: pre route 23.2 corner 85.2 car 51.5 apex at 339.8 m
+```
+
+The car passes apex 524 (R 18.3 m, 12.7 m/s) at 51.5 m/s — 115 mph through a 28 mph corner.
+The offer throughout the approach was `route 142.3` (R999 straight) with no `capped` marker:
+the latch was refused from 523 m out and the cap was skipped with it.
 
 **The term flip is load-bearing, not a readout trick** (post-hook finding). `ComposeBrakeCap`
 keys the brake-pedal cap on the term: `Route` → 0.33, `Corner` → 1.0. The cap therefore sets
