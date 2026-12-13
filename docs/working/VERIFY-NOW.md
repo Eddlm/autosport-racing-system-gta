@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2273** (`a3a76bfb5506f781`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2276** (`a57c23ed1bbc853d`; inside-entry proof of concept — was a3a76bfb5506f781 at 2273). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
