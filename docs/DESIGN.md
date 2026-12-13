@@ -634,6 +634,37 @@ target, and it is not there to be fast on its own — it is there so the lap the
 delivered on a tyre that is not behaving. A change that makes TCS alter the plan's speed has moved to the
 speed level and left this system's goal behind.
 
+## Gravity — one number, two meanings, and the rule that keeps them apart
+
+**The model (his framing, 2026-12-13).** A car's grip is not one number, and the car's entity can carry more gravity
+than standard — the off-road-abilities flag is modelled exactly that way: `Handling.Gravity` is 9.8, times 1.2 for a
+flagged car, and it is the only place that ratio is ever created. So the flag means *this car feels more gravity*, not
+*this car has stickier tyres*. 39 of the 41 fleet cars carry it, which is why every law below moves the whole grid at
+once rather than a subset.
+
+**The rule, and it is a units rule.** A G in this codebase is acceleration divided by **9.8** — every G-force readout,
+every threshold stated in Gs, both downforce figures. That gives two sentences that are easy to confuse and must never
+be:
+
+- A law shaped **μ·g** (cornering, braking, the slip ratio, the front-slip guard's available grip, grade braking) takes
+  the **car's** gravity, because that is the acceleration the tyre is actually being pressed with.
+- A conversion **from a G back into m/s²** takes **9.8**, because that is what the G was defined against. A G figure
+  measured at 9.8 does not become larger because the car feels heavier.
+
+**What follows from the model, and what does not.** Crest lift-off is `v²/r > g` for the g the car presses back with, so
+a flagged car legitimately gets a higher crest ceiling — that is the model working, not leaking. Slope handling, by
+contrast, is **g-independent**: available traction is `μ·g·cosθ` and the along-slope pull is `g·sinθ`, so the ratio that
+decides whether a car holds its line is `cosθ/sinθ` with g cancelled out. A 1.2g car pulls harder downhill and grips
+harder doing it; charging it a steeper pitch penalty on top was a double count. `HillGripFactorFromPitchAngle` is
+therefore a pure function of angle — no car, no gravity, nothing per-car about it.
+
+**Three sites are wrong under this rule and are corrected in this pass (2026-12-13):** the corner-requirement
+predictor multiplied a measured G by the car's gravity instead of 9.8, so flagged cars looked 20% stronger than they are;
+the hill-grip factor scaled its pitch by the gravity ratio, costing those cars 2.4 to 4.9 points of grip at 3-8 degrees;
+and two `GetHillGsLoss…` helpers had no callers at all. The G-versus-g rule above is the thing to read before adding any
+law touching gravity.
+
+
 ## The standing limit — theory reaches a guess, not the truth
 
 **The limit:** how hard this car can brake for this corner, today, is not derivable from the track. Every
