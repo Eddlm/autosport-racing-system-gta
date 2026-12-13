@@ -10,6 +10,25 @@ stays in `docs/audit/410-hunt-2026-10-30.md`.
 
 ---
 
+## BC · 2026-12-13 (2281–2290) — the pedals are smoothed, and nitrous fires alone
+
+His ruling: a car snapping its pedals is a torque step the physics cannot absorb, so the car is now fed
+the smoothed value rather than the raw demand. `VehicleMemory.SetThrottle`/`SetBrakes` take
+`AppliedThrottle`/`AppliedBrake`, which are the `SmoothFloat` values (rate 5/s) with a 4/s ceiling inside
+the smoother, frame independent; the old free-standing 6/s slew is gone and `PedalSlewMaxPerTick` (0.5)
+survives only as a hitch guard — do not delete it, a stalled frame would otherwise slam the pedal. Three
+gates judge the car's behaviour and read `AppliedBrake` so their verdict is the pedal actually held.
+Driven at 2287–2288: «VERY good first impressions… a Comet (rear engine, powerful) is acting more stable
+offroad just on this change», then «a tad slow» at rate 3, settling at rate 5 with the 4/s cap.
+
+Nitrous, same batch: the 500 m apex gate is deleted and the solo case is «no rival on the road», on his
+conclusion that a lone car should burn on a clear straight. Every refusal now names its gate at most once
+per two seconds (`AI nitrous declined: …`), which is how the real blocker was found: the brake gate read
+`AppliedBrake > 0f`, and a smoothed pedal's decay never reaches exactly zero, so it refused on every tick
+of every race — 48 of 52 refusals in one lap read «car is braking». The test is now
+`> NitrousBrakeEpsilon` (0.01) at `Racer.cs:3482`. **Confirmed by drive at 2290**: fires when alone, and
+appropriately. Pass condition for any future change here is the log line, not the absence of one.
+
 ## BB · 2026-12-13 (2278) — the guard only listens while the car is actually steering
 
 His ruling after the 2277 drive («works very nicely… no complaints»): a car moving across the road to reposition can
