@@ -439,7 +439,6 @@ namespace ARS
                 SnapV2BufferRange(_v2SpanNodesC, 1, spanC.NodeCount - 1);
             }
 
-            // checks: solvable, inside the node cap, and every affected span keeps the pitch floor
             bool ok = (!hasA || V2SpanOk(spanA)) && (!hasB || V2SpanOk(spanB)) && (!hasC || V2SpanOk(spanC));
             if (ok && hasA && V2ChordXY(_v2Anchors[k - 1], _v2Anchors[k]) < V2MinSpanMeters) ok = false;
             if (ok && hasB && V2ChordXY(_v2Anchors[k], _v2Anchors[k + 1]) < V2MinSpanMeters) ok = false;
