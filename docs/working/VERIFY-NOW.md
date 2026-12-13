@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2270** (`4720ad8749dc8b4f`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2271** (`54f123e5726f69c2`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -61,6 +61,12 @@ nearest speedpoint (node, wanted speed, metres), the slowest in the window, and 
 farthest (`node … is -554 m` on a 2269 fire line). Fill and drop now use signed metres; a passed feature
 is skipped wherever it sits; the check scans all ten.
 `finishSpender` still bypasses the road gate (unchanged, his call pending).
+
+Nitrous task closed (his «much better … more cautious and intelligent», 2270 driven). Old radius (800 m) and 8 s corner
+gates DELETED with their constants and `NitrousRouteRadius`. KEPT ON PURPOSE, his ruling — watch it: the rule compares a
+speedpoint's wanted speed with the car's speed NOW, not the speed it will carry on arrival, so a burn may fire just
+outside the 6 s of a gentle corner and end in a lift shortly after (seen once in the 2270 log: KURUMA lap 1, 74 mph,
+node 162 wanting 77 mph 52 m ahead). Closing it = compare against an estimated arrival speed; he declined for now.
 
 Follow-up, same sitting (2264): the lonely rule's half-top-speed condition is DELETED, and with it
 `NitrousLonelySpeedFraction` — the rule is now "no rival near, next apex over 500 m", so a long straight at speed is a

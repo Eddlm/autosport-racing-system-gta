@@ -509,10 +509,8 @@ namespace ARS
         const float PlayerNitrousPowerMultiplier = 1f;
         const float NitrousMaxSteerDegrees = 5f;
         const float NitrousMinThrottle = 0.9f;
-        const float NitrousMinRouteRadiusMeters = 800f;
         const int NitrousArmDelayMs = 6000;
         const int NitrousDurationMs = 3000;
-        const float NitrousCornerLookaheadSeconds = 8f;
         const float NitrousLonelyMinApexDistance = 500f;
         const float NitrousDefenseReachSeconds = 4f;
         const float NitrousNearbyRivalDistance = 80f;
@@ -531,8 +529,6 @@ namespace ARS
         // Filled on events, never per frame: a slot drops when the car passes its node, and one feature is
         // appended to take its place. Refilled whole when a learner step or a race reset moves a speed.
         const int NitrousWindowSlots = 10;
-        // Off returns to the radius gate and the 8 s corner gate that this window replaces. Delete them once verified.
-        const bool NitrousWindowEnabled = true;
         const float NitrousNoBrakeSeconds = 6f;       // any speedpoint reached this soon at the current speed blocks the burn
         readonly int[] _nitrousWindowNodes = new int[NitrousWindowSlots];
         readonly float[] _nitrousWindowSpeeds = new float[NitrousWindowSlots];
@@ -3381,24 +3377,7 @@ const float RequirementLookaheadSeconds = 3.95f;
 
             bool finishSpender = closestRival != null && closestRival.Distance <= NitrousNearbyRivalDistance
                 && RemainingRaceDistanceMeters() <= speed * (NitrousDurationMs / 1000f) + NitrousFinishExtraDistance;
-            if (!finishSpender)
-            {
-                if (NitrousWindowEnabled)
-                {
-                    if (!NitrousWindowClear()) return false;
-                }
-                else
-                {
-                    CornerPoint corner = _nextApexCorner;
-
-                    if (NitrousRouteRadius() <= NitrousMinRouteRadiusMeters) return false;
-                    int entranceNode = corner == null
-                        ? NextApexNode
-                        : (corner.StartNode >= 0 ? corner.StartNode : OffsetCornerNode(NextApexNode, -corner.EntranceNodes));
-
-                    if (SignedMetresToNode(entranceNode) / Math.Max(speed, 1f) < NitrousCornerLookaheadSeconds) return false;
-                }
-            }
+            if (!finishSpender && !NitrousWindowClear()) return false;
 
             bool rivalNearbyFaster = false;
             foreach (Rival r in Brain.Rivals)
@@ -4719,22 +4698,6 @@ const float RequirementLookaheadSeconds = 3.95f;
             nearNode = WrappedNode(carNode + start);
             midNode = tightestNode;
             farNode = WrappedNode(carNode + end);
-            return r;
-        }
-
-        float NitrousRouteRadius()
-        {
-            int count = ARS.TrackPoints.Count;
-            if (count < 10) return 999f;
-            float speed = Car.Velocity.Length();
-            int span = Math.Min(Math.Max((int)(speed * RouteRadiusSpanSeconds), 8), count - 1);
-            int carNode = CurrentTrackPoint.Node;
-            float r = 999f;
-            for (int offset = -span; offset <= span; offset++)
-            {
-                float radius = ARS.TrackPoints[WrappedNode(carNode + offset)].SweepCurveRadius;
-                if (radius < r) r = radius;
-            }
             return r;
         }
 
