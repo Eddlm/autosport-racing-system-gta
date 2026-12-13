@@ -529,13 +529,16 @@ namespace ARS
         // Filled on events, never per frame: a slot drops when the car passes its node, and one feature is
         // appended to take its place. Refilled whole when a learner step or a race reset moves a speed.
         const int NitrousWindowSlots = 10;
+        // A planned speed at or above this means the feature asks for no lift (999 is the plan's "no limit"),
+        // so it takes no slot.
+        const float NitrousWindowUnboundedMps = 900f;
         const float NitrousNoBrakeSeconds = 6f;       // any speedpoint reached this soon at the current speed blocks the burn
         readonly int[] _nitrousWindowNodes = new int[NitrousWindowSlots];
         readonly float[] _nitrousWindowSpeeds = new float[NitrousWindowSlots];
         int _nitrousWindowCount = 0;
         int _nitrousWindowCornerIndex = 0;    // next corner not yet placed in the window
         int _nitrousWindowCrestIndex = 0;     // next crest region not yet placed in the window
-        float _nitrousWindowTailMetres = -1f;    // signed metres to the last slot, -1 when empty
+        float _nitrousWindowTailMetres = -1f;   // signed metres to the last slot, -1 when the list is empty
         bool _nitrousWindowDirty = true;
 
         const ulong FullyChargeNitrousHash = 0x1A2BCC8C636F9226;
@@ -3358,6 +3361,9 @@ const float RequirementLookaheadSeconds = 3.95f;
             return target == null || target.ActiveManeuver.Type != type;
         }
 
+        // The election, in three questions, each able to refuse on its own: may the CAR burn (state and timing),
+        // is the ROAD clear (the window; a finish-line spend with a rival alongside is exempt), and is it WORTH
+        // the lap's bottle (a rival to beat or to hold off, a lone run, or that finish spend).
         bool TryPlayNitrousCard()
         {
             if (!ARS.NitrousEnabled || Lap <= _nitrousLapUsed) return false;
@@ -3372,13 +3378,16 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (Function.Call<int>((Hash)CurrentDriveGearHash, Car) <= 1) return false;
             if (NextApexNode < 0) return false;
 
+            // Worth it: near the line, with a rival alongside, the bottle is spent whatever the road holds.
             float speed = Car.Velocity.Length();
             Rival closestRival = NearestRival();
 
             bool finishSpender = closestRival != null && closestRival.Distance <= NitrousNearbyRivalDistance
                 && RemainingRaceDistanceMeters() <= speed * (NitrousDurationMs / 1000f) + NitrousFinishExtraDistance;
+            // Road clear.
             if (!finishSpender && !NitrousWindowClear()) return false;
 
+            // Worth it: a faster rival just ahead to pull along to, or one closing from behind to hold off.
             bool rivalNearbyFaster = false;
             foreach (Rival r in Brain.Rivals)
             {
@@ -3392,6 +3401,7 @@ const float RequirementLookaheadSeconds = 3.95f;
                 if (r.RivalRacer == null || !r.RivalRacer.Car.Exists() || r.RelativePosition != RelativePos.Behind || r.Speed <= speed) continue;
                 if (r.Distance / (r.Speed - speed) < NitrousDefenseReachSeconds) { rivalBehindIncoming = true; break; }
             }
+            // Worth it: alone on the road, with a long way to the next corner.
             // Signed metres: the wrapping node count reads a missing apex (−1) as a lap ahead.
             bool lonelyClear = closestRival == null
                 && SignedMetresToNode(NextApexNode) > NitrousLonelyMinApexDistance;
@@ -3642,11 +3652,18 @@ const float RequirementLookaheadSeconds = 3.95f;
             return text;
         }
 
-        // Drop every speedpoint the car has passed, wherever it sits in the list, then top the window back up.
-        // A refill from scratch happens only when a speed moved (dirty) or the list ran empty.
+        // Keep the window meaning "what is ahead": drop what the car has passed, then top the list back up.
         // Every distance here is SIGNED metres (SignedMetresToNode): the wrapping node count reads a passed
         // node as a lap ahead, and that once filled the window with corners from behind the car.
         void UpdateNitrousWindow()
+        {
+            PruneNitrousWindow();
+            TopUpNitrousWindow();
+        }
+
+        // Remove every slot the car has passed, wherever it sits in the list. A moved speed (dirty) or an
+        // empty list asks for a fresh start: the cursors go back to the first feature ahead.
+        void PruneNitrousWindow()
         {
             int count = ARS.TrackPoints.Count;
             if (count == 0 || (ARS.Corners.Count == 0 && ARS.CrestRegions.Count == 0))
@@ -3674,9 +3691,13 @@ const float RequirementLookaheadSeconds = 3.95f;
                 _nitrousWindowCrestIndex = FirstFeatureAhead(ARS.CrestRegions.Count, i => ARS.CrestRegions[i].PeakNode, count);
                 _nitrousWindowDirty = false;
             }
+        }
 
-            // Top up. A feature behind the car (signed metres <= 0) or one that binds nothing (planned speed 999)
-            // takes no slot; the cursor just moves past it.
+        // Append slots until the window is full or the track has run out of road ahead. Of the two track lists,
+        // the feature nearer the car goes in first, so the list stays in track order. A feature behind the car
+        // (signed metres <= 0) or one that binds nothing takes no slot; its cursor simply moves past it.
+        void TopUpNitrousWindow()
+        {
             int guard = 40;
             while (_nitrousWindowCount < NitrousWindowSlots && guard-- > 0)
             {
@@ -3706,7 +3727,7 @@ const float RequirementLookaheadSeconds = 3.95f;
                 }
 
                 if (metres <= _nitrousWindowTailMetres) break;            // wrapped past the start line: the window holds a lap
-                if (planned < 900f)
+                if (planned < NitrousWindowUnboundedMps)
                 {
                     _nitrousWindowNodes[_nitrousWindowCount] = node;
                     _nitrousWindowSpeeds[_nitrousWindowCount] = planned;
@@ -3716,7 +3737,8 @@ const float RequirementLookaheadSeconds = 3.95f;
             }
         }
 
-        // Index of the first feature strictly ahead of the car; both track lists are in node order.
+        // Index of the first feature strictly ahead of the car, or the list's length when none is; both track
+        // lists are in node order.
         int FirstFeatureAhead(int length, Func<int, int> nodeAt, int count)
         {
             for (int i = 0; i < length; i++)

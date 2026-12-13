@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2271** (`54f123e5726f69c2`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2272** (`2e7bbff6a140c4bf`; readability pass on the nitrous code, no behaviour change — was 54f123e5726f69c2 at 2271). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
