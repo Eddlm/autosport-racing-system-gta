@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2262** (`98c3f144eb24f884`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2263** (`eac18e27724074fe`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -46,7 +46,9 @@ in place of the lane-arc aim) — «the hardcoded 20m works well», stress test 
 Follow-up, same sitting (2262): the nitrous election's road gate is a WINDOW of the next ten speedpoints (corners + binding
 crest peaks, `NitrousWindowClear` / `UpdateNitrousWindow` in Racer.cs) — the burn's end speed (current acceleration
 extrapolated + 3 m/s) must clear every one: no feature inside the burn, and braking distance + 6 s of no-brake road in
-hand. The radius gate (800 m) and the 8 s corner gate sit behind `NitrousWindowEnabled` = true; delete once verified.
+hand. 2263: slots drop on the signed measure (`SignedMetresToNode`) — the first cut used the wrapping
+forward count and never dropped on a circuit — and the burn's length uses the average of entry and end speed.
+The radius gate (800 m) and the 8 s corner gate sit behind `NitrousWindowEnabled` = true; delete once verified.
 `finishSpender` still bypasses the road gate (unchanged, his call pending).
 
 ## AY · 2026-11-28 (2146 → 2147) — the verdict goes clearance-only: the road is the referee

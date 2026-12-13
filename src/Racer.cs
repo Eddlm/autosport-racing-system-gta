@@ -3632,9 +3632,9 @@ const float RequirementLookaheadSeconds = 3.95f;
 
             float speed = Car.Velocity.Length();
             float burnSeconds = NitrousDurationMs / 1000f;
-            float burnMeters = speed * burnSeconds;
             float endSpeed = Math.Max(speed, speed + VehicleData.GetLongitudinalGs(Car.ForwardVector) * Handling.Gravity * burnSeconds
                 + NitrousBurnEndAdderMps);
+            float burnMeters = 0.5f * (speed + endSpeed) * burnSeconds;
 
             for (int i = 0; i < _nitrousWindowCount; i++)
             {
@@ -3661,7 +3661,8 @@ const float RequirementLookaheadSeconds = 3.95f;
             }
 
             int drop = 0;
-            while (drop < _nitrousWindowCount && ForwardNodeDistance(_nitrousWindowNodes[drop]) <= 0) drop++;
+            // Signed, like the reader: ForwardNodeDistance wraps on a circuit, so a passed node would read a lap ahead.
+            while (drop < _nitrousWindowCount && SignedMetresToNode(_nitrousWindowNodes[drop]) <= 0f) drop++;
             if (drop > 0)
             {
                 for (int i = drop; i < _nitrousWindowCount; i++)
