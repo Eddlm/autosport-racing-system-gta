@@ -417,6 +417,43 @@ namespace ARS
         bool _cornerSpeedHitOffTrack;      // went wide: a speed verdict
         bool _cornerSpeedCutInside;        // went in tight: a line error, not a speed verdict
         int _cornerSpeedOutsideSamples;
+        // Inside entry (proof of concept, fixed offset). The out-in arc only exists from the outside half, so a car
+        // on the inside at the arc start cannot take the corner at its intended speed: the held speed is lowered by
+        // a TRANSIENT until the apex. Sampled once per pass where the brake ramp ends (BrakeAimNode); keyed to the
+        // apex so it laps with the corner and never touches the learned CornerSpeedOffsetMps.
+        const float InsideEntryOffsetMph = 10f;
+        int _insideEntryApexNode = -1;
+        float _insideEntryOffsetMps;
+
+        // The transient itself: only for the pass it was sampled on, and only until the apex is passed.
+        public float InsideEntryOffsetMps(int apexNode)
+        {
+            if (apexNode < 0 || _insideEntryApexNode != apexNode || _insideEntryOffsetMps <= 0f) return 0f;
+            return HasPassedApex(apexNode) ? 0f : _insideEntryOffsetMps;
+        }
+
+        // True while the sampled pass is still open, apex passed or not: the verdict gate reads this.
+        bool InsideEntryOffsetWasActive(int apexNode) => apexNode >= 0 && _insideEntryApexNode == apexNode && _insideEntryOffsetMps > 0f;
+
+        void UpdateInsideEntryOffset()
+        {
+            int apex = NextApexNode;
+            CornerPoint corner = _nextApexCorner;
+            if (apex < 0 || corner == null || InsideEntryOffsetMps(apex) > 0f) return;
+            if (HasPassedApex(apex)) return;
+            int arcStart = BrakeAimNode(apex);
+            if (arcStart < 0 || ForwardNodeDistance(arcStart) > 0) return;
+
+            // One sample, this pass only: whatever the lane was here decides it until the apex.
+            _insideEntryApexNode = apex;
+            _insideEntryOffsetMps = 0f;
+            float lane = ARS.SignedLaneOffset(Car.Position, CurrentTrackPoint.Position, CurrentTrackPoint.Direction);
+            float inside = ARS.InsideSign(corner.Angle);
+            if (inside == 0f || lane * inside <= 0f) return;
+            _insideEntryOffsetMps = ARS.MphToMps(InsideEntryOffsetMph);
+            ARS.Log(ARS.LogImportance.Info, "inside entry " + Name + ": " + CornerId(apex) + " lane " + lane.ToString("0.00", CultureInfo.InvariantCulture)
+                + " m on the inside at the arc start (node " + arcStart + "), held speed -" + InsideEntryOffsetMph.ToString("0") + " mph until the apex");
+        }
 
         const int CornerVerdictMs = 2000;
 
@@ -1885,6 +1922,8 @@ const float RequirementLookaheadSeconds = 3.95f;
             NextApexNode3 = -1;
             NextApexRadius3 = 999f;
             NextApexSpeed3 = 999f;
+            _insideEntryApexNode = -1;
+            _insideEntryOffsetMps = 0f;
             BaseBehavior = RacerBaseBehavior.Race;
             Lap = 1;
             _stuckArmAllowedTime = Game.GameTime + RecoveryArmDelayMs;
@@ -2383,6 +2422,14 @@ const float RequirementLookaheadSeconds = 3.95f;
             int apexNode = _cornerSpeedApexNode;
             _cornerSpeedApexNode = -1;
             if (apexNode < 0) return;
+            bool entryOffset = InsideEntryOffsetWasActive(apexNode);
+            if (entryOffset)
+            {
+                // One pass, one sample: the latch is spent here whatever the verdict, so the restarted
+                // sample for the same apex cannot be voided twice.
+                _insideEntryApexNode = -1;
+                _insideEntryOffsetMps = 0f;
+            }
 
             if (_cornerSpeedHitOffTrack)
             {
@@ -2396,7 +2443,8 @@ const float RequirementLookaheadSeconds = 3.95f;
                 string hitWhen = MsSinceContact() < CornerSpeedLearnQuietContactMs
                     ? " " + MsSinceContact() + " ms ago"
                     : "";
-                AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · off track" + hitWhen + " · " + hitDelta,
+                string entryNote = entryOffset ? " · entry offset active" : "";
+                AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · off track" + hitWhen + " · " + hitDelta + entryNote,
                     "~r~off track~w~ - " + hitDelta);
                 return;
             }
@@ -2406,7 +2454,16 @@ const float RequirementLookaheadSeconds = 3.95f;
                 // A cut says the LINE was wrong, not that the speed was too high — and it inflates
                 // the outside clearance the verdict below reads, so leaving it in would let a cut
                 // EARN speed. Void the sample, leave the lock alone: the next clean lap decides.
-                AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · inside cut", "~b~inside cut~w~ - no change");
+                AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · inside cut" + (entryOffset ? " · entry offset active" : ""),
+                    "~b~inside cut~w~ - no change");
+                return;
+            }
+
+            if (entryOffset)
+            {
+                // The car was slowed because it was badly placed, not because of the corner: its clearance
+                // is no verdict on the corner, so this pass pays or raises nothing. The next clean pass decides.
+                AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · inside entry, entry offset active", "~b~inside entry~w~ - no change");
                 return;
             }
 
@@ -2617,6 +2674,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             // Cleared on entry, before the early returns: a racer that parks or finishes must not
             // carry the last racing tick's label into the log forever.
             _rampdownWindowBound = false;
+            UpdateInsideEntryOffset();
             if (BaseBehavior == RacerBaseBehavior.GridWait)
             {
                 Brain.CurrentIntention.Speed = 200f;

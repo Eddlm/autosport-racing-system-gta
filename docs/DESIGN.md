@@ -626,6 +626,15 @@ it does not pretend to.
 
 **What it does instead.** It uses a deliberately simple one-dimensional correction. Each corner keeps its own brake factor; fresh corners seed at `0.6` (his tuned value — the constant is `CornerContext.BrakeFactorSeed`, one owner for the initialiser, both construction sites and the fallback), learn against a `0.33–1.30` clamp, and the shared hard-coded `Racer.BrakeRampIdealDeltaMps` (`1.0 m/s` over target) is treated as ideal, with a flat ±`BrakeGraceBandMps` (`0.05 m/s` since 2026-12-02; was 0.5) hold band around it. At the fixed ramp-end node — the first node of the corner's out-in arc (`LaneAimNode`), floored at fifteen nodes back when the arc is shorter — the car reads its signed speed error against the corner’s commanded arrival speed. Every miss from that ideal moves the factor by a tenth of the error, clamped to a quarter of a notch per pass, in the direction that closes it: hot arrivals brake earlier next pass, slow arrivals allow a later brake point. Nothing is shared between corners, and corners the plan did not ask to brake are not adjusted. It is not a model of the tyre; it is a bounded calibration of the one place the model is deliberately weakest. The same shape recurs wherever the model is the weak part: TCS reads the wheels rather than believing the plan. It was tried on the steering ceiling too — taking the lower of the model law and a measured slip allowance — and that one read slower swerves and was parked, which is why the ceiling today is the model law with a geometry fallback and the parked law is cited here as a shape rather than as a live consumer.
 
+**The inside entry — a proof of concept (2026-12-13).** The out-in arc can only be driven from the outside
+half of the road: arrive on the inside and the intended speed is a promise the line cannot keep. So the
+plan takes one reading where the brake ramp ends — which half of the road the car is on, from its signed
+lane offset against the corner's turn sign — and, if it is inside, subtracts a fixed ten mph from that
+corner's held speed until the apex. The subtraction is transient by construction: it is keyed to the pass,
+never written into the corner's learned offset, and the corner-speed verdict for that pass is voided, so a
+bad entry cannot teach the corner that it is slow. Edd's ruling: a flat ten mph first, as the dumb proof of
+concept; scaling it by how far inside the car sits is the obvious next step if the drives want it.
+
 **Three buckets, sorted by staleness.** Everything the car acts on sorts by whether the truth goes stale,
 and by how fast. An unknown that never changes is *known* and precomputed — where the corners are, how they
 bend, where each span starts — so nothing about it is ever measured; a car reads its own state every tick,

@@ -3294,8 +3294,13 @@ namespace ARS
 
             float apexSpeed = CornerApexSpeedUncapped(c, r);
             float crestCeiling = CornerCrestCeiling(c, r);
-            if (crestCeiling >= apexSpeed) return apexSpeed;
-            return Math.Max(crestCeiling, AiConstants.MinIntendedSpeedMps);
+            float speed;
+            if (crestCeiling >= apexSpeed) speed = apexSpeed;
+            else speed = Math.Max(crestCeiling, AiConstants.MinIntendedSpeedMps);
+            // Inside entry: the transient subtraction comes last, after the crest comparison (the crest label
+            // compares the cap against the untouched base) and floored like the cap above it.
+            float entryOffset = r.InsideEntryOffsetMps(c.Node);
+            return entryOffset > 0f ? Math.Max(speed - entryOffset, AiConstants.MinIntendedSpeedMps) : speed;
         }
 
         public static float CornerApexSpeedUncapped(CornerPoint c, Racer r)
