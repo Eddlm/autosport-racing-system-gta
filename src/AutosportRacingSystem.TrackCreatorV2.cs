@@ -554,7 +554,6 @@ namespace ARS
 
             // Version 3 stores one height per node from the drawing lattice and the loader applies
             // them, so the parity pass must apply them too or the proof compares two different laws.
-            // A count mismatch falls back to the chord, as the loader would.
             if (RouteNodes.Count == nodes.Count)
             {
                 // Integer centimetres, as the writer stores them: half a centimetre flips a bump
@@ -576,7 +575,7 @@ namespace ARS
 
                 // The table is taken WHOLE — never a filtered copy: a scrubbed list would
                 // disagree with the loaded count the save-time proof reports, and the overlay
-                // guards its own draws. What is previewed is exactly what racing computes.
+                // guards its own draws.
                 _v2Corners.AddRange(result.Corners);
 
                 _v2CornerPoints = result.TrackPoints;
