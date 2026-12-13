@@ -28,8 +28,10 @@ track creator, Auto Styling and the reworked AI.
 - **Pedals as reasons**: traction control restated as shares of the peak slip; an overspeed correction that lifts
   throttle when the road pulls harder than the wheels explain; a stability cut that closes throttle per wheel out of
   contact and hands it back the moment all four are down — quickly, because a lifted wheel is news about one tick and
-  not a debt the car carries after landing; and ABS built as a wheel-rotation lock guard but shipped **off and
-  greyed**, because GTA re-grants native ABS to every AI car and no script clamp can out-brake the engine.
+  not a debt the car carries after landing; and ABS built as a wheel-rotation lock guard, on by choice and off by
+  default: full pedal until front slip passes half a lock, tapering to nothing as it approaches a lock, above
+  15 mph. It cannot out-brake GTA's own ABS on an AI car, so it ships as a switch you turn on rather than as a
+  promise.
 - **Nitrous is symmetrical.** The player rides the game's native nitrous; rivals get a scripting multiplier on the
   same measured scale, which at the default settings is several times the player's bottle and reaches parity when the
   rival percentage is halved. The AI's burn is exempt from the packing factor and from the anti-overspeed cap, so a

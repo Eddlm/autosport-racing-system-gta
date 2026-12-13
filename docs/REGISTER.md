@@ -21,8 +21,11 @@ pointers in the same week. Slugs and short commit hashes are the handles; the so
   never driven: take a corner that asks for the outside and watch the lane settle without lingering (`650cab9`).
 - `avoid-hold-timeout` — the hold's backstop is compile-verified and never driven. Hold a rival alongside past the
   timeout and check the allowance reopens (`5ad52c1`).
-- `abs-taper` — the taper sits behind a forced-off, greyed `AbsEnabled`, and has not been driven in either shape. It
-  returns with one line.
+- `abs-taper` — the taper is live code behind a normal checkbox, not a greyed or forced-off switch (corrected
+  2026-12-13: the row is a plain `NativeCheckboxItem`, the default is off, and `AbsCapLevel` composes into
+  `MaxBrake` with its own brake-reason). What is still unproven is whether GTA's own ABS flag on AI cars makes the
+  clamp redundant. Falsify at Log Level `Info`: enable ABS, brake hard past half a lock, and look for `ABS <name>`
+  lines whose `cap` sits under 1.00 — no line with a cut cap means the engine is doing the work alone.
 - **Card batch** — the defend and dive windows and the dwell/cooldown pair carry no recorded drive; the divebomb's
   owed drive stands.
 - `stability-speed-scaling` — still recorded and not started, and narrowed by the 2026-11-29 stability retune: with the
