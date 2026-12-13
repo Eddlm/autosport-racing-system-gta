@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2277** (`0ef89686c68797c7`; projection guard rebuilt — was a57c23ed1bbc853d at 2276). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2278** (`07eb4b3d11f107ce`; projection guard gains the 2° steer gate — was 0ef89686c68797c7 at 2277). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -9,6 +9,19 @@ Everything answered or disposed of sits in **Answered** at the bottom, out of th
 stays in `docs/audit/410-hunt-2026-10-30.md`.
 
 ---
+
+## BB · 2026-12-13 (2278) — the guard only listens while the car is actually steering
+
+His ruling after the 2277 drive («works very nicely… no complaints»): a car moving across the road to reposition can
+push the projection past the edge without being in any danger, so the cut now asks whether the wheels are steering at
+all. Applied steer under two degrees, either direction, and the projection is ignored whatever it claims; no steer
+reference at all counts as steering present, because a zero written for want of a lane is not a car holding a straight
+line. The gate sits inside the same value the learner reads, so a pass that ran wide on straight wheels is graded as
+normal — his call, nothing held the car back.
+
+Three blind spots, accepted knowingly: corner exit, where the wheels straighten while the car is still drifting out;
+a fast gentle bend, which needs almost no steer to run wide; and the run before turn-in, now quiet instead of braking
+(the intent of the change). No latch was added, so the release is still the same 2/s glide.
 
 ## BA · 2026-12-13 (2277) — the projection guard stops needing a slide
 

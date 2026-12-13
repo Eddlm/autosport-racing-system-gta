@@ -349,6 +349,11 @@ namespace ARS
         bool _exitRoomArmed;
         float _projectionLift = 0f;
         float _projectionDropMph = 0f;
+        // The projection cut's steer gate. No steer context counts as steering present: a zero written for want of a
+        // reference is not the car holding a straight line, so it must not switch the guard off.
+        const float ProjectionSteerGateDegrees = 2f;
+        bool _steerContextHeld = true;
+        bool ProjectionSteerGateOpen => !_steerContextHeld || Math.Abs(Control.SteerDegrees) >= ProjectionSteerGateDegrees;
 
         Color _projectionPathColor = Color.Blue;
 
@@ -854,10 +859,12 @@ namespace ARS
         {
             _countersteerDemand01 = 0f;
             _slideShare = 0f;
+            _steerContextHeld = true;
 
             if (!TryGetSteerContext(out TrackPoint steerRefPoint, out float roadHalfWidthMetres))
             {
                 Control.SteerDegrees = 0f;
+                _steerContextHeld = false;
                 return;
             }
 
@@ -2140,10 +2147,12 @@ const float RequirementLookaheadSeconds = 3.95f;
             }
             // The projection alone arms the cut: a car heading off the outside is cut whether it is sliding or not.
             // No scaling either — off the edge is off the edge, and the 2/s ramp below is the only shaping.
+            // The steer gate: under 2° of applied steer the car is not steering, so a projection that leaves the road
+            // while the wheels are near straight (a lane change, the run before turn-in) is ignored.
             bool projectionMovingAhead = ARS.MpsToMph(Car.Velocity.Length()) >= ProjectionMinSpeedMph
                 && ARS.GetForwardSpeed(Car) > 0f;
             _projectionArmed = projectionMovingAhead;
-            _projectionCutActive = _projectionArmed && _projectionOutsideMeters > 0f;
+            _projectionCutActive = _projectionArmed && _projectionOutsideMeters > 0f && ProjectionSteerGateOpen;
 
             float projectionTargetLift = _projectionCutActive ? ProjectionMaxLift : 0f;
 

@@ -666,8 +666,11 @@ error with the motion the car is already committing to, so the steering anticipa
 chasing it; the side to pass a rival on is picked from the predicted heading over the next second; and when
 the projection lands beyond the track edge the combined input is capped — and this is the guard that keeps a
 car from strolling off the outside while the plan still believes it: no slide required, no scaling by how far
-past the edge the point lands, just a ramp at two units a second down to half brake while the projection is
-off the road and back up at the same rate once it returns. That last one shows how a prediction usually ends: as a
+past the edge the point lands, and nothing at all while the applied steer sits under two degrees — a car moving
+across the road, or one not yet turned in, throws its projection past the edge by geometry and not by intent, so
+the guard stays quiet until the wheels actually steer. What is left is a ramp at two units a second down to half
+brake while the projection is off the road and back up at the same rate once it returns. That last one shows how
+a prediction usually ends: as a
 *bound* rather than a command, because the plan keeps asking for what it wants and the projection takes the
 lower. A fourth prediction is built the same way without the projected point: whether a corner needs braking
 at all is decided by carrying the car's current longitudinal acceleration forward to the entrance and
