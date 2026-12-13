@@ -341,9 +341,11 @@ namespace ARS
             catch (Exception) { }
             try { if (File.Exists(LogPath)) File.Copy(LogPath, PreviousLogPath, true); }
             catch (Exception) { }
-            File.WriteAllText(LogPath, "----------------------------");
+            File.WriteAllText(LogPath, "----------------------------\n");
 
-            Log(LogImportance.Info, "Script initialized - " + DateTime.Now + " - build " + ReadBuildNumber());
+            // Session provenance, not diagnosis: written whatever the log level, which LoadSettings has not
+            // loaded yet (the level starts at Error, so the levelled Log would drop this line).
+            File.AppendAllText(LogPath, "[" + DateTime.Now + "](Info): Script initialized - build " + ReadBuildNumber() + "\n");
             FlushLog();
             File.AppendAllText(LogPath, "\n----------------------------");
             VerifyScriptBridge();
