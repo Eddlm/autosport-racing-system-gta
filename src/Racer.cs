@@ -563,9 +563,19 @@ namespace ARS
         const float NitrousPowerMultiplier = 5f;
         const float PlayerNitrousPowerMultiplier = 1f;
         const float NitrousMaxSteerDegrees = 5f;
-        const float NitrousMinThrottle = 0.9f;
+        const float NitrousMinThrottle = 0.999f;   // Edd: the burn only at true full demand, to the last float.
+        const float NitrousStabilityGate = 0.999f; // And only on a full stability cap: float's last epsilon.
+        const float NitrousLiftDeadbandMps = 0.25f;
         const int NitrousArmDelayMs = 6000;
         const int NitrousDurationMs = 3000;
+        // Edd's burn rule: a lattice mark inside this horizon that wants a slower speed than the car
+        // currently does refuses the burn — lifting off the throttle is the question, not leaving the
+        // ground, so current speed (not burn-end) is the reference and the gain constant never existed.
+        const float NitrousSpeedPointHorizonSeconds = 8f;
+        // The horizon has a floor: a slow car (recovering, joining, or cruising) would otherwise judge only
+        // a few marks, but the burn covers road at the boosted speed regardless — permission asks by metres
+        // when seconds would shrink under misfortune.
+        public const float SpeedPointHorizonMinMetres = 300f;
         // Smallest brake reading that counts as "the car is braking". A percentage: the smoothed pedal's
         // exponential decay never reaches exact zero, so an exact-zero test would refuse forever.
         const float NitrousBrakeEpsilon = 0.01f;
@@ -2017,7 +2027,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float BrakeSmoothRate = 5f;
         // The route speed chases at half the gauges' rate: section switches take about a second, and the
         // target chain's 2 s anticipation carries the lag.
-        const float RouteSmoothRate = 3f;
+        const float RouteSmoothRate = 2f;
         const float TcsSmoothRate = 6f;
         const float StabSmoothRate = 6f;
 
@@ -3496,6 +3506,8 @@ const float RequirementLookaheadSeconds = 3.95f;
             // The smoothed brake decays geometrically and so never lands on exactly zero: the gate reads
             // "meaningful braking" as more than 1% of pedal, which is far above the decay residue.
             if (AppliedBrake > NitrousBrakeEpsilon) return RefuseNitrous("car is braking");
+            float stabilityCap = AppliedStabilityCap;
+            if (stabilityCap < NitrousStabilityGate) return RefuseNitrous("stability cap " + (stabilityCap * 100f).ToString("0.0") + "% below full");
             if (SignedMetresBeyondTrackEdge() > 0f) return RefuseNitrous("off track edge");
             if (Math.Abs(Control.SteerDegrees) >= NitrousMaxSteerDegrees) return RefuseNitrous("steering " + Control.SteerDegrees.ToString("0.0") + " deg, gate " + NitrousMaxSteerDegrees);
 
@@ -3528,6 +3540,10 @@ const float RequirementLookaheadSeconds = 3.95f;
                 }
                 return RefuseNitrous("window blocks: worst corner " + blockDist.ToString("0") + " m ahead wants " + ARS.MpsToMph(blockSpeed).ToString("0") + " mph (car " + ARS.MpsToMph(speed).ToString("0") + ")");
             }
+
+            // Second gate: the lattice. Every mark within eight seconds must clear the current speed.
+            if (!NitrousSpeedPointsClear(speed, out float liftDist, out float liftMps))
+                return RefuseNitrous("speedpoint lift: mark " + liftDist.ToString("0") + " m ahead wants " + liftMps.ToString("0") + " mph (car " + ARS.MpsToMph(speed).ToString("0") + ")");
 
             // Worth it: a faster rival just ahead to pull along to, or one closing from behind to hold off.
             bool rivalNearbyFaster = false;
@@ -3753,6 +3769,45 @@ const float RequirementLookaheadSeconds = 3.95f;
         }
 
         // ---- Nitrous window ----------------------------------------------------------------------------
+
+        // Edd's rule, the second gate: every lattice mark within NitrousSpeedPointHorizonSeconds of travel must
+        // say the road needs no lifting — and each mark is judged on its OWN road, not the car's local window:
+        // its slope's hill-grip factor, its surface grip, and its own crest ceiling. "Lift" is throttle: any
+        // mark wanting even the deadband under the speed the car does now refuses the burn; marks behind it
+        // are not judgements, and no mark ahead passes.
+        bool NitrousSpeedPointsClear(float speed, out float bindDist, out float bindMps)
+        {
+            bindDist = -1f;
+            bindMps = -1f;
+            ARS.EnsureSpeedPointMarks();
+            float horizon = Math.Max(SpeedPointHorizonMinMetres, speed * NitrousSpeedPointHorizonSeconds);
+            float liftThreshold = speed - NitrousLiftDeadbandMps;
+            for (int i = 0; i < ARS.SpeedPointMarks.Count; i++)
+            {
+                RouteSpeedPoint speedPoint = ARS.SpeedPointMarks[i];
+                float dist = SignedMetresToNode(speedPoint.Node);
+                if (dist <= 0f || dist > horizon) continue;
+                TrackPoint mark = ARS.TrackPoints[speedPoint.Node];
+                float pitchDeg = ARS.RadToDeg((float)Math.Asin(ARS.Clamp(mark.SlopeSineTimes90 / 90f, -1f, 1f)));
+                // Downhill damping, per-mark: a descent's magnitude through the same hill law the route's
+                // LiveRouteDownhill carries — descent = negative slope, so the mark's own gradient decides.
+                float downhill = pitchDeg < 0f ? (float)Math.Sqrt(ARS.HillGripFactorFromPitchAngle(-pitchDeg, this)) : 1f;
+                float slopeFactor = ARS.HillGripFactorFromPitchAngle(pitchDeg, this);
+                float wanted = RouteIdealSpeedForRadius(speedPoint.GovernsRadius)
+                    * downhill
+                    * (float)Math.Sqrt(mark.SurfaceGrip)
+                    * (float)Math.Sqrt(slopeFactor);
+                float crestCeiling = CrestSpeedCeiling(speedPoint.Node, out _);
+                if (crestCeiling < wanted) wanted = crestCeiling;
+                if (wanted < liftThreshold)
+                {
+                    bindDist = dist;
+                    bindMps = ARS.MpsToMph(wanted);
+                    return false;
+                }
+            }
+            return true;
+        }
 
         // His rule, whole: any speedpoint the car reaches within NitrousNoBrakeSeconds at its current speed, that
         // wants less speed than the car carries now, may make it lift — so the burn waits. Nothing else is asked:

@@ -52,13 +52,14 @@ namespace ARS
         public static List<Bump> Bumps = new List<Bump>();
 
         // The route-speed lattice (Phase 1 of the speedpoint return): one mark every SpeedPointPitchNodes
-        // nodes along the route, route-owned and inert to the car until the RouteSpeedPoints setting turns
-        // the term on. Each mark bakes two radii: its node's own (display) and the tightest radius from the
-        // previous mark through this one (governing) — so a mark governs the whole segment the car crosses
-        // to reach it, the same protection the old half-spacing bakes gave the speedpoint table. Speeds are
-        // computed for the focus racer from its own law at draw time; mechanical grip belongs to the car.
+        // nodes along the route, route-owned. Each mark REPORTS the law over a speed of its own: the tightest
+        // radius in the SpeedPointHalfWindowNodes centred on it (± the half-window) — it answers for the road
+        // around it, not history before it, so adjacent marks overlap and a bend reaches the term one window
+        // earlier. RawRadius keeps the mark's own node radius for the label. Speeds are computed for the
+        // focus racer from its own law at draw time; mechanical grip belongs to the car, not the road.
         // Rebuild keys on CornersRevision plus node count, so a same-length route replacement cannot hide.
         public const int SpeedPointPitchNodes = 20;
+        public const int SpeedPointHalfWindowNodes = 20;
         public static readonly List<RouteSpeedPoint> SpeedPointMarks = new List<RouteSpeedPoint>();
         static int _speedPointRevisionSeen = -1;
         public static void EnsureSpeedPointMarks()
@@ -70,18 +71,19 @@ namespace ARS
             SpeedPointMarks.Clear();
             for (int node = 0; node + SpeedPointPitchNodes <= count; node += SpeedPointPitchNodes)
             {
+                // Each mark reports the tightest radius in the window centred on it. The index is wrapped
+                // into a local — the loop counter itself must not mutate, or a warped `n` skips the real
+                // scan (that was the 2299 mark-0 defect DeepSeek measured: one stray node, not the window).
                 float worst = 999f;
-                for (int n = node - SpeedPointPitchNodes + 1; n <= node; n++)
+                for (int off = -SpeedPointHalfWindowNodes; off <= SpeedPointHalfWindowNodes; off++)
                 {
-                    // A circuit's mark 0 guards its tail segment: negative indices wrap across the line
-                    // (point-to-point skips the wrap, since nothing lies behind a route's start).
-                    int segmentNode = n;
-                    if (segmentNode < 0)
+                    int n = node + off;
+                    if (n < 0 || n >= count)
                     {
                         if (IsPointToPoint) continue;
-                        segmentNode += count;
+                        n = ((n % count) + count) % count;
                     }
-                    float r = TrackPoints[segmentNode].SweepCurveRadius;
+                    float r = TrackPoints[n].SweepCurveRadius;
                     if (r < worst) worst = r;
                 }
                 SpeedPointMarks.Add(new RouteSpeedPoint
@@ -2222,7 +2224,7 @@ namespace ARS
                         nextIndex %= SpeedPointMarks.Count;
                         // The band's binding mark gets its own colour, so the label that matches the car's
                         // behaviour is findable even when the band holds more marks than are drawn.
-                        float bandMps = latticeFocus.RouteSpeedPointBand(latticeFocus.Car.Velocity.Length(), out int bindNode);
+                        latticeFocus.RouteSpeedPointBand(latticeFocus.Car.Velocity.Length(), out int bindNode);
                         for (int k = 0; k < 3; k++)
                         {
                             RouteSpeedPoint mark = SpeedPointMarks[(nextIndex + k) % SpeedPointMarks.Count];
@@ -2230,11 +2232,10 @@ namespace ARS
                             Vector3 right = Vector3.Cross(markPoint.Direction, Vector3.WorldUp).Normalized;
                             bool isBinding = mark.Node == bindNode;
                             DrawLine(markPoint.Position - right * markPoint.TrackHalfWidth, markPoint.Position + right * markPoint.TrackHalfWidth, isBinding ? Color.Yellow : Color.Red);
-                            // What governs first, the node's own radius second: the label shows the number the
-                            // term would use, with its raw source beside it.
+                            // Radius first, then the speed the law turns it into: the mark reports the radius
+                            // it holds and the number that drives the car.
                             float governsMph = ARS.MpsToMph(latticeFocus.RouteSpeedForRadiusDebug(mark.GovernsRadius));
-                            float rawMph = ARS.MpsToMph(latticeFocus.RouteSpeedForRadiusDebug(mark.RawRadius));
-                            string label = governsMph.ToString("0") + " mph" + (governsMph != rawMph ? " (" + rawMph.ToString("0") + ")" : "");
+                            string label = mark.GovernsRadius.ToString("0") + "r - " + governsMph.ToString("0") + " MPH";
                             DrawText(markPoint.Position + Vector3.WorldUp * 2.2f, isBinding ? "TERM " + label : label, isBinding ? Color.Yellow : Color.Red, 0.5f);
                         }
                         // The binding mark may sit outside the three drawn (above ~60 m/s the band is longer
@@ -2251,7 +2252,7 @@ namespace ARS
                                 Vector3 right = Vector3.Cross(markPoint.Direction, Vector3.WorldUp).Normalized;
                                 DrawLine(markPoint.Position - right * markPoint.TrackHalfWidth, markPoint.Position + right * markPoint.TrackHalfWidth, Color.Yellow);
                                 float governsMph = bind != null ? ARS.MpsToMph(latticeFocus.RouteSpeedForRadiusDebug(bind.GovernsRadius)) : -1f;
-                                DrawText(markPoint.Position + Vector3.WorldUp * 2.2f, "TERM " + governsMph.ToString("0") + " mph", Color.Yellow, 0.5f);
+                                DrawText(markPoint.Position + Vector3.WorldUp * 2.2f, "TERM " + (bind != null ? bind.GovernsRadius.ToString("0") + "r - " : "") + governsMph.ToString("0") + " MPH", Color.Yellow, 0.5f);
                             }
                         }
                     }
