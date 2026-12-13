@@ -330,9 +330,8 @@ namespace ARS
             _v2DragOriginalDir = _v2AnchorDirs[k];
         }
 
-        // Live drag: the anchor follows the ground hit, the two flanking spans re-solve into the
-        // preview buffers, and the dragged anchor's direction re-derives by the creation law while
-        // its neighbours freeze. No apex pass mid-drag — the table is stale by design.
+        // Live drag: ONLY the dragged anchor's direction re-derives; its neighbours freeze. No apex pass
+        // mid-drag — the table is stale by design.
         void UpdateV2Drag(Vector3 target)
         {
             int k = _v2DragAnchor;
