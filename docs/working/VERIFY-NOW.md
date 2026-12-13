@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2267** (`700556f93c258488`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2270** (`4720ad8749dc8b4f`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -55,6 +55,11 @@ The radius gate (800 m) and the 8 s corner gate sit behind `NitrousWindowEnabled
 2267 (his ruling «no brake theory, no nothing», replaces the 2262–2266 test): refuse if any speedpoint
 inside 6 s at the CURRENT speed wants less than the car's current speed. Nothing else is asked — no braking
 distance, no allowance for the speed the burn adds; the 6 s of clear road is the whole margin. +3 m/s adder deleted.
+2269: the AI nitrous fire line carries the window's evidence at Info — car node and speed, the 6 s horizon, the
+nearest speedpoint (node, wanted speed, metres), the slowest in the window, and the farthest's distance.
+2270: the FILL measured features in the wrapping node count, so a corner behind the car was appended as
+farthest (`node … is -554 m` on a 2269 fire line). Fill and drop now use signed metres; a passed feature
+is skipped wherever it sits; the check scans all ten.
 `finishSpender` still bypasses the road gate (unchanged, his call pending).
 
 Follow-up, same sitting (2264): the lonely rule's half-top-speed condition is DELETED, and with it

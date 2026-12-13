@@ -539,7 +539,7 @@ namespace ARS
         int _nitrousWindowCount = 0;
         int _nitrousWindowCornerIndex = 0;    // next corner not yet placed in the window
         int _nitrousWindowCrestIndex = 0;     // next crest region not yet placed in the window
-        int _nitrousWindowLastDistance = -1;  // forward node distance of the tail, -1 when empty
+        float _nitrousWindowTailMetres = -1f;    // signed metres to the last slot, -1 when empty
         bool _nitrousWindowDirty = true;
 
         const ulong FullyChargeNitrousHash = 0x1A2BCC8C636F9226;
@@ -3592,7 +3592,8 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (!ControlledByPlayer)
             {
                 float planMph = Brain.CurrentIntention.Speed >= 0f ? ARS.MpsToMph(Brain.CurrentIntention.Speed) : -1f;
-                ARS.Log(ARS.LogImportance.Info, "AI nitrous: " + Car.DisplayName + " lap " + Lap + ", plan " + planMph.ToString("0") + " mph, packing x" + ComputeRubberBandFactor().ToString("0.00"));
+                ARS.Log(ARS.LogImportance.Info, "AI nitrous: " + Car.DisplayName + " lap " + Lap + ", plan " + planMph.ToString("0") + " mph, packing x" + ComputeRubberBandFactor().ToString("0.00")
+                    + NitrousWindowReadout());
             }
         }
 
@@ -3632,14 +3633,40 @@ const float RequirementLookaheadSeconds = 3.95f;
 
             for (int i = 0; i < _nitrousWindowCount; i++)
             {
-                if (SignedMetresToNode(_nitrousWindowNodes[i]) >= horizonMeters) break;   // beyond the horizon: nearer ones were clear
+                if (SignedMetresToNode(_nitrousWindowNodes[i]) >= horizonMeters) continue;   // beyond the horizon
                 if (_nitrousWindowSpeeds[i] < speed) return false;         // would make the car lift
             }
             return true;
         }
 
-        // Drop what the car has passed, then top the window back up. A refill from scratch happens only when
-        // a speed moved (dirty) or when the car was placed past the tail's neighbourhood.
+        // The fire's evidence, on the fire line: where the car is, the horizon the rule used, the nearest and the
+        // slowest speedpoint in the window, and how far the farthest one is.
+        string NitrousWindowReadout()
+        {
+            float speed = Car.Velocity.Length();
+            string text = " | car node " + CurrentTrackPoint.Node + " at " + ARS.MpsToMph(speed).ToString("0") + " mph, horizon "
+                + (speed * NitrousNoBrakeSeconds).ToString("0") + " m";
+
+            int nearest = -1, worst = -1;
+            for (int i = 0; i < _nitrousWindowCount; i++)
+            {
+                if (nearest < 0) nearest = i;
+                if (worst < 0 || _nitrousWindowSpeeds[i] < _nitrousWindowSpeeds[worst]) worst = i;
+            }
+            if (nearest < 0) return text + ", window empty";
+
+            text += " | nearest node " + _nitrousWindowNodes[nearest] + " wants " + ARS.MpsToMph(_nitrousWindowSpeeds[nearest]).ToString("0")
+                + " mph, " + SignedMetresToNode(_nitrousWindowNodes[nearest]).ToString("0") + " m ahead";
+            text += " | slowest node " + _nitrousWindowNodes[worst] + " wants " + ARS.MpsToMph(_nitrousWindowSpeeds[worst]).ToString("0") + " mph";
+            int far = _nitrousWindowCount - 1;
+            text += " | farthest node " + _nitrousWindowNodes[far] + " is " + SignedMetresToNode(_nitrousWindowNodes[far]).ToString("0") + " m ahead";
+            return text;
+        }
+
+        // Drop every speedpoint the car has passed, wherever it sits in the list, then top the window back up.
+        // A refill from scratch happens only when a speed moved (dirty) or the list ran empty.
+        // Every distance here is SIGNED metres (SignedMetresToNode): the wrapping node count reads a passed
+        // node as a lap ahead, and that once filled the window with corners from behind the car.
         void UpdateNitrousWindow()
         {
             int count = ARS.TrackPoints.Count;
@@ -3649,45 +3676,45 @@ const float RequirementLookaheadSeconds = 3.95f;
                 return;
             }
 
-            int drop = 0;
-            // Signed, like the reader: ForwardNodeDistance wraps on a circuit, so a passed node would read a lap ahead.
-            while (drop < _nitrousWindowCount && SignedMetresToNode(_nitrousWindowNodes[drop]) <= 0f) drop++;
-            if (drop > 0)
+            int kept = 0;
+            for (int i = 0; i < _nitrousWindowCount; i++)
             {
-                for (int i = drop; i < _nitrousWindowCount; i++)
-                {
-                    _nitrousWindowNodes[i - drop] = _nitrousWindowNodes[i];
-                    _nitrousWindowSpeeds[i - drop] = _nitrousWindowSpeeds[i];
-                }
-                _nitrousWindowCount -= drop;
-                _nitrousWindowLastDistance = _nitrousWindowCount > 0 ? ForwardNodeDistance(_nitrousWindowNodes[_nitrousWindowCount - 1]) : -1;
+                if (SignedMetresToNode(_nitrousWindowNodes[i]) <= 0f) continue;
+                _nitrousWindowNodes[kept] = _nitrousWindowNodes[i];
+                _nitrousWindowSpeeds[kept] = _nitrousWindowSpeeds[i];
+                kept++;
             }
+            _nitrousWindowCount = kept;
+            _nitrousWindowTailMetres = kept > 0 ? SignedMetresToNode(_nitrousWindowNodes[kept - 1]) : -1f;
 
-            if (_nitrousWindowDirty || _nitrousWindowLastDistance < 0)
+            if (_nitrousWindowDirty || _nitrousWindowTailMetres < 0f)
             {
                 _nitrousWindowCount = 0;
-                _nitrousWindowLastDistance = -1;
+                _nitrousWindowTailMetres = -1f;
                 _nitrousWindowCornerIndex = FirstFeatureAhead(ARS.Corners.Count, i => ARS.Corners[i].Node, count);
                 _nitrousWindowCrestIndex = FirstFeatureAhead(ARS.CrestRegions.Count, i => ARS.CrestRegions[i].PeakNode, count);
                 _nitrousWindowDirty = false;
             }
 
-            // Top up. A feature that binds nothing (planned speed 999) takes no slot; the cursor just moves past it.
+            // Top up. A feature behind the car (signed metres <= 0) or one that binds nothing (planned speed 999)
+            // takes no slot; the cursor just moves past it.
             int guard = 40;
             while (_nitrousWindowCount < NitrousWindowSlots && guard-- > 0)
             {
-                int cornerDistance = FeatureDistance(_nitrousWindowCornerIndex, ARS.Corners.Count, i => ARS.Corners[i].Node, count);
-                int crestDistance = FeatureDistance(_nitrousWindowCrestIndex, ARS.CrestRegions.Count, i => ARS.CrestRegions[i].PeakNode, count);
-                if (cornerDistance <= 0 && crestDistance <= 0) break;        // nothing ahead that has not been placed
+                float cornerMetres = FeatureMetres(_nitrousWindowCornerIndex, ARS.Corners.Count, i => ARS.Corners[i].Node);
+                float crestMetres = FeatureMetres(_nitrousWindowCrestIndex, ARS.CrestRegions.Count, i => ARS.CrestRegions[i].PeakNode);
+                if (float.IsNaN(cornerMetres) && float.IsNaN(crestMetres)) break;   // nothing left that has not been placed
 
-                bool takeCorner = crestDistance <= 0 || (cornerDistance > 0 && cornerDistance <= crestDistance);
+                bool takeCorner = float.IsNaN(crestMetres) || (!float.IsNaN(cornerMetres) && cornerMetres <= crestMetres);
                 int node;
                 float planned;
+                float metres;
                 if (takeCorner)
                 {
                     CornerPoint corner = ARS.Corners[_nitrousWindowCornerIndex++];
                     node = corner.Node;
                     planned = PlannedCornerArrivalSpeed(corner);
+                    metres = cornerMetres;
                 }
                 else
                 {
@@ -3696,21 +3723,21 @@ const float RequirementLookaheadSeconds = 3.95f;
                     planned = ARS.TrackPoints[node].SweepCurveRadius > ARS.CrestNodeRouteRadiusMaxMeters
                         ? 999f
                         : CrestCeilingAt(node);
+                    metres = crestMetres;
                 }
 
-                int distance = takeCorner ? cornerDistance : crestDistance;
-                if (distance <= _nitrousWindowLastDistance) break;           // wrapped past the start line: the window holds a lap
+                if (metres <= _nitrousWindowTailMetres) break;            // wrapped past the start line: the window holds a lap
                 if (planned < 900f)
                 {
                     _nitrousWindowNodes[_nitrousWindowCount] = node;
                     _nitrousWindowSpeeds[_nitrousWindowCount] = planned;
                     _nitrousWindowCount++;
                 }
-                _nitrousWindowLastDistance = distance;
+                _nitrousWindowTailMetres = metres;
             }
         }
 
-        // Forward distance of the first feature strictly ahead of the car; both track lists are in node order.
+        // Index of the first feature strictly ahead of the car; both track lists are in node order.
         int FirstFeatureAhead(int length, Func<int, int> nodeAt, int count)
         {
             for (int i = 0; i < length; i++)
@@ -3721,11 +3748,13 @@ const float RequirementLookaheadSeconds = 3.95f;
             return length;
         }
 
-        // Forward distance of the feature a cursor points at, or 0 when the cursor has run off its list.
-        int FeatureDistance(int index, int length, Func<int, int> nodeAt, int count)
+        // Signed metres to the feature a cursor points at; NaN when the cursor has run off its list or the
+        // feature is behind the car.
+        float FeatureMetres(int index, int length, Func<int, int> nodeAt)
         {
-            if (index >= length) return 0;
-            return ForwardNodeDistance(nodeAt(index));
+            if (index >= length) return float.NaN;
+            float metres = SignedMetresToNode(nodeAt(index));
+            return metres <= 0f ? float.NaN : metres;
         }
 
         void StopNitrous()
