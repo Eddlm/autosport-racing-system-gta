@@ -260,12 +260,11 @@ namespace ARS
         // node. This measures that divergence ON THE AUTHOR'S OWN ROUTE at save time, so a
         // rough span announces itself in the log instead of surfacing as a track the AI
         // drives into a hill. Reporting only — never mutates the route.
-        //
         // SAMPLED, not exhaustive: one raycast per node on a 3 km route is thousands of
-        // world queries inside one menu frame (a visible stall for a number that is only
-        // diagnostic). A stride keeps the cost flat while still finding a rough span —
-        // a bad span is many nodes wide, not one — and the anchors are always included
-        // because Z is stored exactly there and interpolated between them.
+        // world queries inside one menu frame — a visible stall for a diagnostic number.
+        // A stride keeps the cost flat while still finding a rough span (a bad span is
+        // many nodes wide, not one), and the anchors are always included because Z is
+        // stored exactly there and interpolated between them.
         void ReportV2ZConfidence(string filename)
         {
             if (_v2Anchors.Count < 2 || RouteNodes.Count == 0) return;
