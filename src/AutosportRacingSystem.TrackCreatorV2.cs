@@ -146,12 +146,13 @@ namespace ARS
                 return;
             }
 
-            // undo works everywhere on an open route, including inside the closure disc
+            // undo works everywhere on an open route, including inside the closure disc — aiming in the
+            // disc must delete, not offer closure, which is why this sits above it.
             if (Game.IsControlJustPressed(2, Control.Aim)) { UndoV2Span(); return; }
 
             // closure zone: aim within one span of the start offers the closing arc — but
-            // only once two real spans exist (>= 4 anchors), so the disc cannot swallow the
-            // second apply near the start line (pre-hook R4 + review F2)
+            // only once two real spans exist (>= 4 anchors), or the disc swallows the
+            // second apply near the start line
             float closeX = ray.HitCoords.X - _v2Anchors[0].X;
             float closeY = ray.HitCoords.Y - _v2Anchors[0].Y;
             bool closureZone = _v2Anchors.Count >= 4
@@ -201,9 +202,7 @@ namespace ARS
 
             Vector3 lastAnchor = _v2Anchors[_v2Anchors.Count - 1];
             Vector3 lastDir = _v2AnchorDirs[_v2AnchorDirs.Count - 1];
-            // Constant-arc law: reflect the arrival direction about the chord, so both half-arcs
-            // sweep equally. Horizontal only, vertical from the road grade — a 3D reflection mirrors
-            // the previous grade and oscillates. Creation only: a drag freezes directions (ruling 12).
+            // Creation only: a drag freezes directions. The constant-arc derivation lives at DeriveV2Direction.
             Vector3 newDir = DeriveV2Direction(lastAnchor, lastDir, ray.HitCoords);
 
             BiarcSpan span = BiarcGenerator.Solve(lastAnchor, lastDir, ray.HitCoords, newDir, _v2SpanNodes);
@@ -213,7 +212,6 @@ namespace ARS
 
             if (Game.IsControlJustPressed(2, Control.Attack))
             {
-                // grab-vs-apply: click on a sphere grabs it; click on ground applies
                 int grabK = NearestV2Anchor(ray.HitCoords);
                 if (grabK >= 0) { StartV2Drag(grabK); return; }
 
@@ -259,7 +257,7 @@ namespace ARS
             return best;
         }
 
-        // Direction law (D4, one derivation for creation and drag): reflect about the chord in the
+        // Direction law, one derivation for creation and drag: reflect about the chord in the
         // horizontal plane, then set the vertical from the road grade. Never reflect the grade — it
         // oscillates instead of sampling the terrain.
         Vector3 DeriveV2Direction(Vector3 pastAnchor, Vector3 pastDir, Vector3 here)
