@@ -43,9 +43,8 @@ namespace ARS
         // would be three hundred markers a frame for a line the markers already outline.
         const float V2SpineRangeMeters = 150f;
 
-        // Drag state (D3 + Stage 2 rulings: directions FROZEN during a drag, exactly the
-        // two flanking spans regenerate; the apex table is rebuilt once the drag LANDS,
-        // never per frame).
+        // Drag state: directions FROZEN during a drag, exactly the two flanking spans regenerate; the
+        // apex table is rebuilt once the drag LANDS, never per frame.
         int _v2DragAnchor = -1;
         Vector3 _v2DragOriginalPos;
         Vector3 _v2DragOriginalDir;
