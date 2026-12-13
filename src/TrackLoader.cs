@@ -139,9 +139,10 @@ namespace ARS
                 }
 
                 // a circuit must be long enough to hold a grid: BuildCircuitGrid yields
-                // roughly (nodes - max(50, nodes/4)) slots and the race caps opponents at
-                // slots-3, so under ~40 nodes the grid is empty and the race tears down
-                // after the player has already committed to starting it. ARS.IsPointToPoint
+                // roughly (nodes - min(50, nodes/4)) slots and the race caps opponents at
+                // slots-3 — the reservation is a quarter on short circuits, capped at 50
+                // on long ones. The ~50-node guard below is conservative against that law.
+                // ARS.IsPointToPoint
                 // is not assigned yet at this point in the load, so derive it the same way
                 // the pipeline does below: endpoints more than 20 m apart mean a sprint.
                 bool v2IsSprint = ARS.RouteNodes.Count > 1 &&
