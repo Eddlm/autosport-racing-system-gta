@@ -165,7 +165,7 @@ namespace ARS
                 BiarcSpan closing = BiarcGenerator.Solve(closeFrom, closeFromDir, _v2Anchors[0], _v2AnchorDirs[0], _v2SpanNodes);
                 bool closingRefused = !V2SpanOk(closing);
                 if (closingRefused)
-                    DrawLine(closeFrom + new Vector3(0, 0, 0.2f), _v2Anchors[0] + new Vector3(0, 0, 0.2f), Color.Red);   // refused Solve leaves the buffer stale — draw the intent, not the leftovers
+                    DrawLine(closeFrom + new Vector3(0, 0, 0.2f), _v2Anchors[0] + new Vector3(0, 0, 0.2f), Color.Red);   // a refused Solve leaves the buffer stale — draw the intent, not the leftovers
                 else
                     DrawV2BufferLines(_v2SpanNodes, closing.NodeCount, Color.Green);
 
@@ -383,9 +383,7 @@ namespace ARS
         }
 
         // Release: evaluate everything, then write — the lattice is untouched unless every
-        // affected span solves. Prefix through anchor k-1 stays, the flanking spans are
-        // regenerated, the committed tail stays. Tail regions are replaced first so earlier
-        // indices stay valid.
+        // affected span solves. Tail regions are replaced first so earlier indices stay valid.
         void EndV2Drag()
         {
             int k = _v2DragAnchor;
@@ -399,7 +397,6 @@ namespace ARS
                 return;
             }
 
-            // solve everything from the final state; nothing is written until all checks pass
             bool hasA = k >= 1;
             bool hasB = k + 1 < _v2Anchors.Count;
             bool hasC = k == 0 && _v2CircuitClosed;   // the closing span, which starts at the seam
