@@ -617,7 +617,7 @@ namespace ARS
         }
 
         // Snap a range of a span buffer to the map (Sprint held = interpolated mode).
-        // Boundary nodes (index 0, and 10 when the far anchor stays) are the caller's law.
+        // Boundary nodes (index 0, and the far end when it stays) are the caller's law.
         void SnapV2BufferRange(Vector3[] buffer, int from, int to)
         {
             if (Game.IsControlPressed(2, Control.Sprint)) return;
@@ -628,9 +628,6 @@ namespace ARS
                 if (toGround.DitHitAnything) buffer[i] = new Vector3(node.X, node.Y, toGround.HitCoords.Z);
             }
         }
-
-        // WriteV2SpanNodes retired with the fixed-10 lattice: drag commits are list
-        // surgery now (EndV2Drag), so there is no fixed-range writer left.
 
         void DrawV2BufferLines(Vector3[] buffer, int nodeCount, Color col)
         {
@@ -648,7 +645,7 @@ namespace ARS
             SnapV2BufferRange(_v2SpanNodes, 0, nodeCount);
         }
 
-        // Ruling 18: the start line IS the first biarc — a straight along the camera
+        // The start line IS the first biarc — a straight along the camera
         // forward, dissolving V1's 1 m direction stub. Two anchors, one span.
         void PlaceV2Start(Vector3 hit)
         {
