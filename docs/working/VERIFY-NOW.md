@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2260** (`283016991b09ff70`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2262** (`98c3f144eb24f884`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -39,6 +39,15 @@ only prints past a +3.5 / −1.5 m/s miss, and a pass arriving within ±0.05 of 
 a step; corner-speed verdicts move in up to 3 m/s jumps (10 until 2259) and a wide pass now pays
 −3 flat (was −10) with nothing below it, so watch a corner that keeps leaving the road walk its offset down without a floor.
 And per 2260: watch for factors stepping UP on gentle arrivals — the rise direction is live now.
+
+Follow-up, same sitting (2261): the brake ramp's end is HARDCODED 20 nodes before the apex (`BrakeAimNode`, probe comment
+in place of the lane-arc aim) — «the hardcoded 20m works well», stress test pending; flip-back is one line.
+
+Follow-up, same sitting (2262): the nitrous election's road gate is a WINDOW of the next ten speedpoints (corners + binding
+crest peaks, `NitrousWindowClear` / `UpdateNitrousWindow` in Racer.cs) — the burn's end speed (current acceleration
+extrapolated + 3 m/s) must clear every one: no feature inside the burn, and braking distance + 6 s of no-brake road in
+hand. The radius gate (800 m) and the 8 s corner gate sit behind `NitrousWindowEnabled` = true; delete once verified.
+`finishSpender` still bypasses the road gate (unchanged, his call pending).
 
 ## AY · 2026-11-28 (2146 → 2147) — the verdict goes clearance-only: the road is the referee
 

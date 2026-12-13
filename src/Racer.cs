@@ -477,6 +477,7 @@ namespace ARS
                 float shift = ARS.MphToMps(ARS.CornerOffsetMph - _cornerOffsetSeedMph);
                 foreach (CornerContext context in _cornerContexts.Values)
                     context.CornerSpeedOffsetMps += shift;
+                _nitrousWindowDirty = true;
                 _cornerOffsetSeedMph = ARS.CornerOffsetMph;
             }
 
@@ -520,6 +521,25 @@ namespace ARS
         const ulong CheatPowerIncreaseHash = 0xB59E4BD37AE292DB;
         const ulong MaxDriveGearHash = 0x24910C3D66BA770D;
         const ulong CurrentDriveGearHash = 0x56185A25D45A0DCD;
+
+        // ---- Nitrous window: the next speedpoints ahead ---------------------------------------------
+        // A speedpoint is a feature the plan slows the car for: a corner, or a crest that binds. The window
+        // holds the nearest ten, in track order, and nitrous is its only reader. Each slot is the feature's
+        // node and this car's planned speed there; distance is not stored, it is SignedMetresToNode at the question.
+        // Filled on events, never per frame: a slot drops when the car passes its node, and one feature is
+        // appended to take its place. Refilled whole when a learner step or a race reset moves a speed.
+        const int NitrousWindowSlots = 10;
+        // Off returns to the radius gate and the 8 s corner gate that this window replaces. Delete them once verified.
+        const bool NitrousWindowEnabled = true;
+        const float NitrousBurnEndAdderMps = 3f;      // nitrous adds thrust the car's own acceleration does not show
+        const float NitrousNoBrakeSeconds = 6f;       // road wanted with no braking at all, burn included
+        readonly int[] _nitrousWindowNodes = new int[NitrousWindowSlots];
+        readonly float[] _nitrousWindowSpeeds = new float[NitrousWindowSlots];
+        int _nitrousWindowCount = 0;
+        int _nitrousWindowCornerIndex = 0;    // next corner not yet placed in the window
+        int _nitrousWindowCrestIndex = 0;     // next crest region not yet placed in the window
+        int _nitrousWindowLastDistance = -1;  // forward node distance of the tail, -1 when empty
+        bool _nitrousWindowDirty = true;
 
         const ulong FullyChargeNitrousHash = 0x1A2BCC8C636F9226;
         const ulong OverrideNitrousLevelHash = 0xC8E9B6B71B8E660D;
@@ -726,6 +746,7 @@ namespace ARS
             VehicleData.ResetLapPeaks();
             Lap = 0;
             _nitrousLapUsed = -1;
+            _nitrousWindowDirty = true;
             RacePosition = 0;
             FinalPosition = 0;
             IsDNF = false;
@@ -2371,6 +2392,7 @@ const float RequirementLookaheadSeconds = 3.95f;
                 float hitBefore = TryGetCornerContext(apexNode, out CornerContext hitContext) ? hitContext.CornerSpeedOffsetMps : 0f;
                 float hitAfter = hitBefore - CornerSpeedLearnDeltaLimitMps;
                 CornerContextForWrite(apexNode).CornerSpeedOffsetMps = hitAfter;
+                _nitrousWindowDirty = true;
                 float hitApplied = hitAfter - hitBefore;
                 string hitDelta = (hitApplied >= 0f ? "+" : "")
                     + hitApplied.ToString("0.00", CultureInfo.InvariantCulture) + " m/s";
@@ -2427,6 +2449,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             float after = before + delta;
 
             CornerContextForWrite(apexNode).CornerSpeedOffsetMps = after;
+            _nitrousWindowDirty = true;
             float applied = after - before;
 
             string deltaText = (applied >= 0f ? "+" : "") + applied.ToString("0.00", CultureInfo.InvariantCulture) + " m/s";
@@ -3362,14 +3385,21 @@ const float RequirementLookaheadSeconds = 3.95f;
                 && RemainingRaceDistanceMeters() <= speed * (NitrousDurationMs / 1000f) + NitrousFinishExtraDistance;
             if (!finishSpender)
             {
-                CornerPoint corner = _nextApexCorner;
+                if (NitrousWindowEnabled)
+                {
+                    if (!NitrousWindowClear()) return false;
+                }
+                else
+                {
+                    CornerPoint corner = _nextApexCorner;
 
-                if (NitrousRouteRadius() <= NitrousMinRouteRadiusMeters) return false;
-                int entranceNode = corner == null
-                    ? NextApexNode
-                    : (corner.StartNode >= 0 ? corner.StartNode : OffsetCornerNode(NextApexNode, -corner.EntranceNodes));
+                    if (NitrousRouteRadius() <= NitrousMinRouteRadiusMeters) return false;
+                    int entranceNode = corner == null
+                        ? NextApexNode
+                        : (corner.StartNode >= 0 ? corner.StartNode : OffsetCornerNode(NextApexNode, -corner.EntranceNodes));
 
-                if (SignedMetresToNode(entranceNode) / Math.Max(speed, 1f) < NitrousCornerLookaheadSeconds) return false;
+                    if (SignedMetresToNode(entranceNode) / Math.Max(speed, 1f) < NitrousCornerLookaheadSeconds) return false;
+                }
             }
 
             bool rivalNearbyFaster = false;
@@ -3587,6 +3617,125 @@ const float RequirementLookaheadSeconds = 3.95f;
             ARS.Log(ARS.LogImportance.Info, "Player nitrous fired on lap " + Lap);
             StartNitrous();
             return true;
+        }
+
+        // ---- Nitrous window ----------------------------------------------------------------------------
+
+        // True when every speedpoint in the window leaves room for a burn: the car, still accelerating as it is
+        // now plus nitrous, must reach no feature inside the burn and be able to brake to each feature's planned
+        // speed with the whole no-brake stretch still in hand. One wrong "yes" costs the lap's bottle, so any
+        // feature that cannot be judged refuses.
+        bool NitrousWindowClear()
+        {
+            UpdateNitrousWindow();
+            if (_nitrousWindowCount == 0) return true;
+
+            float speed = Car.Velocity.Length();
+            float burnSeconds = NitrousDurationMs / 1000f;
+            float burnMeters = speed * burnSeconds;
+            float endSpeed = Math.Max(speed, speed + VehicleData.GetLongitudinalGs(Car.ForwardVector) * Handling.Gravity * burnSeconds
+                + NitrousBurnEndAdderMps);
+
+            for (int i = 0; i < _nitrousWindowCount; i++)
+            {
+                float metres = SignedMetresToNode(_nitrousWindowNodes[i]);
+                if (metres <= burnMeters) return false;                       // the burn would run into this feature
+                float decel = BrakingDecel(_nitrousWindowNodes[i], metres);
+                float brakeMeters = endSpeed <= _nitrousWindowSpeeds[i]
+                    ? 0f
+                    : (endSpeed * endSpeed - _nitrousWindowSpeeds[i] * _nitrousWindowSpeeds[i]) / (2f * decel);
+                if (metres < burnMeters + brakeMeters + endSpeed * NitrousNoBrakeSeconds) return false;
+            }
+            return true;
+        }
+
+        // Drop what the car has passed, then top the window back up. A refill from scratch happens only when
+        // a speed moved (dirty) or when the car was placed past the tail's neighbourhood.
+        void UpdateNitrousWindow()
+        {
+            int count = ARS.TrackPoints.Count;
+            if (count == 0 || (ARS.Corners.Count == 0 && ARS.CrestRegions.Count == 0))
+            {
+                _nitrousWindowCount = 0;
+                return;
+            }
+
+            int drop = 0;
+            while (drop < _nitrousWindowCount && ForwardNodeDistance(_nitrousWindowNodes[drop]) <= 0) drop++;
+            if (drop > 0)
+            {
+                for (int i = drop; i < _nitrousWindowCount; i++)
+                {
+                    _nitrousWindowNodes[i - drop] = _nitrousWindowNodes[i];
+                    _nitrousWindowSpeeds[i - drop] = _nitrousWindowSpeeds[i];
+                }
+                _nitrousWindowCount -= drop;
+                _nitrousWindowLastDistance = _nitrousWindowCount > 0 ? ForwardNodeDistance(_nitrousWindowNodes[_nitrousWindowCount - 1]) : -1;
+            }
+
+            if (_nitrousWindowDirty || _nitrousWindowLastDistance < 0)
+            {
+                _nitrousWindowCount = 0;
+                _nitrousWindowLastDistance = -1;
+                _nitrousWindowCornerIndex = FirstFeatureAhead(ARS.Corners.Count, i => ARS.Corners[i].Node, count);
+                _nitrousWindowCrestIndex = FirstFeatureAhead(ARS.CrestRegions.Count, i => ARS.CrestRegions[i].PeakNode, count);
+                _nitrousWindowDirty = false;
+            }
+
+            // Top up. A feature that binds nothing (planned speed 999) takes no slot; the cursor just moves past it.
+            int guard = 40;
+            while (_nitrousWindowCount < NitrousWindowSlots && guard-- > 0)
+            {
+                int cornerDistance = FeatureDistance(_nitrousWindowCornerIndex, ARS.Corners.Count, i => ARS.Corners[i].Node, count);
+                int crestDistance = FeatureDistance(_nitrousWindowCrestIndex, ARS.CrestRegions.Count, i => ARS.CrestRegions[i].PeakNode, count);
+                if (cornerDistance <= 0 && crestDistance <= 0) break;        // nothing ahead that has not been placed
+
+                bool takeCorner = crestDistance <= 0 || (cornerDistance > 0 && cornerDistance <= crestDistance);
+                int node;
+                float planned;
+                if (takeCorner)
+                {
+                    CornerPoint corner = ARS.Corners[_nitrousWindowCornerIndex++];
+                    node = corner.Node;
+                    planned = PlannedCornerArrivalSpeed(corner);
+                }
+                else
+                {
+                    node = ARS.CrestRegions[_nitrousWindowCrestIndex++].PeakNode;
+                    // Same exemption as the plan: a crest on an open radius costs no grip and caps nothing.
+                    planned = ARS.TrackPoints[node].SweepCurveRadius > ARS.CrestNodeRouteRadiusMaxMeters
+                        ? 999f
+                        : CrestCeilingAt(node);
+                }
+
+                int distance = takeCorner ? cornerDistance : crestDistance;
+                if (distance <= _nitrousWindowLastDistance) break;           // wrapped past the start line: the window holds a lap
+                if (planned < 900f)
+                {
+                    _nitrousWindowNodes[_nitrousWindowCount] = node;
+                    _nitrousWindowSpeeds[_nitrousWindowCount] = planned;
+                    _nitrousWindowCount++;
+                }
+                _nitrousWindowLastDistance = distance;
+            }
+        }
+
+        // Forward distance of the first feature strictly ahead of the car; both track lists are in node order.
+        int FirstFeatureAhead(int length, Func<int, int> nodeAt, int count)
+        {
+            for (int i = 0; i < length; i++)
+            {
+                int distance = ForwardNodeDistance(nodeAt(i));
+                if (distance > 0 && distance <= count / 2) return i;
+            }
+            return length;
+        }
+
+        // Forward distance of the feature a cursor points at, or 0 when the cursor has run off its list.
+        int FeatureDistance(int index, int length, Func<int, int> nodeAt, int count)
+        {
+            if (index >= length) return 0;
+            return ForwardNodeDistance(nodeAt(index));
         }
 
         void StopNitrous()
