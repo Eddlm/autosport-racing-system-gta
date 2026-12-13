@@ -219,11 +219,11 @@ namespace ARS
         float AppliedTcsCap => SmoothedCapsApplied ? _tcsSmooth.Value : Control.MaxThrottleFromTCS;
         float AppliedStabilityCap => SmoothedCapsApplied ? _stabSmooth.Value : Control.MaxThrottleFromStability;
 
-        readonly SmoothFloat _brkSmooth = new SmoothFloat(0f, BrakeSmoothRate);
+        readonly SmoothFloat _brkSmooth = new SmoothFloat(0f, BrakeSmoothRate, PedalSmoothCapPerSecond);
         readonly SmoothFloat _tcsSmooth = new SmoothFloat(1f, TcsSmoothRate);
         readonly SmoothFloat _stabSmooth = new SmoothFloat(1f, StabSmoothRate);
         float _thrFinal;
-        readonly SmoothFloat _thrSmooth = new SmoothFloat(0f, ThrottleSmoothRate);
+        readonly SmoothFloat _thrSmooth = new SmoothFloat(0f, ThrottleSmoothRate, PedalSmoothCapPerSecond);
         readonly SmoothFloat _routeSmooth = new SmoothFloat(0f, RouteSmoothRate);
         float _thrDelta;
         float _thrTarget;
@@ -2006,9 +2006,13 @@ const float RequirementLookaheadSeconds = 3.95f;
         }
         const float ThrottleLogBelow = 0.9f;
         const float PedalSlewMaxPerTick = 0.5f;
+        // The pedal smooth's cap on movement, 4 per second (Edd, frame-independent): big pedal moves climb
+        // at 4/s instead of leaving at rate × gap; small trims keep the exponential's snap. Crossover is at
+        // a gap of 4/5 = 0.8, so the cap governs only the top fifth of travel.
+        const float PedalSmoothCapPerSecond = 4f;
         // The UI follower's exponential rate per second: 95% after about half a second.
-        const float ThrottleSmoothRate = 6f;
-        const float BrakeSmoothRate = 6f;
+        const float ThrottleSmoothRate = 5f;
+        const float BrakeSmoothRate = 5f;
         // The route speed chases at half the gauges' rate: section switches take about a second, and the
         // target chain's 2 s anticipation carries the lag.
         const float RouteSmoothRate = 3f;

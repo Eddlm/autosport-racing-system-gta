@@ -468,16 +468,25 @@ namespace ARS
         public float Target;
         public float Value;
         readonly float _ratePerSecond;
+        // Optional absolute ceiling on the step per second. The exponential is relative — it closes a
+        // fraction of the gap, so a far target leaves at rate × gap and looks like a jump. Below this
+        // gap (gap = cap / rate) the exponential governs and small corrections stay snappy; above it
+        // the cap governs and big moves move at cap per second, frame-rate correct via dt.
+        readonly float _capPerSecond;
 
-        public SmoothFloat(float initial, float ratePerSecond)
+        public SmoothFloat(float initial, float ratePerSecond, float capPerSecond = float.PositiveInfinity)
         {
             Target = Value = initial;
             _ratePerSecond = ratePerSecond;
+            _capPerSecond = capPerSecond;
         }
 
         public void Advance(float dtSeconds)
         {
-            Value += (Target - Value) * (1f - (float)Math.Exp(-_ratePerSecond * dtSeconds));
+            float step = (Target - Value) * (1f - (float)Math.Exp(-_ratePerSecond * dtSeconds));
+            if (_capPerSecond < float.PositiveInfinity)
+                step = ARS.Clamp(step, -_capPerSecond * dtSeconds, _capPerSecond * dtSeconds);
+            Value += step;
         }
     }
 }
