@@ -761,6 +761,34 @@ never braked for, the plan is running on the seed, which is a guess. It is why t
 is not the one to judge the AI on, and why a learner that corrects on bad evidence is worse than no
 learner at all.
 
+## Nitrous — a bottle spent only where the road cannot take it back
+
+**Goal:** spend nitrous only when nothing ahead could conceivably force the car to slow. The cost is
+asymmetric, and the asymmetry is the whole design: one bottle exists per lap, so a wrong *yes* is spent
+on a panic brake into whatever comes after, while a wrong *no* simply waits for the next straight. Every
+gate below therefore fails towards no.
+
+**Why a horizon and not a radius.** The car never stores a speed for a future node — the plan collapses
+the future into a speed the car should hold *now* (the lowest of the queued apexes' braking curves, the
+smoothed route term and the crest ceiling). So "what will the plan want in six seconds" can only be
+evaluated, never looked up. The nitrous window is that evaluation, cached: ten slots per racer, each a
+feature the plan slows the car for — a corner, or a crest that binds — with the speed wanted there. It
+fills on events, not on a timer: a slot drops when the car passes its node and one feature is appended;
+the list is refilled whole only when a learner moves a corner's speed or a race resets. Nitrous is its
+only reader, and it mirrors the plan rather than feeding it.
+
+**The test.** Extrapolate the car's own acceleration across the burn, add a flat allowance for the
+thrust that acceleration does not show, and then require every slot to pass two things: the burn must
+not reach it, and the road past it must still hold the no-brake stretch after braking down to that
+slot's speed. A crest is exempted by its own route radius, the same exemption the plan applies — a crest
+on an open bend costs no grip. The old radius and eight-second corner gates remain behind
+`NitrousWindowEnabled` until the window has been driven; both they and the switch go once it has.
+
+**Two traps, both found in review.** `ForwardNodeDistance` wraps on a circuit — a node already behind
+the car reads as roughly a lap ahead — so any decision about "passed" must use `SignedMetresToNode`,
+which is signed. And the burn's length must use the mean of entry and end speed: the car does not hold
+one speed while nitrous pushes it.
+
 ## The settings guard — a key that is touched but not owned
 
 **Goal:** make it impossible for a setting to look like it persists while the next load quietly deletes it.
