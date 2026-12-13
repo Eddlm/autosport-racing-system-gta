@@ -1,8 +1,7 @@
 // One span = one biarc: the V2 route generator (docs/working/TRACK-CREATOR-V2-PLAN.md).
 // Closed-form equal-chord split, proven by the 10k-case sweep in tools/biarc-poc:
 // two circular arcs joined G1, evenly divided by arc length. The metre is the law:
-// N = NodeCountFor(length) ≈ 1 m per node, the lattice is the derived cache
-// (the count per span varies with the span's length).
+// N = NodeCountFor(length) ≈ 1 m per node, the lattice is the derived cache.
 // Pure geometry: X/Y horizontal plane, no World calls (the creator raycasts nodes
 // as its own post-pass); node Z interpolates along the arc.
 using GTA.Math;
@@ -29,12 +28,11 @@ namespace ARS
         public const int MaxNodes = 200;   // authoring cap — the creator refuses longer spans
 
         // Pitch floor, the one statement of it. NodeCountFor floors a short span to MinNodes,
-        // so a short span's pitch is L / MinNodes: the lattice gets DENSER as the span gets
-        // shorter, and every consumer window downstream counts NODES, not metres — a pitch
-        // under 1 m silently shrinks the ±2/±4/±8/±10-node windows and the 200-step metre
-        // walk by the same factor. 3.5 m is MinNodes / 0.875: the shortest span whose
-        // floor-pitch still sits inside this law's own -12.5% band for N=4. Anything below
-        // it is a hand-edited or corrupted file, and the loader refuses it.
+        // so its pitch is L / MinNodes: the lattice gets DENSER as the span gets shorter, and
+        // every consumer window counts NODES, not metres — the ±2/±4/±8/±10-node windows
+        // and the 200-step metre walk shrink by the same factor. 3.5 m is MinNodes / 0.875:
+        // the shortest span whose floor-pitch stays inside this law's own -12.5% band
+        // (below it is hand-edited or corrupted, and the loader refuses it).
         public const float MinSpanMetres = 3.5f;
         const float ColinearEps = 1e-4f;          // ~0.0057 deg on |cross|
         const float MinChord = 0.01f;             // metres
@@ -74,15 +72,13 @@ namespace ARS
         { while (a > (float)Math.PI) a -= 2f * (float)Math.PI; while (a < -(float)Math.PI) a += 2f * (float)Math.PI; return a; }
 
         // Solve one span from anchor p0 (unit direction dir0) to anchor p1 (unit direction dir1).
-        // The node count is the length law: N = NodeCountFor(TotalLength) — as many ~1 m
-        // nodes as the arc fits. The caller-owned buffer is filled with
-        // N + 1 positions evenly divided by arc length ONLY if it is large enough; a small
-        // or null buffer turns the call into a pure measure (NodeCount still returned), so
-        // callers never need a "re-solve to learn N" path. Only the X/Y projection of the
-        // directions drives the geometry (normalised here — a 3D direction with a vertical
-        // component is accepted; only a vertical direction refuses. Node Z
-        // interpolates from p0.Z to p1.Z along the arc. On any refusal the buffer is left
-        // untouched and NodeCount is 0.
+        // The caller-owned buffer is filled with N + 1 positions evenly divided by arc length
+        // ONLY if it is large enough; a small or null buffer turns the call into a pure measure
+        // (NodeCount still returned), so callers never need a "re-solve to learn N" path. Only
+        // the X/Y projection of the directions drives the geometry (normalised here — a 3D
+        // direction with a vertical component is accepted; only a vertical direction refuses).
+        // Node Z interpolates from p0.Z to p1.Z along the arc. On any refusal the buffer is
+        // left untouched and NodeCount is 0.
         public static BiarcSpan Solve(Vector3 p0, Vector3 dir0, Vector3 p1, Vector3 dir1, Vector3[] nodes)
         {
             BiarcSpan span = new BiarcSpan();
