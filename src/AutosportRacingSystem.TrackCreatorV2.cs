@@ -1,10 +1,5 @@
-// V2 track creator: biarc spans from sparse anchors (docs/working/TRACK-CREATOR-V2-PLAN.md).
-// Laws: start line = first straight along camera forward (ruling 18); anchor direction
-// derived from point geometry — horizontal reflection + road-grade verticality (D4,
-// Stage 2 ruling 6); node Z interpolated along the biarc between raycast anchor Zs (D1);
-// single-span apply (D2); LATTICE (ruling 7): N = max(4, round(span length)) nodes per
-// span, ~1 m pitch — the lattice is a derived cache of the anchors, counts cached per
-// span so the invariant guard never reads live drag geometry.
+// V2 track creator: biarc spans from sparse anchors. Laws, rulings and the lattice pitch live in
+// docs/working/TRACK-CREATOR-V2-PLAN.md; the lattice is a derived cache of the anchors.
 using GTA;
 using GTA.Math;
 using System;
@@ -57,10 +52,9 @@ namespace ARS
         Vector3 _v2DragOriginalPos;
         Vector3 _v2DragOriginalDir;
 
-        // Circuit closure (Stage 2b, pre-hook deleg_89e6e738 amendments folded):
-        // explicit state — never inferred from geometry, so dragging anchor 0 cannot
-        // silently "open" a closed ring. The phantom anchor (last = anchor 0's twin)
-        // keeps the lattice invariant true with no special cases.
+        // Circuit closure is explicit state, never inferred from geometry, so dragging anchor 0 cannot
+        // silently open a closed ring. The phantom anchor (a twin of anchor 0) keeps the lattice
+        // invariant true with no special cases.
         bool _v2CircuitClosed = false;
         const float V2ClosureRadius = 10f;   // metres, XY — aim within this of the start to offer closure
 
@@ -100,10 +94,8 @@ namespace ARS
                 return;
             }
 
-            // lattice invariant, from the CACHED counts only — live drag geometry never
-            // enters it (a moved anchor changes its span length, not its cached count).
-            // A race or track load that replaced RouteNodes mid-draft breaks it — leave
-            // the loaded route alone and exit V2 editing instead.
+            // Lattice invariant, from the CACHED counts only: a drag changes a span's length, not its
+            // count. A load that replaced RouteNodes mid-draft breaks it — exit V2 editing instead.
             if (_v2Anchors.Count > 0 && RouteNodes.Count != V2ExpectedNodeCount())
             {
                 Log(LogImportance.Error, "V2 creator: the route changed underneath the draft (loaded track or race), so V2 editing ended.");
@@ -212,15 +204,9 @@ namespace ARS
 
             Vector3 lastAnchor = _v2Anchors[_v2Anchors.Count - 1];
             Vector3 lastDir = _v2AnchorDirs[_v2AnchorDirs.Count - 1];
-            // Constant-arc law (the S-bisector fix): a single circular arc's chord bisects
-            // its tangents, so the new anchor's direction = the arrival direction reflected
-            // about the chord. Both half-arcs then carry equal sweep — a constant, monotone
-            // turn. Pure point geometry (D4), creation only: a DRAG freezes directions
-            // (ruling 12 — the reflection is a chained recurrence and would wobble the tail).
-            // VERTICALITY (his drive 2026-12-01): the reflection runs in the HORIZONTAL plane
-            // only; the vertical component is the road grade from the past anchor to this
-            // one (rise over run, D1 point-geometry). A 3D reflection mirrors the previous
-            // grade and oscillates up/down forever instead of sampling the terrain.
+            // Constant-arc law: reflect the arrival direction about the chord, so both half-arcs
+            // sweep equally. Horizontal only, vertical from the road grade — a 3D reflection mirrors
+            // the previous grade and oscillates. Creation only: a drag freezes directions (ruling 12).
             Vector3 newDir = DeriveV2Direction(lastAnchor, lastDir, ray.HitCoords);
 
             BiarcSpan span = BiarcGenerator.Solve(lastAnchor, lastDir, ray.HitCoords, newDir, _v2SpanNodes);
@@ -276,12 +262,9 @@ namespace ARS
             return best;
         }
 
-        // Direction law (D4, one derivation for creation and drag): reflect the previous
-        // anchor's direction about the chord in the HORIZONTAL plane (constant-arc law —
-        // it is a planar law), then set the vertical component to the road grade between
-        // the past anchor and this one (rise over run). The vertical NEVER comes from the
-        // reflection: mirroring the previous grade oscillates up/down without bound; the
-        // grade samples the terrain point-to-point and always stabilises.
+        // Direction law (D4, one derivation for creation and drag): reflect about the chord in the
+        // horizontal plane, then set the vertical from the road grade. Never reflect the grade — it
+        // oscillates instead of sampling the terrain.
         Vector3 DeriveV2Direction(Vector3 pastAnchor, Vector3 pastDir, Vector3 here)
         {
             float chX = here.X - pastAnchor.X;
@@ -352,12 +335,9 @@ namespace ARS
             _v2DragOriginalDir = _v2AnchorDirs[k];
         }
 
-        // Live drag: the anchor follows the ground hit while Attack is held; the two
-        // flanking spans re-solve every frame into the preview buffers. The DRAGGED
-        // anchor's direction re-derives live by the creation law (horizontal reflection +
-        // grade). Neighbours' directions stay frozen. No apex pass runs mid-drag (the table is
-        // stale by design and the overlay hides); preview uses interpolated Z only — snapping
-        // happens once, on commit.
+        // Live drag: the anchor follows the ground hit, the two flanking spans re-solve into the
+        // preview buffers, and the dragged anchor's direction re-derives by the creation law while
+        // its neighbours freeze. No apex pass mid-drag — the table is stale by design.
         void UpdateV2Drag(Vector3 target)
         {
             int k = _v2DragAnchor;
@@ -408,12 +388,10 @@ namespace ARS
             DrawV2BufferLines(buffer, span.NodeCount, Color.Yellow);
         }
 
-        // Release: evaluate everything, THEN write — the lattice is never touched unless
-        // every affected span solves. Surgery keeps the prefix through anchor k-1
-        // INCLUSIVE, inserts the regenerated flanking spans (each minus the far boundary
-        // node the untouched anchor owns), and leaves the committed tail in place;
-        // counts and widths rebuild from the caches. Tail regions are surgically replaced
-        // FIRST so earlier indices stay valid.
+        // Release: evaluate everything, then write — the lattice is untouched unless every
+        // affected span solves. Prefix through anchor k-1 stays, the flanking spans are
+        // regenerated, the committed tail stays. Tail regions are replaced first so earlier
+        // indices stay valid.
         void EndV2Drag()
         {
             int k = _v2DragAnchor;
@@ -538,10 +516,9 @@ namespace ARS
             _v2ParityIsPointToPoint = false;
         }
 
-        // The apex overlay's one entry (his spec 2026-12-02): full recomputation on every edit,
-        // through the loader's own expansion + the race's own pass — never a re-implementation.
-        // Runs on the PARITY lattice (anchor-interpolated Z), so what is drawn is what racing
-        // will compute; the drawn lattice stays raycast-snapped.
+        // The apex overlay's one entry: full recomputation on every edit, through the loader's own
+        // expansion and the race's own pass — never a re-implementation — on the PARITY lattice, so
+        // what is drawn is what racing will compute.
         void RebuildV2ApexPass()
         {
             int previousCorners = _v2Corners.Count;
@@ -549,9 +526,8 @@ namespace ARS
 
             if (_v2Anchors.Count < 2) return;
 
-            // One width per ANCHOR (the phantom takes the closing span's width); the cache
-            // is one per SPAN. Truncated to whole metres because the file stores <Wide> as an
-            // int, and the parity lattice has to be the file's lattice.
+            // One width per ANCHOR, one cached per SPAN (the phantom takes the closing span's width).
+            // Whole metres, because the file stores <Wide> as an int and the parity lattice must match.
             List<float> apexWidths = new List<float>(_v2Anchors.Count);
             for (int i = 0; i < _v2Anchors.Count; i++)
             {
@@ -562,12 +538,10 @@ namespace ARS
                 apexWidths.Add((float)(int)spanWidth);
             }
 
-            // PARITY LATTICE: run the pass on the numbers the FILE will hold, not on the live
-            // floats. The race loads 4-decimal positions and 6-decimal directions, and a
-            // sub-millimetre shift is enough to flip a 0.###-formatted radius through a
-            // nearly-degenerate circumradius — signing the table from unrounded anchors would
-            // make the save-time proof cry MISMATCH on healthy tracks. Quantised here, both
-            // sides compute from bit-identical inputs and a MISMATCH is a real divergence.
+            // PARITY LATTICE: run the pass on the numbers the FILE will hold. The race loads
+            // 4-decimal positions and 6-decimal directions, and a sub-millimetre shift flips a
+            // 0.###-formatted radius through a near-degenerate circumradius — from unrounded
+            // anchors the save-time proof would cry MISMATCH on a healthy track.
             List<Vector3> parityAnchors = new List<Vector3>(_v2Anchors.Count);
             List<Vector3> parityDirs = new List<Vector3>(_v2Anchors.Count);
             for (int i = 0; i < _v2Anchors.Count; i++)
@@ -588,19 +562,13 @@ namespace ARS
             }
             if (nodes.Count < 6) return;   // the loader's own floor
 
-            // Version 3 writes one height per node FROM THIS LIST (the raycast-snapped drawing
-            // lattice), and the loader applies them instead of the chord. The parity lattice must
-            // do the same, or the save-time proof compares the stored law against the chord law
-            // and cries MISMATCH on a healthy track. Counts agree by construction (same generator,
-            // same anchors); a mismatch falls back to the chord exactly as the loader would.
+            // Version 3 stores one height per node from the drawing lattice and the loader applies
+            // them, so the parity pass must apply them too or the proof compares two different laws.
+            // A count mismatch falls back to the chord, as the loader would.
             if (RouteNodes.Count == nodes.Count)
             {
-                // Quantised to the FILE's grid, not the live float: the writer stores integer
-                // centimetres, and the loader applies exactly centimetre/100. A half-centimetre
-                // of difference is enough to flip a bump across BumpMinLipDrop — measured on
-                // `Height`, where the live lattice found 4 lips and the stored file 5 (node 553).
-                // Same argument as the 4-decimal anchors above: both sides must compute from
-                // bit-identical inputs for a MISMATCH to mean divergence.
+                // Integer centimetres, as the writer stores them: half a centimetre flips a bump
+                // across BumpMinLipDrop (measured on `Height`, 4 lips live vs 5 stored).
                 for (int i = 0; i < nodes.Count; i++)
                     nodes[i] = new Vector3(nodes[i].X, nodes[i].Y,
                         (float)(int)Math.Round(RouteNodes[i].Z * 100f, MidpointRounding.AwayFromZero) / 100f);
@@ -625,10 +593,8 @@ namespace ARS
                 _v2CornersNodes = result.NodeCount;
                 _v2ParitySignature = result.Signature;
                 _v2ParityIsPointToPoint = result.IsPointToPoint;
-                // Log only when the table actually changes: this runs on every edit and
-                // LogImportance has no debug tier (Info/Error/Fatal/None). The parity list is
-                // creator-private, so ARS.CornersRevision — which describes ARS.Corners — is
-                // deliberately NOT bumped here.
+                // Log only when the table changes: this runs on every edit and there is no debug tier.
+                // The parity list is creator-private, so ARS.CornersRevision is deliberately not bumped.
                 if (_v2Corners.Count != previousCorners)
                     Log(LogImportance.Info, "V2 apex pass: " + _v2Corners.Count + " corner(s) on " + _v2CornersNodes + " nodes.");
             }
@@ -741,9 +707,9 @@ namespace ARS
             LogV2Span(span, "apply");
         }
 
-        // Closure commit: NOT CommitV2Span — the phantom anchor is anchor 0's twin, the
-        // seam node is pinned to anchor 0 (never ground-snapped; under bridges the snap
-        // could land metres off), and the closing span arrives along dir_0 for a G1 seam.
+        // Closure commit: not CommitV2Span. The phantom is anchor 0's twin, the seam node is pinned
+        // to anchor 0 (a ground snap under a bridge could land metres off), and the closing span
+        // arrives along dir_0 for a G1 seam.
         void CommitV2Closure(BiarcSpan closing)
         {
             _v2Anchors.Add(_v2Anchors[0]);
@@ -839,12 +805,9 @@ namespace ARS
             }
         }
 
-        // WIDTH — the authored fact the preview never showed (his catch 2026-12-02: the apexes
-        // arrived, the road's width did not). Same idiom as the V1 editor's ladder, kept because
-        // it reads at a glance: two edge lines offset by the node's half width, plus a cross-bar
-        // and two dots every few nodes. Cool blue, so it can never be mistaken for the white
-        // spine, the yellow draft span, the orange anchors or the magenta corner grade.
-        // Culled closer than the spine: this is two lines per node, and width is a close-up read.
+        // WIDTH — the road's half width per node, as two edge lines with a cross-bar and dots every
+        // few nodes. Cool blue, never mistakable for the spine, draft span, anchors or corner grade.
+        // Culled closer than the spine: two lines per node is a close-up read.
         const float V2WidthRangeMeters = 120f;
         const int V2WidthBarStride = 10;
         static readonly Color V2WidthColor = Color.FromArgb(170, 80, 170, 255);
@@ -922,12 +885,10 @@ namespace ARS
             }
         }
 
-        // The apex overlay (his spec 2026-12-02). Everything here is drawn from the PARITY table,
-        // so it is what racing will compute; the drawn lattice stays raycast-snapped. Nearby only.
-        //   magenta segments = corner-grade curvature by the detector's own threshold
-        //   ring + chevron   = the race's own apex marker
-        //   green/yellow/red = the corner's start, apex and end crossing lines
-        //   "120 r"          = the radius the race HUD would show
+        // The apex overlay. Everything is drawn from the PARITY table, so it shows what racing will
+        // compute; the drawn lattice stays raycast-snapped. Nearby only: magenta = curvature past
+        // the detector's threshold, ring + chevron = the race's apex marker, start/apex/end crossing
+        // lines in green/yellow/red, "120 r" = the radius the HUD would show.
         void DrawV2ApexOverlay()
         {
             if (_v2DragAnchor >= 0) return;             // the table is stale mid-drag
