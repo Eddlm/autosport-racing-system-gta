@@ -56,7 +56,7 @@ The 2022 bundle fails identically with and without the v3 dll, and kills `Handli
 
 ## A second distribution: SHVDN Enhanced (SHVDNE)
 
-`https://github.com/Chiheb-Bacha/ScriptHookVDotNetEnhanced` — a fork of upstream SHVDN that adds **GTA V Enhanced** support and claims to be a drop-in replacement on Legacy. Analysed at release **v1.1.0.6** (`d756d47`); upstream baseline `scripthookvdotnet/scripthookvdotnet` **`main`** (not `master`) @ `e98796d`. **Static analysis only — never run in game.** Full evidence, method and caveats: `Util\shvdne-lab\FINDINGS.md`; the check is re-runnable with `Util\shvdne-lab\SurfaceProbe\`.
+`https://github.com/Chiheb-Bacha/ScriptHookVDotNetEnhanced` — a fork of upstream SHVDN that adds **GTA V Enhanced** support and claims to be a drop-in replacement on Legacy. Analysed at release **v1.1.0.6** (`d756d47`); upstream baseline `scripthookvdotnet/scripthookvdotnet` **`main`** (not `master`) @ `e98796d`. **Static analysis only — never run in game.** Full evidence, method and caveats: `Util\shvdne-lab\FINDINGS.md`; the check is re-runnable with `Util\shvdne-lab\SurfaceProbe\`. That folder is gitignored (`.gitignore:43`), so it exists only on this machine and inside `Codigo\GTAV\OLD_COPIES_2026-12-13.zip` on the F: drive — a fresh clone will not contain it.
 
 Why it is worth keeping in mind:
 - **It satisfies the matched-pair rule by construction.** One release ships the asi plus `ScriptHookVDotNet2.dll` and `ScriptHookVDotNet3.dll` from the same build, so the mismatch that kills a foreign v2 dll cannot occur *inside its own zip* — the failure mode this whole file is about. The probe confirms every bridge member its v2 dll calls resolves in its own asi, signature-exact.

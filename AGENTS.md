@@ -2,7 +2,11 @@
 
 Source: `D:\Projects\GTA\NewRacingSystem` · Target: C# / .NET Framework 4.8 / ScriptHookVDotNet 2
 
-> **Canonical.** This tree is the one to work in. The old copy at `F:\...\GTAV\NewRacingSystem` is deprecated and frozen.
+> **Canonical.** This tree is the one to work in; its HEAD is the only truth, so resolve it with `git log -1`, never from a hash stored in a doc.
+>
+> **Decoys.** Three loose copies with no git live on `F:` under `Archivos Seguros/Mis Archivos`: `Proyectos/ARSE/{ARSE Project,Backups,Inspiration}/NewRacingSystem`. An agent reading one quotes code that shipped months ago — verified 2026-12-13, when exactly that happened.
+>
+> **Archive, not decoy.** `F:/Archivos Seguros/Mis Archivos/Codigo/GTAV/NewRacingSystem` is a real clone frozen at 2026-10-17 (~700 commits behind), and `F:/Archivos Seguros/Mis Archivos/Proyectos/Repos/GitHub/autosport-racing-system-gta` is a 2021-04-03 checkout in the pre-restructure layout carrying uncommitted work (`Racer.cs`, `AssemblyInfo.cs`) that exists nowhere else — do not clean, build or delete either.
 
 ## This file is the agent's long-term memory
 No memory survives between sessions; this is the durable record, so save to it aggressively. Each entry is a note — problem, constraint, anchor, stop — never a retelling. Record the **WHAT** — quirks, non-obvious decisions, invariants, override order — and the **WHY** only where it changes what a reader would do. Never the **HOW**: the code documents itself.

@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2278** (`07eb4b3d11f107ce`; projection guard gains the 2° steer gate — was 0ef89686c68797c7 at 2277). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2278** (`07eb4b3d11f107ce`; projection guard gains the 2° steer gate — was 0ef89686c68797c7 at 2277). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -22,6 +22,13 @@ normal — his call, nothing held the car back.
 Three blind spots, accepted knowingly: corner exit, where the wheels straighten while the car is still drifting out;
 a fast gentle bend, which needs almost no steer to run wide; and the run before turn-in, now quiet instead of braking
 (the intent of the change). No latch was added, so the release is still the same 2/s glide.
+
+**Ruled 2026-12-13 — driven, no fix.** His verdict on the build: no practical problem in game, so the corner-exit
+blind spot stays documented and is not built against. The ready-made answer if telemetry or a later build ever shows a
+real exit slide: the gate also opens on `_slideShare ≥ 0.5` (half of `CountersteerBlendStart`), with a log line of
+applied steer, slide and slideShare written when the gate closes — one clause on the same property, no new state, no
+new constant. The blend vocabulary it reuses is the one already in `ComputeSteering`, and the gate is read after it in
+the same tick, so the value is never a frame stale.
 
 ## BA · 2026-12-13 (2277) — the projection guard stops needing a slide
 
