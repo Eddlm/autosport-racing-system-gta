@@ -533,8 +533,7 @@ namespace ARS
         const int NitrousWindowSlots = 10;
         // Off returns to the radius gate and the 8 s corner gate that this window replaces. Delete them once verified.
         const bool NitrousWindowEnabled = true;
-        const float NitrousBurnEndAdderMps = 3f;      // nitrous adds thrust the car's own acceleration does not show
-        const float NitrousNoBrakeSeconds = 6f;       // road wanted with no braking at all, burn included
+        const float NitrousNoBrakeSeconds = 6f;       // any speedpoint reached this soon at the current speed blocks the burn
         readonly int[] _nitrousWindowNodes = new int[NitrousWindowSlots];
         readonly float[] _nitrousWindowSpeeds = new float[NitrousWindowSlots];
         int _nitrousWindowCount = 0;
@@ -3620,30 +3619,21 @@ const float RequirementLookaheadSeconds = 3.95f;
 
         // ---- Nitrous window ----------------------------------------------------------------------------
 
-        // True when every speedpoint in the window leaves room for a burn: the car, still accelerating as it is
-        // now plus nitrous, must reach no feature inside the burn and be able to brake to each feature's planned
-        // speed with the whole no-brake stretch still in hand. One wrong "yes" costs the lap's bottle, so any
-        // feature that cannot be judged refuses.
+        // His rule, whole: any speedpoint the car reaches within NitrousNoBrakeSeconds at its current speed, that
+        // wants less speed than the car carries now, may make it lift — so the burn waits. Nothing else is asked:
+        // no braking-distance arithmetic, no allowance for the speed the burn adds.
         bool NitrousWindowClear()
         {
             UpdateNitrousWindow();
             if (_nitrousWindowCount == 0) return false;                   // nothing to judge is not an open road
 
             float speed = Car.Velocity.Length();
-            float burnSeconds = NitrousDurationMs / 1000f;
-            float endSpeed = Math.Max(speed, speed + VehicleData.GetLongitudinalGs(Car.ForwardVector) * Handling.Gravity * burnSeconds
-                + NitrousBurnEndAdderMps);
-            float burnMeters = 0.5f * (speed + endSpeed) * burnSeconds;
+            float horizonMeters = speed * NitrousNoBrakeSeconds;
 
             for (int i = 0; i < _nitrousWindowCount; i++)
             {
-                float metres = SignedMetresToNode(_nitrousWindowNodes[i]);
-                if (metres <= burnMeters) return false;                       // the burn would run into this feature
-                float decel = BrakingDecel(_nitrousWindowNodes[i], metres);
-                float brakeMeters = endSpeed <= _nitrousWindowSpeeds[i]
-                    ? 0f
-                    : (endSpeed * endSpeed - _nitrousWindowSpeeds[i] * _nitrousWindowSpeeds[i]) / (2f * decel);
-                if (metres < burnMeters + brakeMeters + endSpeed * NitrousNoBrakeSeconds) return false;
+                if (SignedMetresToNode(_nitrousWindowNodes[i]) >= horizonMeters) break;   // beyond the horizon: nearer ones were clear
+                if (_nitrousWindowSpeeds[i] < speed) return false;         // would make the car lift
             }
             return true;
         }

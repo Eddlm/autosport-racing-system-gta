@@ -777,12 +777,14 @@ fills on events, not on a timer: a slot drops when the car passes its node and o
 the list is refilled whole only when a learner moves a corner's speed or a race resets. Nitrous is its
 only reader, and it mirrors the plan rather than feeding it.
 
-**The test.** Extrapolate the car's own acceleration across the burn, add a flat allowance for the
-thrust that acceleration does not show, and then require every slot to pass two things: the burn must
-not reach it, and the road past it must still hold the no-brake stretch after braking down to that
-slot's speed. A crest is exempted by its own route radius, the same exemption the plan applies — a crest
-on an open bend costs no grip. The old radius and eight-second corner gates remain behind
-`NitrousWindowEnabled` until the window has been driven; both they and the switch go once it has.
+**The test, as ruled (2026-12-13) — one sentence, no brake arithmetic.** Work out how far the car
+travels in six seconds at its current speed, and refuse the burn if anything inside that distance wants a
+lower speed than the car is carrying now. Nothing else is asked: not how much speed the burn adds, not
+whether the car could shed it afterwards. The six seconds *is* the margin, and Edd owns that trade — a
+burn may end a second or two before a corner's braking point. A crest is exempted by its own route
+radius, the same exemption the plan applies — a crest on an open bend costs no grip. The old radius and
+eight-second corner gates remain behind `NitrousWindowEnabled` until the window has been driven; both
+they and the switch go once it has.
 
 **Two traps, both found in review.** `ForwardNodeDistance` wraps on a circuit — a node already behind
 the car reads as roughly a lap ahead — so any decision about "passed" must use `SignedMetresToNode`,
