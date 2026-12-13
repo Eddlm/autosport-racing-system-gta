@@ -787,11 +787,12 @@ eight-second corner gates remain behind `NitrousWindowEnabled` until the window 
 they and the switch go once it has.
 
 **Known holes, kept on purpose.** The finish-line bypass stays: a rival within eighty metres near the line
-skips the road check entirely, so a burn there is elected on position rather than on road. Edd ruled it
-kept (2026-12-13) and documented rather than fixed — it is the first thing to read if a burn ever ends
-in a wall near the line. The window also does not rebuild when a corner's planned speed changes without
-a learner pass, and a car moved backwards keeps entries the fill cursor cannot revisit; a backwards-jump
-guard is the agreed follow-up, not built.
+skips the road check entirely, so a burn there is elected on position rather than on road. It is recorded
+here as a known hole and is the first thing to read if a burn ever ends in a wall near the line. Two more
+are accepted rather than fixed: the rule compares a corner's speed with the car's speed **now**, not with
+the speed the car will be doing when it arrives; and the window does not rebuild when a corner's planned
+speed changes without a learner pass, nor guard a car moved backwards — entries the fill cursor cannot
+revisit survive a backwards jump, and that guard is agreed but not built.
 
 **Two traps, both found in review.** `ForwardNodeDistance` wraps on a circuit — a node already behind
 the car reads as roughly a lap ahead — so any decision about "passed" must use `SignedMetresToNode`,
