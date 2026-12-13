@@ -66,6 +66,16 @@ pointers in the same week. Slugs and short commit hashes are the handles; the so
 
 ## 3 · Filed, understood, not fixed
 
+### The outside line is bolder than it should be, and the clamp is not what sets it
+
+The outward ask is now bounded — capped at the outer edge minus a margin, in the outward direction only — but a bound
+is not a tightening: the *position* the car goes out to is still the baked share the route generator chose for that
+corner, so a corner whose shape sits 80% out is asked for 80% of the edge whatever the clamp says. Driven and ruled
+(2026-12-13): an improvement, kept; "too bold on sticking to the line" recorded for a later pass. The knob order when
+that day comes is the margin constant first (one line, all corners), then the baked share (route data, re-examined at
+generation), and the angle cap last, because it trades against every other lane move. **Falsify** by logging the ask,
+the share and the car's offset from the outer edge through one shaped arc and comparing them with the margin.
+
 ### The pedal law has no deceleration term
 
 A car far from its braking point and a car on top of it, both over their target by the same speed, get the same
@@ -80,7 +90,7 @@ The route's speed reference is a function of radius alone, so its target can ste
 brake range between one node and the next, where the corner plan descends smoothly. Where a corner holds the car this
 is masked on purpose — from the tick it takes over until its apex, the curvature term is not consulted at all;
 past the apex the smoother carries it back — its value seeded with the held speed on the apex tick, so it leaves the
-corner from the number the car was holding and chases the next section at `RouteSmoothRate` (3) — instead of landing
+corner from the number the car was holding and chases the next section at `RouteSmoothRate` — instead of landing
 all at once. Where no corner holds the car, the
 step reaches the pedal. **Falsify** by logging the route term per node against the ramp of the corner it is
 approaching.
