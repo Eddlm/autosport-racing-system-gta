@@ -566,7 +566,9 @@ namespace ARS
         const float NitrousMinThrottle = 0.9f;
         const int NitrousArmDelayMs = 6000;
         const int NitrousDurationMs = 3000;
-        const float NitrousLonelyMinApexDistance = 500f;
+        // Smallest brake reading that counts as "the car is braking". A percentage: the smoothed pedal's
+        // exponential decay never reaches exact zero, so an exact-zero test would refuse forever.
+        const float NitrousBrakeEpsilon = 0.01f;
         const float NitrousDefenseReachSeconds = 4f;
         const float NitrousNearbyRivalDistance = 80f;
         const float NitrousFasterReachMeters = 30f;
@@ -3454,22 +3456,38 @@ const float RequirementLookaheadSeconds = 3.95f;
             return target == null || target.ActiveManeuver.Type != type;
         }
 
+        // The election's refusals, rate-limited: the card is asked every core tick, so the log names the
+        // gate at most every two seconds — the numbers around the reason are the drive's evidence, and
+        // per-tick logging would bury them.
+        int _nitrousRefusalLogAtMs = 0;
+        bool RefuseNitrous(string reason)
+        {
+            if (Game.GameTime - _nitrousRefusalLogAtMs >= 2000)
+            {
+                _nitrousRefusalLogAtMs = Game.GameTime;
+                ARS.Log(ARS.LogImportance.Info, "AI nitrous declined: " + reason + NitrousWindowReadout());
+            }
+            return false;
+        }
+
         // The election, in three questions, each able to refuse on its own: may the CAR burn (state and timing),
         // is the ROAD clear (the window; a finish-line spend with a rival alongside is exempt), and is it WORTH
         // the lap's bottle (a rival to beat or to hold off, a lone run, or that finish spend).
         bool TryPlayNitrousCard()
         {
-            if (!ARS.NitrousEnabled || Lap <= _nitrousLapUsed) return false;
-            if (ARS.RaceStartTime > 0 && Game.GameTime - ARS.RaceStartTime < NitrousArmDelayMs) return false;
-            if (AppliedBrake > 0f) return false;
-            if (SignedMetresBeyondTrackEdge() > 0f) return false;
-            if (Math.Abs(Control.SteerDegrees) >= NitrousMaxSteerDegrees) return false;
+            if (!ARS.NitrousEnabled || Lap <= _nitrousLapUsed) return RefuseNitrous("disabled or bottle already spent (lap " + Lap + ")");
+            if (ARS.RaceStartTime > 0 && Game.GameTime - ARS.RaceStartTime < NitrousArmDelayMs) return RefuseNitrous("arm delay " + (Game.GameTime - ARS.RaceStartTime) + " of " + NitrousArmDelayMs + " ms");
+            // The smoothed brake decays geometrically and so never lands on exactly zero: the gate reads
+            // "meaningful braking" as more than 1% of pedal, which is far above the decay residue.
+            if (AppliedBrake > NitrousBrakeEpsilon) return RefuseNitrous("car is braking");
+            if (SignedMetresBeyondTrackEdge() > 0f) return RefuseNitrous("off track edge");
+            if (Math.Abs(Control.SteerDegrees) >= NitrousMaxSteerDegrees) return RefuseNitrous("steering " + Control.SteerDegrees.ToString("0.0") + " deg, gate " + NitrousMaxSteerDegrees);
 
             float nitrousSlide = VehicleData.SlideAngle;
-            if (float.IsNaN(nitrousSlide) || Math.Abs(nitrousSlide) >= NitrousMaxSlideDegrees) return false;
-            if (Control.Throttle < NitrousMinThrottle) return false;
-            if (Function.Call<int>((Hash)CurrentDriveGearHash, Car) <= 1) return false;
-            if (NextApexNode < 0) return false;
+            if (float.IsNaN(nitrousSlide) || Math.Abs(nitrousSlide) >= NitrousMaxSlideDegrees) return RefuseNitrous("sliding " + nitrousSlide.ToString("0.0") + " deg, gate " + NitrousMaxSlideDegrees);
+            if (Control.Throttle < NitrousMinThrottle) return RefuseNitrous("throttle " + Control.Throttle.ToString("0.00") + " below " + NitrousMinThrottle);
+            if (Function.Call<int>((Hash)CurrentDriveGearHash, Car) <= 1) return RefuseNitrous("gear " + Function.Call<int>((Hash)CurrentDriveGearHash, Car) + " below 2");
+            if (NextApexNode < 0) return RefuseNitrous("no apex node ahead to judge");
 
             // Worth it: near the line, with a rival alongside, the bottle is spent whatever the road holds.
             float speed = Car.Velocity.Length();
@@ -3478,7 +3496,22 @@ const float RequirementLookaheadSeconds = 3.95f;
             bool finishSpender = closestRival != null && closestRival.Distance <= NitrousNearbyRivalDistance
                 && RemainingRaceDistanceMeters() <= speed * (NitrousDurationMs / 1000f) + NitrousFinishExtraDistance;
             // Road clear.
-            if (!finishSpender && !NitrousWindowClear()) return false;
+            if (!finishSpender && !NitrousWindowClear())
+            {
+                // Name the binding speedpoint: the one inside the horizon that wants less than the car carries.
+                // An empty window is its own verdict — the scanner found nothing, which is not an open road.
+                if (_nitrousWindowCount == 0) return RefuseNitrous("window empty, no speedpoints ahead");
+                float horizon = speed * NitrousNoBrakeSeconds;
+                float blockDist = -1f, blockSpeed = -1f;
+                for (int i = 0; i < _nitrousWindowCount; i++)
+                {
+                    float dist = SignedMetresToNode(_nitrousWindowNodes[i]);
+                    if (dist < 0f || dist >= horizon) continue;
+                    if (_nitrousWindowSpeeds[i] < speed && (blockDist < 0f || dist < blockDist))
+                        { blockDist = dist; blockSpeed = _nitrousWindowSpeeds[i]; }
+                }
+                return RefuseNitrous("window blocks: worst corner " + blockDist.ToString("0") + " m ahead wants " + ARS.MpsToMph(blockSpeed).ToString("0") + " mph (car " + ARS.MpsToMph(speed).ToString("0") + ")");
+            }
 
             // Worth it: a faster rival just ahead to pull along to, or one closing from behind to hold off.
             bool rivalNearbyFaster = false;
@@ -3494,11 +3527,14 @@ const float RequirementLookaheadSeconds = 3.95f;
                 if (r.RivalRacer == null || !r.RivalRacer.Car.Exists() || r.RelativePosition != RelativePos.Behind || r.Speed <= speed) continue;
                 if (r.Distance / (r.Speed - speed) < NitrousDefenseReachSeconds) { rivalBehindIncoming = true; break; }
             }
-            // Worth it: alone on the road, with a long way to the next corner.
-            // Signed metres: the wrapping node count reads a missing apex (−1) as a lap ahead.
-            bool lonelyClear = closestRival == null
-                && SignedMetresToNode(NextApexNode) > NitrousLonelyMinApexDistance;
-            if (!rivalNearbyFaster && !rivalBehindIncoming && !lonelyClear && !finishSpender) return false;
+            // Worth it: alone on the road is alone — a one-car roster owns the whole clear window, which
+            // NitrousWindowClear has already proven covers twice the burn's distance.
+            bool lonelyClear = closestRival == null;
+            if (!rivalNearbyFaster && !rivalBehindIncoming && !lonelyClear && !finishSpender)
+            {
+                float apexDist = SignedMetresToNode(NextApexNode);
+                return RefuseNitrous("not worth it: no rival within reach" + (apexDist >= 0f ? ", next apex " + apexDist.ToString("0") + " m" : ""));
+            }
 
             StartNitrous();
             return true;
