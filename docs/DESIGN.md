@@ -783,16 +783,17 @@ lower speed than the car is carrying now. Nothing else is asked: not how much sp
 whether the car could shed it afterwards. The six seconds *is* the margin, and Edd owns that trade — a
 burn may end a second or two before a corner's braking point. A crest is exempted by its own route
 radius, the same exemption the plan applies — a crest on an open bend costs no grip. The old radius and
-eight-second corner gates remain behind `NitrousWindowEnabled` until the window has been driven; both
-they and the switch go once it has.
+eight-second corner gates were deleted once the window had been driven (build 2271), so the window is now
+the only road gate.
 
-**Known holes, kept on purpose.** The finish-line bypass stays: a rival within eighty metres near the line
-skips the road check entirely, so a burn there is elected on position rather than on road. It is recorded
-here as a known hole and is the first thing to read if a burn ever ends in a wall near the line. Two more
-are accepted rather than fixed: the rule compares a corner's speed with the car's speed **now**, not with
-the speed the car will be doing when it arrives; and the window does not rebuild when a corner's planned
-speed changes without a learner pass, nor guard a car moved backwards — entries the fill cursor cannot
-revisit survive a backwards jump, and that guard is agreed but not built.
+**Known holes, kept on purpose.** **Edd's ruling (2026-12-13): a weakness found is documented and left in
+— the fix waits until it actually shows on the road.** The finish-line bypass is the first of them: a
+rival within eighty metres near the line skips the road check entirely, so a burn there is elected on
+position rather than on road, and it is the thing to read first if a burn ever ends in a wall near the
+line. Two more are accepted rather than fixed: the rule compares a corner's speed with the car's speed
+**now**, not with the speed the car will be doing when it arrives; and the window does not rebuild when a
+corner's planned speed changes without a learner pass, nor guard a car moved backwards — entries the fill
+cursor cannot revisit survive a backwards jump, and that guard is agreed but not built.
 
 **Two traps, both found in review.** `ForwardNodeDistance` wraps on a circuit — a node already behind
 the car reads as roughly a lap ahead — so any decision about "passed" must use `SignedMetresToNode`,
