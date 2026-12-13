@@ -413,10 +413,9 @@ namespace ARS
         const float SweepRadiusDegrees = 20f;
         // 20 degrees of turn costs arc = r*0.349066. At the OPEN boundary (r = 999) that is
         // 348.7 m of arc: V1's 350 cap fitted it by 1.3 nodes, but a V2 lattice runs
-        // 0.983-1.001 m pitch, so the same sweeper can need 355 nodes — and past the cap
-        // SweepEnd returns -1, which SweptRadius reports as 999/open, i.e. dead straight:
-        // the AI would not slow for it. 400 leaves >=12% headroom over the widest legal
-        // sweeper at the shortest legal pitch, and only lengthens the scan on open ground.
+        // 0.983-1.001 m pitch, the same sweeper can need 355 nodes — past the cap SweepEnd
+        // returns -1, SweptRadius reports 999/open and the AI would not slow for it.
+        // 400 leaves >=12% headroom at the shortest legal pitch (wider pitches just lengthen the scan).
         const int SweepMaxNodes = 400;
 
         static void ComputePointGeometry(TrackPoint point, int nodeCount)
@@ -763,9 +762,8 @@ namespace ARS
                 apex.LaneShapeExit = corner.Node;
                 int entryNodes = ArcSpan(shapedStarts[c], corner.Node, count);
                 // How much of the prep is spent before the road actually starts bending? A run-in that
-                // is right in metres can still read short if the corner begins late, because then the
-                // outside half of the shape happens inside the bend. Printed so a corner that looks
-                // wrong can be attributed to its length or to its span instead of guessed at.
+                // is right in metres still reads short when the corner begins late. Printed so a
+                // wrong-looking corner can be attributed to its span instead of guessed at.
                 float spanToApex = 0f;
                 if (corner.StartNode >= 0)
                 {
@@ -943,10 +941,9 @@ namespace ARS
         // stored anchor Zs (no raycast budget here), so X/Y is bit-identical to authoring
         // and Z interpolates the authored profile exactly. A refused span refuses the
         // whole track — never a partial route.
-        // ONE law for "which Version attributes can be expanded", because the loader
-        // (TrackLoader.cs) and the menu's start-info path (TrackRepository.cs) both ask it and
-        // two copies drift: the Version-3 bump updated one and silently left the other refusing
-        // every new track.
+        // ONE law for "which Version attributes can be expanded": the loader (TrackLoader.cs) and
+        // the menu's start-info path (TrackRepository.cs) both ask it, and two copies drift —
+        // the Version-3 bump once updated one and left the other refusing every new track.
         public static bool IsExpandableVersion(string version)
         {
             return version == "2" || version == "3";
