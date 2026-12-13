@@ -60,13 +60,13 @@ namespace ARS
             SpeedTerm followed = racer.ThrottleTerm;
             // A fine readable midline across the two speed columns: the zero of "target differs from speed".
             // Drawn before the bars so a bar covers it where it runs; dim grey, because black on the black
-            // panel is invisible (the 2304 miss) and a bright line would fight the bars it marks.
+            // panel is invisible and a bright line would fight the bars it marks.
             float band = DebugPanelBottom - DebugPanelTop;
             float mid = (DebugPanelTop + DebugPanelBottom) * 0.5f;
             float speedLeft = DebugPanelLeft + BarsPerPedal * (barWidth + PanelBarGap);
             float speedRight = DebugPanelLeft + (BarsPerPedal + 2) * (barWidth + PanelBarGap) - PanelBarGap;
             DrawScreenRect(speedLeft, mid - band * 0.015f, speedRight, mid + band * 0.015f, Color.FromArgb(60, 60, 60));
-            // No corner in range: cornerArrival sits at its 999 sentinel, and a delta against it pins the
+            // No corner in range: cornerArrival sits at its 998 sentinel, and a delta against it pins the
             // bar to "wants much more" — the honest draw is no bar at all until a corner plan exists.
             if (racer.CornerArrivalMps < 998f) DrawDeltaBar(racer.CornerArrivalMps - speed, followed == SpeedTerm.Corner ? FollowedSpeedColour : SpeedMarginColour, barWidth, BarsPerPedal);
             DrawDeltaBar(racer.RouteTermMps - speed, followed == SpeedTerm.Route ? FollowedSpeedColour : SpeedMarginColour, barWidth, BarsPerPedal + 1);
