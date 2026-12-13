@@ -201,6 +201,24 @@ namespace ARS
         float _thrWanted;
         float _brkWanted;
         float _brkFinal;
+        // Whether the car is fed the smoothed pedals. On, this is Edd's "do smoothed pedals help exploit
+        // physics" experiment; off, the wires are byte-identical to the raw swap. The three boundary gates
+        // below read through AppliedBrake so their verdicts match the pedal the car actually holds.
+        const bool SmoothedPedalsApplied = true;
+        // The pedal the car is actually holding — the smoothed value when the experiment is on, the demand
+        // through the slew when it is not. Gates that judge car behaviour ("is it braking") read this.
+        float AppliedBrake => SmoothedPedalsApplied ? _brkSmooth.Value : Control.Brake;
+        // Same for the drive side, for symmetry; today only the apply site consumes it.
+        float AppliedThrottle => SmoothedPedalsApplied ? _thrSmooth.Value : Control.Throttle;
+
+        // Whether the throttle CAPS are fed smoothed. Same experiment as the pedals: a cap that snaps
+        // 1.0 → 0.3 in one tick is the torque step the pedal lag was added to prevent, in reverse.
+        // Caps stay RAW on Edd's rule: decisions and safety reactions must be instant, only the final
+        // action is smoothed — and the pedal lag already rounds a cap step before it reaches the wheels.
+        const bool SmoothedCapsApplied = false;
+        float AppliedTcsCap => SmoothedCapsApplied ? _tcsSmooth.Value : Control.MaxThrottleFromTCS;
+        float AppliedStabilityCap => SmoothedCapsApplied ? _stabSmooth.Value : Control.MaxThrottleFromStability;
+
         readonly SmoothFloat _brkSmooth = new SmoothFloat(0f, BrakeSmoothRate);
         readonly SmoothFloat _tcsSmooth = new SmoothFloat(1f, TcsSmoothRate);
         readonly SmoothFloat _stabSmooth = new SmoothFloat(1f, StabSmoothRate);
@@ -1955,7 +1973,9 @@ const float RequirementLookaheadSeconds = 3.95f;
             Control.MaxBrakeFromCountersteer = 1f;
             Control.MaxBrakeFromSlide = 1f;
             Control.MaxThrottleFromTCS = 1f;
+            _tcsSmooth.Target = 1f; _tcsSmooth.Value = 1f;
             Control.MaxThrottleFromStability = 1f;
+            _stabSmooth.Target = 1f; _stabSmooth.Value = 1f;
             Control.MaxThrottleFromOverspeed = 1f;
             Control.MaxThrottleFromRival = 1f;
             Control.MaxThrottleFromChillOut = 1f;
@@ -1985,7 +2005,6 @@ const float RequirementLookaheadSeconds = 3.95f;
 
         }
         const float ThrottleLogBelow = 0.9f;
-        const float PedalSlewRate = 6f;
         const float PedalSlewMaxPerTick = 0.5f;
         // The UI follower's exponential rate per second: 95% after about half a second.
         const float ThrottleSmoothRate = 6f;
@@ -2047,7 +2066,11 @@ const float RequirementLookaheadSeconds = 3.95f;
         void ConvertSpeedToPedals()
         {
             float currentForwardSpeed = VehicleData.SpeedVectorLocal.Y;
-            float inputChange = Math.Min(PedalSlewRate * TickScale, PedalSlewMaxPerTick);
+            // The per-tick clamp is the only slew left: the linear 6/s rate was removed because with the
+            // smoothing lag already shaping the pedal, the rate and the lag stacked as two filters where
+            // one suffices. The clamp is not a rate — it exists to survive a frame hitch, bounding the
+            // pedal's jump to half scale however long a tick lasts.
+            float inputChange = PedalSlewMaxPerTick;
             float newThrottle = 0f;
             float newBrake = 0f;
 
@@ -3192,8 +3215,8 @@ const float RequirementLookaheadSeconds = 3.95f;
             bool kickRaises = _kickPlaying && baseThrottle < KickPedalLevel;
             if (kickRaises) baseThrottle = KickPedalLevel;
 
-            float stabilityCap = Math.Max(StabilityThrottleFloor, Control.MaxThrottleFromStability);
-            float ceiling = Math.Min(Control.MaxThrottleFromTCS, stabilityCap);
+            float stabilityCap = Math.Max(StabilityThrottleFloor, AppliedStabilityCap);
+            float ceiling = Math.Min(AppliedTcsCap, stabilityCap);
             ceiling = Math.Min(ceiling, Control.MaxThrottleFromOverspeed);
             ceiling = Math.Min(ceiling, Control.MaxThrottleFromRival);
             ceiling = Math.Min(ceiling, Control.MaxThrottleFromChillOut);
@@ -3210,7 +3233,7 @@ const float RequirementLookaheadSeconds = 3.95f;
 
             float binding = baseThrottle;
             ThrottleReason reason = ThrottleReason.Plan;
-            if (Control.MaxThrottleFromTCS < binding) { binding = Control.MaxThrottleFromTCS; reason = ThrottleReason.Tcs; }
+            if (AppliedTcsCap < binding) { binding = AppliedTcsCap; reason = ThrottleReason.Tcs; }
             if (stabilityCap < binding) { binding = stabilityCap; reason = ThrottleReason.Stability; }
             if (Control.MaxThrottleFromOverspeed < binding) { binding = Control.MaxThrottleFromOverspeed; reason = ThrottleReason.Overspeed; }
             if (Control.MaxThrottleFromRival < binding) { binding = Control.MaxThrottleFromRival; reason = ThrottleReason.Rival; }
@@ -3434,7 +3457,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         {
             if (!ARS.NitrousEnabled || Lap <= _nitrousLapUsed) return false;
             if (ARS.RaceStartTime > 0 && Game.GameTime - ARS.RaceStartTime < NitrousArmDelayMs) return false;
-            if (Control.Brake > 0f) return false;
+            if (AppliedBrake > 0f) return false;
             if (SignedMetresBeyondTrackEdge() > 0f) return false;
             if (Math.Abs(Control.SteerDegrees) >= NitrousMaxSteerDegrees) return false;
 
@@ -4174,7 +4197,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (_cornerMode || Brain.CurrentIntention.Term != SpeedTerm.Route) return;
 
             if (Control.ThrottleDemand >= 1f || Control.ThrottleLimited) return;
-            if (Control.Brake > RouteSpeedLearnBrake) return;
+            if (AppliedBrake > RouteSpeedLearnBrake) return;
             if (!ProjectionWideningWithinLimit()) return;
             float slideAbs = Math.Abs(VehicleData.SlideAngle);
             if (TRLateralAtSpeed <= 0.01f || float.IsNaN(slideAbs)) return;
@@ -4417,8 +4440,8 @@ const float RequirementLookaheadSeconds = 3.95f;
 
                 Car.HandbrakeOn = Control.HandBrakeUntilMs > Game.GameTime;
 
-                VehicleMemory.SetThrottle(Car, ARS.Clamp(Control.Throttle, -1, 1));
-                VehicleMemory.SetBrakes(Car, ARS.Clamp(Control.Brake, 0f, 1f));
+                VehicleMemory.SetThrottle(Car, ARS.Clamp(AppliedThrottle, -1, 1));
+                VehicleMemory.SetBrakes(Car, ARS.Clamp(AppliedBrake, 0f, 1f));
                 VehicleMemory.SetSteerAngle(Car, Control.SteerInput);
 
             }
@@ -5282,7 +5305,7 @@ const float RequirementLookaheadSeconds = 3.95f;
 
                 if (BaseBehavior == RacerBaseBehavior.Race && Brain.CurrentPerception.HighSpeedCurveRadius > RocketBoostMinimumCurveRadius && Math.Abs(VehicleData.SlideAngle) < 0.5f && Math.Abs(Control.Throttle) > 0.9f) Function.Call((Hash)0x81E1552E35DC3839, Car, true);
 
-                if (Function.Call<bool>((Hash)0x3D34E80EED4AE3BE, Car) && Control.Brake > 0.1f) Function.Call((Hash)0x81E1552E35DC3839, Car, false);
+                if (Function.Call<bool>((Hash)0x3D34E80EED4AE3BE, Car) && AppliedBrake > 0.1f) Function.Call((Hash)0x81E1552E35DC3839, Car, false);
 
                 if (!ControlledByPlayer && ARS.Autofix == AutofixMode.Invincible && Function.Call<bool>(Hash._IS_VEHICLE_DAMAGED, Car))
                 {
