@@ -950,7 +950,7 @@ namespace ARS
             AddSub(rivalsMenu, rivalTractionMenu);
             AddSub(rivalsMenu, rivalSteeringMenu);
 
-            NativeListItem<string> cornerOffsetItem = new NativeListItem<string>("Corner Speed Offset (mph)", "Seeds the speed rivals dare to carry into every corner; each corner's learner moves it from there inside ±10 m/s. A corner takes the speed whenever its braking ramp drops below the car's own speed.", SettingsRepair.OptionsFor("CornerOffset"));
+            NativeListItem<string> cornerOffsetItem = new NativeListItem<string>("Corner Speed Offset (mph)", "Seeds the speed rivals dare to carry into every corner; each corner's learner moves it from there, at most 3 m/s per pass, with no stored range clamp. A corner takes the speed whenever its braking ramp drops below the car's own speed.", SettingsRepair.OptionsFor("CornerOffset"));
             cornerOffsetItem.ItemChanged += (sender, args) =>
             {
                 CornerOffsetMph = int.Parse(cornerOffsetItem.Items[args.Index], CultureInfo.InvariantCulture);
@@ -971,7 +971,7 @@ namespace ARS
             HookListTextPicker(routeOffsetItem);
 
             string brakeRampIdeal = Racer.BrakeRampIdealDeltaMps.ToString("0.0", CultureInfo.InvariantCulture);
-            NativeCheckboxItem brakeLearningItem = new NativeCheckboxItem("Brake Ramp Analysis", "Adjusts each braking corner's brake factor toward " + brakeRampIdeal + " m/s over the target at the fixed ramp point: more over lowers it, less or under raises it, and a pass within half a m/s of the aim holds. One pass per corner, clamped to 0.33–1.30.", BrakeLearning);
+            NativeCheckboxItem brakeLearningItem = new NativeCheckboxItem("Brake Ramp Analysis", "Adjusts each braking corner's brake factor toward " + brakeRampIdeal + " m/s over the target at the fixed ramp point: more over lowers it, less or under raises it, and a pass within 0.05 m/s of the aim holds. One pass per corner, clamped to 0.33–1.30.", BrakeLearning);
             brakeLearningItem.CheckboxChanged += (sender, args) =>
             {
                 BrakeLearning = brakeLearningItem.Checked;
@@ -979,7 +979,7 @@ namespace ARS
             };
             rivalPaceMenu.Add(brakeLearningItem);
 
-            NativeCheckboxItem cornerSpeedLearningItem = new NativeCheckboxItem("Corner Speed Learning", "Each corner learns how much speed rivals dare to carry through it: the learned number is an offset in m/s on the corner's target, starting at the Corner Speed Offset setting. Past the apex, the pass keeps the least clearance between the car's outer side and that corner's outer road edge — how much road the car used is the whole verdict: more clearance raises the offset, less lowers it, at 0.5 m/s per metre, and closing within a metre of the edge holds. Leaving the road pays 10 m/s flat. Off stops the learning and leaves every corner on the seeded offset.", CornerSpeedLearning);
+            NativeCheckboxItem cornerSpeedLearningItem = new NativeCheckboxItem("Corner Speed Learning", "Each corner learns how much speed rivals dare to carry through it: the learned number is an offset in m/s on the corner's target, starting at the Corner Speed Offset setting. Past the apex, the pass keeps the least clearance between the car's outer side and that corner's outer road edge — how much road the car used is the whole verdict: more clearance raises the offset, less lowers it, at 0.5 m/s per metre, and closing within a metre of the edge holds. Leaving the road pays 3 m/s flat. Off stops the learning and leaves every corner on the seeded offset.", CornerSpeedLearning);
             cornerSpeedLearningItem.CheckboxChanged += (sender, args) =>
             {
                 CornerSpeedLearning = cornerSpeedLearningItem.Checked;
@@ -3271,6 +3271,19 @@ namespace ARS
             return (float)Math.Sqrt(MaxCrestLift * r.Handling.Gravity * worst);
         }
 
+        public const float TireDerateStartMps = 25f;
+        public const float TireDerateEndMps = 55f;
+        public const float TireDerateFloor = 0.90f;
+
+        public static float AdjustForTire(float speedMps)
+        {
+            if (speedMps <= TireDerateStartMps) return speedMps;
+            if (speedMps >= TireDerateEndMps) return speedMps * TireDerateFloor;
+            float t = (speedMps - TireDerateStartMps) / (TireDerateEndMps - TireDerateStartMps);
+            float s = t * t * (3f - 2f * t);
+            return speedMps * (1f - (1f - TireDerateFloor) * s);
+        }
+
         // The crest caps the corner's held speed: the unload lands where the tyre needs its normal
         // load most, so the sharpest crest within the window around the apex must survive it.
         public static float CornerApexSpeed(CornerPoint c, Racer r)
@@ -3293,7 +3306,7 @@ namespace ARS
 
             float vehicleGripGs = r.VehicleData.CurrentMechanicalGrip;
 
-            float baseSpd = (float)Math.Sqrt(vehicleGripGs * c.SurfaceGrip * r.Handling.Gravity * radius);
+            float baseSpd = AdjustForTire((float)Math.Sqrt(vehicleGripGs * c.SurfaceGrip * r.Handling.Gravity * radius));
             if (float.IsNaN(baseSpd) || float.IsInfinity(baseSpd)) return AiConstants.MaxIntendedSpeedMps;
 
             float learnedCornerSpeed = r.CornerSpeedOffsetFor(c.Node);
@@ -4051,7 +4064,6 @@ namespace ARS
             if (term == SpeedTerm.Route)
                 return "route (R" + Math.Round(racer.SpeedSourceRadius).ToString(CultureInfo.InvariantCulture) + ")";
             if (term == SpeedTerm.Standoff) return "standoff";
-            if (term == SpeedTerm.Chicane) return "chicane";
             if (term == SpeedTerm.GridWait) return "grid";
             if (term == SpeedTerm.Finished) return "finished";
             return "no limit";
@@ -4087,7 +4099,6 @@ namespace ARS
                 case SpeedTerm.Corner: return "corner";
                 case SpeedTerm.Route: return "route";
                 case SpeedTerm.Standoff: return "standoff";
-                case SpeedTerm.Chicane: return "chicane";
                 case SpeedTerm.GridWait: return "grid";
                 case SpeedTerm.Finished: return "finished";
                 case SpeedTerm.Forced: return "forced";

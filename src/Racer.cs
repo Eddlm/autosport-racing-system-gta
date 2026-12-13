@@ -17,7 +17,6 @@ namespace ARS
     {
         public static readonly bool CornerPlan = true;
         public static readonly bool RouteCurvature = true;
-        public static readonly bool ChicaneBoost = true;
         public static readonly bool ProjectionCut = true;
         public static readonly bool OffTrackThrottle = true;
         public static readonly bool CrestGate = true;
@@ -373,7 +372,7 @@ namespace ARS
         // notch at once and the next pass overcorrects. Binding begins at delta > 3.5 or < -1.5 m/s.
         const float BrakeFactorStepLimit = 0.25f;
         public const float BrakeRampIdealDeltaMps = 1f;
-        const float BrakeGraceBandMps = 0.5f;
+        const float BrakeGraceBandMps = 0.05f;
         const float BrakeRampErrorDivisor = 10f;
         const float CornerTightRadiusMetres = 50f;
         const float RequirementExtrapolationScale = 0.9f;
@@ -390,7 +389,7 @@ namespace ARS
         bool _brakeAnalysisArmed;
         bool _brakeAnalysisFired;
 
-        const float CornerSpeedLearnDeltaLimitMps = 10f;
+        const float CornerSpeedLearnDeltaLimitMps = 3f;
 
         const int CornerSpeedLearnQuietContactMs = 4000;
 
@@ -2194,10 +2193,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         {
             // CornerApexSpeed already carries this corner's offset — the menu setting seeds it, the learner moves
             // it. Nothing is added here: the offset has one writer.
-            float speed = ARS.CornerApexSpeed(corner, this);
-            if (TrackSpeed.ChicaneBoost && Brain.Corner != null && Brain.Corner.Point.IsChicane)
-                speed += ARS.MphToMps(10f);
-            return speed;
+            return ARS.CornerApexSpeed(corner, this);
         }
 
         void UpdateBrakeRampAnalysis()
@@ -2543,21 +2539,20 @@ const float RequirementLookaheadSeconds = 3.95f;
             return corner.EndNode >= 0 ? corner.EndNode : OffsetCornerNode(corner.Node, corner.ExitNodes);
         }
 
-        // The ramp's aim node, in nodes behind the apex: the corner's own buffer, so the ramp and the learner that
-        // grades it always read the same node — and the learner can move it once its brake factor has settled.
         int BrakeAimNode(int apexNode)
         {
             int count = ARS.TrackPoints.Count;
             if (apexNode < 0 || apexNode >= count || count == 0) return -1;
-            float buffer = TryGetCornerContext(apexNode, out CornerContext context)
-                ? context.ApexSpeedBuffer
-                : CornerContext.ApexSpeedBufferSeed;
-            int back = (int)Math.Round(buffer);
-            if (back < 1) back = 1;
-            if (back >= count) back = count - 1;
-            return ARS.IsPointToPoint
-                ? Math.Max(0, apexNode - back)
-                : ((apexNode - back) % count + count) % count;
+            int minBack = (int)CornerContext.ApexSpeedBufferSeed;
+            int fallback = ARS.IsPointToPoint
+                ? Math.Max(0, apexNode - minBack)
+                : ((apexNode - minBack) % count + count) % count;
+            // PROBE (Edd, 2026-12-13): ramp end hardcoded 20 nodes before the apex instead of the
+            // lane arc start. Flip back: restore `ARS.TrackPoints[apexNode].LaneAimNode`.
+            int arcStart = apexNode - 20;
+            if (arcStart < 0 || arcStart >= count) return fallback;
+            int back = ARS.IsPointToPoint ? apexNode - arcStart : (apexNode - arcStart + count) % count;
+            return back >= minBack ? arcStart : fallback;
         }
 
         int BrakeTargetBaseNode(int apexNode, int fallbackNode)
@@ -2675,14 +2670,6 @@ const float RequirementLookaheadSeconds = 3.95f;
                 cornerArrival = rampdownSpd;
             }
 
-            bool chicane = TrackSpeed.ChicaneBoost && Brain.Corner != null && Brain.Corner.Point.IsChicane;
-            if (chicane)
-            {
-                rampdownSpd += ARS.MphToMps(10f);
-                cornerArrival += ARS.MphToMps(10f);
-                Brain.CurrentIntention.Term = SpeedTerm.Chicane;
-            }
-
             if (TrackSpeed.SlopeGrip)
             {
                 float slopeAngleDeg = ARS.RadToDeg(GetFollowPointSlopeAngle());
@@ -2696,8 +2683,6 @@ const float RequirementLookaheadSeconds = 3.95f;
 
             LiveRouteCrestNode = crestNode;
             if (crestCeiling < followTrackSpd) followTrackSpd = crestCeiling;
-
-            if (chicane) followTrackSpd += ARS.MphToMps(10f);
 
             bool steerLimitedSpeedGovernsRoute = false;
             float steerRad = Math.Abs(Control.SteerDegrees) * (float)Math.PI / 180f;
@@ -4959,10 +4944,10 @@ const float RequirementLookaheadSeconds = 3.95f;
             return sum / samples * ElevationToSlopeSine;
         }
 
-        // The tyre root over-asks on a wide radius: apex physics reads pure below the cap radius, and above it
-        // the speed keeps rising with radius but in dialled steps - the cap radius anchors the pure apex speed
-        // and RouteSpeedRiseExponent is the exponent of the rise (0.5 = the tyre root's own steps, lower =
-        // smaller steps, 0 = flat). 999 m stays the open-road code that never damps.
+        // Standard flattened rise (cap radius 100, exponent 0.125), uniformly × 1.03 since 2026-12-02 (his
+        // call after the raw-root drive — "about 3%" over the flat law). Flip the flag off for the raw root.
+        const bool FlattenedRouteSpeedRiseEnabled = false;
+        const float FlattenedRouteSpeedRiseGain = 1.03f;
         const float RouteSpeedCapRadiusM = 100f;
         const float RouteSpeedRiseExponent = 0.125f;
         const float RouteRadiusOpenM = 999f;
@@ -4970,9 +4955,9 @@ const float RequirementLookaheadSeconds = 3.95f;
         float RouteIdealSpeedForRadius(float r)
         {
             float root = ApexSpeedWithDownforce(r);
-            if (r >= RouteRadiusOpenM) return root;
-            if (r <= RouteSpeedCapRadiusM) return root;
-            return ApexSpeedWithDownforce(RouteSpeedCapRadiusM) * (float)Math.Pow(r / RouteSpeedCapRadiusM, RouteSpeedRiseExponent);
+            if (!FlattenedRouteSpeedRiseEnabled) return ARS.AdjustForTire(root);
+            if (r >= RouteRadiusOpenM || r <= RouteSpeedCapRadiusM) return root * FlattenedRouteSpeedRiseGain;
+            return ApexSpeedWithDownforce(RouteSpeedCapRadiusM) * (float)Math.Pow(r / RouteSpeedCapRadiusM, RouteSpeedRiseExponent) * FlattenedRouteSpeedRiseGain;
         }
 
         float RouteSurfaceGrip()
@@ -4992,7 +4977,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         float ApexSpeedFor(int node, float fallbackRadius)
         {
             CornerPoint corner = node >= 0 ? ARS.Corners.FirstOrDefault(c => c.Node == node) : null;
-            return corner != null ? ARS.CornerApexSpeed(corner, this) : ApexSpeedWithDownforce(fallbackRadius);
+            return corner != null ? ARS.CornerApexSpeed(corner, this) : ARS.AdjustForTire(ApexSpeedWithDownforce(fallbackRadius));
         }
 
         float ApexSpeedWithDownforce(float r)

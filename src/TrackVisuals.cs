@@ -86,8 +86,7 @@ namespace ARS
             Vector3 apex = apexGround + new Vector3(0f, 0f, -1.5f);
             Color ringColor = Color.FromArgb(220, 255, 225, 80);
             Color chevronColor = Color.FromArgb(242, 255, 140, 0);
-            MarkerType chevronMarker = corner.IsChicane ? MarkerType.ChevronUpx2 : (MarkerType)20;
-            if (corner.IsChicane) chevronColor = Color.FromArgb(242, 0, 200, 255);
+            MarkerType chevronMarker = (MarkerType)20;
 
             int nextCornerIndex = cornerIndex == corners.Count - 1 ? (pointToPoint ? -1 : 0) : cornerIndex + 1;
             Vector3 nextApex = nextCornerIndex >= 0 ? trackPoints[corners[nextCornerIndex].Node].Position : apexGround;

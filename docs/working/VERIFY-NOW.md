@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2252** (`6e0aae3b34ab2e50`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2260** (`283016991b09ff70`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -26,12 +26,19 @@ around the ideal — a pass arriving within it holds (`factor X holds`). The cod
 
 Follow-up, same sitting (2245; 2246 = stray `;;` swept, same behaviour): the brake notify's red now fires only above the band's hot edge (delta > ideal + grace = +1.5 m/s), derived as `BrakeRampIdealDeltaMps + BrakeGraceBandMps`; under-aim arrivals stay white. Corner-speed colours unchanged (his call).
 
-Follow-up, same sitting (2248; 2249 adds the CrestGate bench-switch gate): the corner crest cap is now the WORST crest in ±30 nodes of the apex, not just the apex node itself — one scan per corner per track load (cached on the corner object as worst radius; ceiling derived per car from Handling.Gravity), applied in CornerApexSpeed after the learned offset. The crest readout in the apex overlay uses the same helper; the crest lookahead marker now prints the peak node's route (sweep) radius under the crest radius (2250). From 2251 both crest caps ignore crests whose node route radius exceeds 500 m (`CrestNodeRouteRadiusMaxMeters`); the crests still exist and still draw — only the speed effect is off (2252).
+Follow-up, same sitting (2248; 2249 adds the CrestGate bench-switch gate): the corner crest cap is now the WORST crest in ±30 nodes of the apex, not just the apex node itself — one scan per corner per track load (cached on the corner object as worst radius; ceiling derived per car from Handling.Gravity), applied in CornerApexSpeed after the learned offset. The crest readout in the apex overlay uses the same helper; the crest lookahead marker now prints the peak node's route (sweep) radius under the crest radius (2250). From 2251 both crest caps ignore crests whose node route radius exceeds 500 m (`CrestNodeRouteRadiusMaxMeters`); the crests still exist and still draw — only the speed effect is off (2252). From 2253–2254 the exponent flattening was parked (raw root, `FlattenedRouteSpeedRiseEnabled = false`); the drive said no, so 2255 restored it with a uniform ×1.03 gain; 2256 replaces both with the tyre-derate: `AdjustForTire(v)` — 1.00 below 25 m/s, smoothstep to ×0.90 at 55+ m/s — applied to route law and apex base speed. The flattened law stays parked behind its flag. 2257 removes the chicane system entirely: no +10 mph boost, no `IsChicane` flag, no apex relocation in TrackLoader, no `SpeedTerm.Chicane`, default chevron markers — every corner is planned identically. His call after the chicane machinery poisoned tracks under test. Drive verdict, Grapeseed 2 (2026-12-02, build 2256/2257): the reworked law «seems very fitting... it fixed the issues high speed route sections had. So there.» — one track, high-speed route sections specifically; not yet a multi-track verdict.
+
+Follow-up, same sitting (2258): the brake ramp's aim node is no longer a flat apex−15 — the ramp now aims at the FIRST node of the corner's out-in arc (the far node of the lane-shape corridor, previously only drawn as cyan spheres for R < 50 m corners). `BuildLaneField` now computes the arc for EVERY corner with a non-zero angle and stores it as `TrackPoint.LaneAimNode` (lanes themselves stay gated to R < 50 m, so lane following, `LaneShapeStart`, and the entrance/divebomb reads are all unchanged); the ramp and the brake learner both read it via `BrakeAimNode`, floored at 15 nodes back (`ApexSpeedBufferSeed`) when the arc is shorter or absent. The per-corner `ApexSpeedBuffer` knob no longer feeds the aim (it stays as the parked, unused learner knob). ⚠️ his call pending: wider-than-50 m corners now aim as far back as 5 × half-width nodes (~30-50 m), so braking may start noticeably earlier there; wide-arc corners with a short shape keep the old 15.
+
+Follow-up, same sitting (2259): the corner-speed learner's per-pass step cap drops 10 → 3 m/s (`CornerSpeedLearnDeltaLimitMps`) — one pass can now move a corner's offset at most 3 m/s in either direction; the wide-push flat pay and the raise both read from the same cap. Both menu tooltips synced (the Corner Speed Offset one also drops its stale "±10 m/s" claim — the stored range clamp has been gone since this morning), FEATURES.md's learner paragraph and corner-speed-learning.md carry the new number.
+
+Follow-up, same sitting (2260): the brake learner's grace band tightens 0.5 → 0.05 m/s (`BrakeGraceBandMps`; his call — the old band muted the rise direction almost completely, so the factor mostly held or fell). With ±0.05 the hold is nearly nonexistent and nearly every pass steps the factor toward the target, both directions. The red-notify hot edge moves with it (now +1.05 m/s over the +1.0 ideal). Menu tooltip, FEATURES.md, DESIGN.md, both brake references carry the new number; the build harness flagged a batch point here.
 
 Pass condition: on a figureight re-run with both notifies on — brake factors move in ≤ 0.25 jumps, `step capped`
-only prints past a +3.5 / −1.5 m/s miss, and a pass arriving within ±0.5 of the +1.0 aim announces `holds` instead of
-a step; corner-speed verdicts move in up to 10 m/s jumps and a wide pass now pays
-−10 flat with nothing below it, so watch a corner that keeps leaving the road walk its offset down without a floor.
+only prints past a +3.5 / −1.5 m/s miss, and a pass arriving within ±0.05 of the +1.0 aim announces `holds` instead of
+a step; corner-speed verdicts move in up to 3 m/s jumps (10 until 2259) and a wide pass now pays
+−3 flat (was −10) with nothing below it, so watch a corner that keeps leaving the road walk its offset down without a floor.
+And per 2260: watch for factors stepping UP on gentle arrivals — the rise direction is live now.
 
 ## AY · 2026-11-28 (2146 → 2147) — the verdict goes clearance-only: the road is the referee
 
@@ -773,7 +780,7 @@ Ten builds since the section below was written; every row here is **compile-only
 | # | What | How | Passes if | State |
 |---|---|---|---|---|
 | E2 | **horizontal slip angle** (1165) | corners with **elevation change** | it detects the slide the same on a slope as on the flat; before, the gradient inflated it | ⬜ |
-| E3 | **chicanes** (1165) | a track with gradient and esses | chicanes are still chicanes (+10 mph); none gets classified by the elevation | ⬜ |
+| E3 | **chicanes** (1165) | a track with gradient and esses | chicanes are still chicanes (+10 mph); none gets classified by the elevation | — moot (2257 deleted the chicane system, so there is no +10 mph left to test) |
 | E4 | **grid slots** (1165) | look at the cars on the start | none sunk or floating on tracks with gradient | ⬜ |
 
 ## F · The feedback batch (1294)

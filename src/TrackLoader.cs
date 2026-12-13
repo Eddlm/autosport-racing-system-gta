@@ -599,7 +599,7 @@ namespace ARS
                     .Append('@').Append(corner.Angle.ToString("0.###", CultureInfo.InvariantCulture))
                     .Append('x').Append(corner.Speed.ToString("0.##", CultureInfo.InvariantCulture))
                     .Append('l').Append(corner.EntranceNodes).Append(',').Append(corner.ExitNodes)
-                    .Append(corner.IsChicane ? "C" : "c")
+                    .Append('c')
                     .Append('/').Append(corner.SupposedRadius.ToString("0.##", CultureInfo.InvariantCulture))
                     .Append('/').Append(corner.DetectedRadius.ToString("0.##", CultureInfo.InvariantCulture));
             }
@@ -635,7 +635,6 @@ namespace ARS
             int count = ARS.TrackPoints.Count;
             if (corner == null || count == 0) return false;
 
-            if (corner.IsChicane) return false;
             for (int step = -ApexWindowNodes; step <= ApexWindowNodes; step++)
             {
                 int node = ARS.IsPointToPoint ? corner.Node + step : Wrap(corner.Node + step, count);
@@ -724,14 +723,17 @@ namespace ARS
             {
                 CornerPoint corner = ARS.Corners[c];
                 if (Math.Sign(corner.Angle) == 0f) continue;
-                if (!Racer.CornerIsLaned(corner)) continue;
+                bool laned = Racer.CornerIsLaned(corner);
 
                 int apexNode = corner.Node;
                 float inside = ARS.InsideSign(corner.Angle);
-                bool apexRoad = ApexAllowsOutsideApproach(corner);
                 int back = (int)Math.Round(5f * ARS.TrackPoints[apexNode].TrackHalfWidth);
                 int filled = Racer.ProtoArcOffsets(apexNode, inside, back, carHalf, arcShares);
                 if (filled <= 0) continue;
+
+                shapedStarts[c] = ArcNode(apexNode, -(filled - 1), count);
+                if (!laned) continue;
+                bool apexRoad = ApexAllowsOutsideApproach(corner);
 
                 float travelled = 0f;
                 int behind = apexNode;
@@ -748,7 +750,6 @@ namespace ARS
                     ARS.TrackPoints[node].LaneShaped = true;
                     ARS.TrackPoints[node].LaneShapeApex = apexNode;
                 }
-                shapedStarts[c] = ArcNode(apexNode, -(filled - 1), count);
                 runIns[c] = Math.Max(travelled, 0.01f);
             }
 
@@ -756,7 +757,8 @@ namespace ARS
             {
                 CornerPoint corner = ARS.Corners[c];
                 TrackPoint apex = ARS.TrackPoints[corner.Node];
-                apex.LaneShapeStart = shapedStarts[c];
+                apex.LaneShapeStart = Racer.CornerIsLaned(corner) ? shapedStarts[c] : -1;
+                apex.LaneAimNode = shapedStarts[c];
                 apex.LaneShapeExit = corner.Node;
                 int entryNodes = ArcSpan(shapedStarts[c], corner.Node, count);
                 // How much of the prep is spent before the road actually starts bending? A run-in that
@@ -782,7 +784,7 @@ namespace ARS
                         ? ": entry " + shapedStarts[c] + " (" + entryNodes + " nodes, "
                             + runIns[c].ToString("0.0") + " m, L/R "
                             + (runIns[c] / Math.Max(corner.DetectedRadius, 0.1f)).ToString("0.00") + ")"
-                        : " | NOT LANED (radius over " + Racer.IdealLineMaxRadiusMeters.ToString("0") + " m): no shape written")
+                        : " | NOT LANED (radius over " + Racer.IdealLineMaxRadiusMeters.ToString("0") + " m): aim node " + shapedStarts[c])
                     + (corner.StartNode >= 0
                         ? " | bend starts " + spanToApex.ToString("0.0") + " m before the apex, share there "
                             + shareAtStart.ToString("+0.00;-0.00;0.00")
@@ -808,43 +810,6 @@ namespace ARS
             int node = fromNode + offset;
             if (ARS.IsPointToPoint) return Math.Max(0, Math.Min(node, count - 1));
             return ((node % count) + count) % count;
-        }
-
-        const int FlipReachNodes = 100;
-
-        const float ChicaneRadiusRatio = 1.6f;
-
-        static bool FlipIsAnS(int flipNode, int count)
-        {
-            float width = Math.Max(1f, ARS.TrackPoints[flipNode].TrackHalfWidth * 2f);
-            Vector3 at = ARS.TrackPoints[flipNode].Position;
-            Vector3 flat = new Vector3(ARS.TrackPoints[flipNode].Direction.X, ARS.TrackPoints[flipNode].Direction.Y, 0f);
-            Vector3 right = Vector3.Cross(Vector3.WorldUp, flat);
-            float before = 0f;
-            float after = 0f;
-            int reach = Math.Min(FlipReachNodes, count / 2);
-            for (int step = 1; step <= reach && (before == 0f || after == 0f); step++)
-            {
-                if (before == 0f)
-                {
-                    float side = Vector3.Dot(ARS.TrackPoints[ArcNode(flipNode, -step, count)].Position - at, right);
-                    if (Math.Abs(side) >= width) before = side;
-                }
-                if (after == 0f)
-                {
-                    float side = Vector3.Dot(ARS.TrackPoints[ArcNode(flipNode, step, count)].Position - at, right);
-                    if (Math.Abs(side) >= width) after = side;
-                }
-            }
-            return before != 0f && after != 0f && Math.Sign(before) != Math.Sign(after);
-        }
-
-        static bool InsideSpan(CornerPoint corner, int node, int count)
-        {
-            if (corner.StartNode < 0 || corner.EndNode < 0 || node < 0 || node >= count) return false;
-            int span = ArcSpan(corner.StartNode, corner.EndNode, count);
-            int offset = ARS.IsPointToPoint ? node - corner.StartNode : ArcSpan(corner.StartNode, node, count);
-            return offset >= 0 && offset <= span;
         }
 
         public static void BuildApexTable()
@@ -954,65 +919,6 @@ namespace ARS
                 ARS.Log(ARS.LogImportance.Info, "Apex rejected: " + string.Join("; ", ApexRejects));
 
             int nodeCount = ARS.TrackPoints.Count;
-            foreach (CornerPoint corner in ARS.Corners) corner.IsChicane = false;
-
-            int[] chicaneFlip = new int[ARS.Corners.Count];
-            int[] chicaneGap = new int[ARS.Corners.Count];
-            for (int i = 0; i < chicaneFlip.Length; i++) { chicaneFlip[i] = -1; chicaneGap[i] = int.MaxValue; }
-
-            for (int node = 0; node < nodeCount; node++)
-            {
-                int nextNode = ARS.IsPointToPoint ? node + 1 : Wrap(node + 1, nodeCount);
-                if (nextNode < 0 || nextNode >= nodeCount) continue;
-                float here = ARS.TrackPoints[node].Angle;
-                float after = ARS.TrackPoints[nextNode].Angle;
-                if (here == 0f || after == 0f || Math.Sign(here) == Math.Sign(after)) continue;
-                if (!FlipIsAnS(nextNode, nodeCount)) continue;
-
-                for (int i = 0; i < ARS.Corners.Count; i++)
-                {
-                    if (!InsideSpan(ARS.Corners[i], nextNode, nodeCount)) continue;
-                    int gap = ARS.IsPointToPoint
-                        ? Math.Abs(ARS.Corners[i].Node - nextNode)
-                        : Math.Min(ArcSpan(ARS.Corners[i].Node, nextNode, nodeCount), ArcSpan(nextNode, ARS.Corners[i].Node, nodeCount));
-                    if (gap >= chicaneGap[i]) continue;
-                    chicaneGap[i] = gap;
-                    chicaneFlip[i] = nextNode;
-                }
-            }
-
-            for (int i = 0; i < ARS.Corners.Count; i++)
-            {
-                if (chicaneFlip[i] < 0) continue;
-                CornerPoint corner = ARS.Corners[i];
-                int span = ArcSpan(corner.StartNode, corner.EndNode, nodeCount);
-                int flipAt = chicaneFlip[i];
-                int leftLen = Math.Max(0, ARS.IsPointToPoint ? flipAt - corner.StartNode : ArcSpan(corner.StartNode, flipAt, nodeCount));
-                float leftRadius = float.MaxValue;
-                float rightRadius = float.MaxValue;
-                for (int step = 0; step <= span; step++)
-                {
-                    float radius = ARS.TrackPoints[ArcNode(corner.StartNode, step, nodeCount)].SweepCurveRadius;
-                    if (step <= leftLen) leftRadius = Math.Min(leftRadius, radius);
-                    else rightRadius = Math.Min(rightRadius, radius);
-                }
-
-                float ratio = Math.Max(leftRadius, rightRadius) / Math.Max(1f, Math.Min(leftRadius, rightRadius));
-                if (ratio > ChicaneRadiusRatio)
-                {
-                    ARS.Log(ARS.LogImportance.Info, "Chicane refused: apex " + corner.Node + " spans two corners, halves R "
-                        + leftRadius.ToString("0.0") + " and " + rightRadius.ToString("0.0"));
-                    continue;
-                }
-
-                corner.IsChicane = true;
-                ARS.Log(ARS.LogImportance.Info, "Chicane: apex " + corner.Node + " moved to " + flipAt
-                    + ", halves R " + leftRadius.ToString("0.0") + " and " + rightRadius.ToString("0.0"));
-                corner.Node = flipAt;
-                corner.EntranceNodes = Math.Max(0, ARS.IsPointToPoint ? corner.Node - corner.StartNode : ArcSpan(corner.StartNode, corner.Node, nodeCount));
-                corner.ExitNodes = Math.Max(0, span - corner.EntranceNodes);
-            }
-
             BuildVerticalFeatures(nodeCount);
             AssignBumpNodes(nodeCount);
             MoveEntrancesForFeatures(nodeCount);

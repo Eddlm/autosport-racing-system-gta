@@ -273,7 +273,6 @@ namespace ARS
         Corner,
         Route,
         Standoff,
-        Chicane,
         Forced
     }
 
@@ -374,6 +373,7 @@ namespace ARS
         public int LaneShapeApex = -1;
         public int LaneShapeStart = -1;
         public int LaneShapeExit = -1;
+        public int LaneAimNode = -1;
 
         public float SurfaceGrip = 1f;
     }
@@ -388,7 +388,6 @@ namespace ARS
         public int ExitNodes = 5;
         public float Speed = 999;
         public float SlopeSineTimes90 = 0f;
-        public bool IsChicane = false;
         public float SupposedRadius = 999f;
         public float DetectedRadius = 999f;
         public float WidestRadius = 0f;

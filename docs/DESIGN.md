@@ -80,7 +80,7 @@ and brakes for it from a target node a fixed lead before the turn-in. The lane t
 and it *outranks* the ordinary lane while the corner owns the stretch — though not an avoidance lane or a
 rival wall, which come later in that chain. The crossing rule's entry
 exemption reads the same corner, standing down from the braking target to the apex. The shape warnings
-ride along as data — a chicane, a crest that unloads the car — so several systems consume one description
+ride along as data — a crest that unloads the car — so several systems consume one description
 instead of each holding its own idea of where the corner is. The record also reserves a field for a
 lifting lip before the apex, which *should* pull that braking point earlier and which nothing arms today:
 a designed behaviour the code does not implement, filed as a gap rather than described as live.
@@ -214,8 +214,7 @@ the field, because that is where the tyre needs its normal load most and a braki
 brake for it. A corner whose apex is crest-capped teaches its learner nothing about its own limit — the pass measured
 the crest, not the corner — so the clearance verdict is voided instead of crediting the corner with a clean line. A
 pass that also made contact still deducts: contact is measured directly, clearance is inferred, and only the inferred
-one is spoiled by the crest. A chicane is the one automatic relaxation: both terms get a boost, because a flick is not
-a corner in the sense the geometry takes it for.
+one is spoiled by the crest. The chicane exception is gone (2026-12-02): it used to be the one automatic relaxation — both terms boosted on an S-bend — but the detection misfired often enough to cost corners rather than gain them, so every corner is now planned the same way. The `IsChicane` flag, the apex relocation and the `SpeedTerm.Chicane` path are deleted.
 
 **Every node carries its vertical shape, the way it carries its horizontal one.** `TrackPoint.CrestDipRadius` is the
 signed radius through that node's own neighbour sample (`CrestSampleNodes`), crest positive, zero where the road runs
@@ -279,11 +278,7 @@ has no lattice, so it has no phase and no hole: the number is always about the r
 gives up is the fixed per-section value — the plan moves every tick now, which is why the respected speed rides the
 smoother rather than stepping between sections.
 
-Why the exponent exists: the tyre root says speed grows with the square root of radius, and on wide sweepers
-that over-asks — the car cannot chase `√r` into a bend it slides out of. `RouteSpeedRiseExponent` dials the
-ratio of radius to speed rise: 0.5 is the tyre root's own steps, 0 is flat, and the drive settled at 0.125 —
-200 m rides at 108 mph and 990 m at 132 where physics offers 140 and 312 (grip 2 g anchor). The 100 m cap
-radius anchors the pure physics below it; the number is the knob and every floor value moves with it.
+**Tyre derate — speed itself is the problem now (2026-12-02, build 2256).** The tyre's cornering window narrows with speed: peak slip angle = `fTractionCurveLateral / (1 + min(5, 0.1·v))` (wheel.cpp stiffness mod), so by 50 m/s peak lives at ~3.7°. Rather than flattening the radius law globally, the law now applies `AdjustForTire(v)` — 1.00 below 25 m/s, smoothstep down to **×0.90 at 55 m/s and beyond** — to both the route law's output and the apex base speed. The exponent flattening stays in the code but `FlattenedRouteSpeedRiseEnabled = false`. Tunables: `TireDerateStartMps` / `TireDerateEndMps` / `TireDerateFloor`.
 
 Why the downhill is baked and the crest is not: a descent feeds the car gravitational energy exactly where the
 route asks it to turn, and a radius cannot see a hill. The bake scans the same window the radius does, takes the
@@ -629,7 +624,7 @@ cannot know what the surface under the wheels is really offering at that moment,
 only thing that decides the stop. So the design cannot answer "how hard do I brake here" from theory, and
 it does not pretend to.
 
-**What it does instead.** It uses a deliberately simple one-dimensional correction. Each corner keeps its own brake factor; fresh corners seed at `0.6` (his tuned value — the constant is `CornerContext.BrakeFactorSeed`, one owner for the initialiser, both construction sites and the fallback), learn against a `0.33–1.30` clamp, and the shared hard-coded `Racer.BrakeRampIdealDeltaMps` (`0.5 m/s` over target) is treated as ideal. At the fixed ramp-end node the car reads its signed speed error against the corner’s commanded arrival speed. Every miss from that ideal moves the factor by one fiftieth of the error in the direction that closes it: hot arrivals brake earlier next pass, slow arrivals allow a later brake point. Nothing is shared between corners, and corners the plan did not ask to brake are not adjusted. It is not a model of the tyre; it is a bounded calibration of the one place the model is deliberately weakest. The same shape recurs wherever the model is the weak part: TCS reads the wheels rather than believing the plan. It was tried on the steering ceiling too — taking the lower of the model law and a measured slip allowance — and that one read slower swerves and was parked, which is why the ceiling today is the model law with a geometry fallback and the parked law is cited here as a shape rather than as a live consumer.
+**What it does instead.** It uses a deliberately simple one-dimensional correction. Each corner keeps its own brake factor; fresh corners seed at `0.6` (his tuned value — the constant is `CornerContext.BrakeFactorSeed`, one owner for the initialiser, both construction sites and the fallback), learn against a `0.33–1.30` clamp, and the shared hard-coded `Racer.BrakeRampIdealDeltaMps` (`1.0 m/s` over target) is treated as ideal, with a flat ±`BrakeGraceBandMps` (`0.05 m/s` since 2026-12-02; was 0.5) hold band around it. At the fixed ramp-end node the car reads its signed speed error against the corner’s commanded arrival speed. Every miss from that ideal moves the factor by a tenth of the error, clamped to a quarter of a notch per pass, in the direction that closes it: hot arrivals brake earlier next pass, slow arrivals allow a later brake point. Nothing is shared between corners, and corners the plan did not ask to brake are not adjusted. It is not a model of the tyre; it is a bounded calibration of the one place the model is deliberately weakest. The same shape recurs wherever the model is the weak part: TCS reads the wheels rather than believing the plan. It was tried on the steering ceiling too — taking the lower of the model law and a measured slip allowance — and that one read slower swerves and was parked, which is why the ceiling today is the model law with a geometry fallback and the parked law is cited here as a shape rather than as a live consumer.
 
 **Three buckets, sorted by staleness.** Everything the car acts on sorts by whether the truth goes stale,
 and by how fast. An unknown that never changes is *known* and precomputed — where the corners are, how they
