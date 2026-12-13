@@ -44,11 +44,10 @@ namespace ARS
                 return;
             }
 
-            // A point-to-point route's route-info end bands are 50 nodes each, so only
-            // (nodes - 100) interior nodes ever get geometry — at 150 nodes that is 49,
-            // one short of the 50 the comment promises. Require 151 so the promise holds.
-            // A circuit wraps for geometry, but still needs 50 nodes to seat a grid
-            // (BuildCircuitGrid gives slots-3 opponents; under ~40 nodes it is empty).
+            // Length floors at save time: a point-to-point route needs 151 nodes — the route-info
+            // end bands leave under 50 geometry nodes below it (TrackLoader owns that arithmetic
+            // at the refuse site) — and a circuit needs 50 to seat a grid, since BuildCircuitGrid
+            // reserves min(50, nodes/4) exactly as the loader's guard states.
             if (!_v2CircuitClosed && RouteNodes.Count < 151)
             {
                 UI.Notify("~r~V2 sprint too short: " + RouteNodes.Count + " m. A point-to-point route needs 151 m or more — extend it, or close the circuit.");
