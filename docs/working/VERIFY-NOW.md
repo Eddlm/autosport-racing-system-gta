@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2265** (`491c96830a6850e2`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2266** (`d9f77db490c46d3c`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -49,6 +49,8 @@ crest peaks, `NitrousWindowClear` / `UpdateNitrousWindow` in Racer.cs) — the b
 extrapolated + 3 m/s) must clear every one: no feature inside the burn, and braking distance + 6 s of no-brake road in
 hand. 2263: slots drop on the signed measure (`SignedMetresToNode`) — the first cut used the wrapping
 forward count and never dropped on a circuit — and the burn's length uses the average of entry and end speed.
+2266: both fail closed — an empty window refuses, and the lonely rule measures its apex in signed
+metres (the wrapping count read a missing apex as a lap ahead, so a car fired on an emptied plan).
 The radius gate (800 m) and the 8 s corner gate sit behind `NitrousWindowEnabled` = true; delete once verified.
 `finishSpender` still bypasses the road gate (unchanged, his call pending).
 

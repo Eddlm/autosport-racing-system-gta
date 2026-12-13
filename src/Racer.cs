@@ -3414,8 +3414,9 @@ const float RequirementLookaheadSeconds = 3.95f;
                 if (r.RivalRacer == null || !r.RivalRacer.Car.Exists() || r.RelativePosition != RelativePos.Behind || r.Speed <= speed) continue;
                 if (r.Distance / (r.Speed - speed) < NitrousDefenseReachSeconds) { rivalBehindIncoming = true; break; }
             }
+            // Signed metres: the wrapping node count reads a missing apex (−1) as a lap ahead.
             bool lonelyClear = closestRival == null
-                && ForwardNodeDistance(NextApexNode) > NitrousLonelyMinApexDistance;
+                && SignedMetresToNode(NextApexNode) > NitrousLonelyMinApexDistance;
             if (!rivalNearbyFaster && !rivalBehindIncoming && !lonelyClear && !finishSpender) return false;
 
             StartNitrous();
@@ -3626,7 +3627,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         bool NitrousWindowClear()
         {
             UpdateNitrousWindow();
-            if (_nitrousWindowCount == 0) return true;
+            if (_nitrousWindowCount == 0) return false;                   // nothing to judge is not an open road
 
             float speed = Car.Velocity.Length();
             float burnSeconds = NitrousDurationMs / 1000f;
