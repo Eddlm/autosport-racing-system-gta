@@ -2,9 +2,9 @@
 // Closed-form equal-chord split, proven by the 10k-case sweep in tools/biarc-poc:
 // two circular arcs joined G1, evenly divided by arc length. The metre is the law:
 // N = NodeCountFor(length) ≈ 1 m per node, the lattice is the derived cache
-// (ruling 7: the count per span varies with the span's length).
+// (the count per span varies with the span's length).
 // Pure geometry: X/Y horizontal plane, no World calls (the creator raycasts nodes
-// as its own post-pass); node Z interpolates along the arc (D1 ruling).
+// as its own post-pass); node Z interpolates along the arc.
 using GTA.Math;
 using System;
 
@@ -41,7 +41,7 @@ namespace ARS
         const float LargeRadius = 1e3f;            // beyond: Taylor form (arc form loses to Taylor above ~1e3 in float)
         const float MinRadius = 1f;               // validity floor; drivability is the caller's judgement
 
-        // Node count law (ruling 7), ONE rounding site so every caller agrees:
+        // Node count law, ONE rounding site so every caller agrees:
         // round-half-up, so a midpoint length never splits its vote between call sites.
         // Pitch = length / N, tolerance ±0.5/N (±12.5% at N=4, ±5% from N=10 up).
         public static int NodeCountFor(float totalLengthMetres)
@@ -75,12 +75,12 @@ namespace ARS
 
         // Solve one span from anchor p0 (unit direction dir0) to anchor p1 (unit direction dir1).
         // The node count is the length law: N = NodeCountFor(TotalLength) — as many ~1 m
-        // nodes as the arc fits (ruling 7). The caller-owned buffer is filled with
+        // nodes as the arc fits. The caller-owned buffer is filled with
         // N + 1 positions evenly divided by arc length ONLY if it is large enough; a small
         // or null buffer turns the call into a pure measure (NodeCount still returned), so
         // callers never need a "re-solve to learn N" path. Only the X/Y projection of the
         // directions drives the geometry (normalised here — a 3D direction with a vertical
-        // component is accepted per D1/D4); only a vertical direction refuses. Node Z
+        // component is accepted; only a vertical direction refuses. Node Z
         // interpolates from p0.Z to p1.Z along the arc. On any refusal the buffer is left
         // untouched and NodeCount is 0.
         public static BiarcSpan Solve(Vector3 p0, Vector3 dir0, Vector3 p1, Vector3 dir1, Vector3[] nodes)

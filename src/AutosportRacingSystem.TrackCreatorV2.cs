@@ -247,7 +247,7 @@ namespace ARS
             {
                 // on a closed circuit the phantom is anchor 0's twin at the same spot —
                 // skip it so the seam always grabs anchor 0 and a dragged seam can never
-                // desync the twin (review F3)
+                // desync the twin
                 if (_v2CircuitClosed && k == _v2Anchors.Count - 1) continue;
                 float dx = _v2Anchors[k].X - hit.X;
                 float dy = _v2Anchors[k].Y - hit.Y;
@@ -288,7 +288,7 @@ namespace ARS
             return !V2Refused(span) && span.NodeCount > 0 && span.NodeCount <= BiarcGenerator.MaxNodes;
         }
 
-        // Node index of anchor s: 0 for the start, then the running sum of span counts.
+        // Node index of anchor s (0 for the start).
         int V2Base(int anchorIndex)
         {
             int b = 0;
