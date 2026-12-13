@@ -13,9 +13,7 @@ namespace ARS
         public static bool UseV2Creator = false;
         static bool _v2RouteEditorActive = false;
 
-        // V2 author state: anchors + their frozen directions. RouteNodes is the derived
-        // cache: node count = 1 + sum of per-span counts; anchor k's node sits at
-        // V2Base(k) = sum of the counts of the spans before k (ruling 7).
+        // V2 author state: anchors + their frozen directions. RouteNodes is the derived cache of both.
         List<Vector3> _v2Anchors = new List<Vector3>();
         List<Vector3> _v2AnchorDirs = new List<Vector3>();
         List<int> _v2SpanCounts = new List<int>();       // nodes in span s (anchor s -> s+1)
@@ -25,8 +23,8 @@ namespace ARS
         Vector3[] _v2SpanNodesC = new Vector3[BiarcGenerator.MaxNodes + 1];   // the closing span, always its own buffer
         List<Vector3> _v2SurgeryNodes = new List<Vector3>();   // reused insert buffer (commits only)
 
-        // Apex overlay state (his spec 2026-12-02): the parity pass's corner table plus the
-        // parity per-node points the markers are drawn at. Rebuilt on every edit.
+        // Apex overlay state: the parity pass's corner table plus the per-node points the markers are
+        // drawn at. Rebuilt on every edit.
         List<CornerPoint> _v2Corners = new List<CornerPoint>();
         List<TrackPoint> _v2CornerPoints = new List<TrackPoint>();
         int _v2CornersNodes = -1;
@@ -38,8 +36,8 @@ namespace ARS
         const float V2MinSpanMeters = BiarcGenerator.MinSpanMetres;    // pitch floor — applies shorter than this refuse
         const float V2DragCommitEpsilon = 0.01f; // metres — a grab released under this moves nothing
 
-        // How far the creator draws: the spine and the apex overlay are culled to this radius
-        // (his spec 2026-12-02 — nearby only, no whole-track view; curvature and apex visible).
+        // How far the creator draws: the spine and the apex overlay are culled to this radius —
+        // nearby only, no whole-track view; curvature and apex visible.
         const float V2ViewRangeMeters = 300f;
         // The spine is a sphere per node (~1 m apart), so it is culled closer: at 300 m it
         // would be three hundred markers a frame for a line the markers already outline.
