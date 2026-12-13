@@ -26,8 +26,9 @@ pointers in the same week. Slugs and short commit hashes are the handles; the so
   `MaxBrake` with its own brake-reason). What is still unproven is whether GTA's own ABS flag on AI cars makes the
   clamp redundant. Falsify at Log Level `Info`: enable ABS, brake hard past half a lock, and look for `ABS <name>`
   lines whose `cap` sits under 1.00 — no line with a cut cap means the engine is doing the work alone.
-- **Card batch** — the defend and dive windows and the dwell/cooldown pair carry no recorded drive; the divebomb's
-  owed drive stands.
+- **Card batch — driven and working (his word 2026-12-13).** Divebomb, defend and the dwell/cooldown pair all have
+  recorded drives and behave: "they work… they need improvements but it is non blocking". Tweaks, not verification,
+  and nothing to prove before a release.
 - `stability-speed-scaling` — still recorded and not started, and narrowed by the 2026-11-29 stability retune: with the
   pedal floored well above zero, a chattering cap can no longer starve the throttle, so the starved-car half of the
   item is gone and what is left is the speed blindness — a wheel lifted by a bump at walking pace still costs what one
