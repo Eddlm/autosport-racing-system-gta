@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2263** (`eac18e27724074fe`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2264** (`25247017cd5c0c8f`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -40,8 +40,9 @@ a step; corner-speed verdicts move in up to 3 m/s jumps (10 until 2259) and a wi
 −3 flat (was −10) with nothing below it, so watch a corner that keeps leaving the road walk its offset down without a floor.
 And per 2260: watch for factors stepping UP on gentle arrivals — the rise direction is live now.
 
-Follow-up, same sitting (2261): the brake ramp's end is HARDCODED 20 nodes before the apex (`BrakeAimNode`, probe comment
-in place of the lane-arc aim) — «the hardcoded 20m works well», stress test pending; flip-back is one line.
+Follow-up, same sitting (2261): the brake ramp's end is HARDCODED 20 nodes before the apex — «the hardcoded 20m works well».
+⚠️ **Stress test across tracks done (2026-12-13) and it holds: this ships.** 2264 names it
+`BrakeRampEndNodesBeforeApex` and deletes the probe's flip-back comment.
 
 Follow-up, same sitting (2262): the nitrous election's road gate is a WINDOW of the next ten speedpoints (corners + binding
 crest peaks, `NitrousWindowClear` / `UpdateNitrousWindow` in Racer.cs) — the burn's end speed (current acceleration
@@ -50,6 +51,10 @@ hand. 2263: slots drop on the signed measure (`SignedMetresToNode`) — the firs
 forward count and never dropped on a circuit — and the burn's length uses the average of entry and end speed.
 The radius gate (800 m) and the 8 s corner gate sit behind `NitrousWindowEnabled` = true; delete once verified.
 `finishSpender` still bypasses the road gate (unchanged, his call pending).
+
+Follow-up, same sitting (2264): the lonely rule's half-top-speed condition is DELETED, and with it
+`NitrousLonelySpeedFraction` — the rule is now "no rival near, next apex over 500 m", so a long straight at speed is a
+candidate. The window check still governs.
 
 ## AY · 2026-11-28 (2146 → 2147) — the verdict goes clearance-only: the road is the referee
 

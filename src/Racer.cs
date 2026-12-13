@@ -372,6 +372,9 @@ namespace ARS
         // notch at once and the next pass overcorrects. Binding begins at delta > 3.5 or < -1.5 m/s.
         const float BrakeFactorStepLimit = 0.25f;
         public const float BrakeRampIdealDeltaMps = 1f;
+        // Where the brake ramp ends: this many nodes before the apex, on every corner, whatever its width.
+        // The lane arc's start node (LaneAimNode) is no longer the aim; it still shapes the lane.
+        const int BrakeRampEndNodesBeforeApex = 20;
         const float BrakeGraceBandMps = 0.05f;
         const float BrakeRampErrorDivisor = 10f;
         const float CornerTightRadiusMetres = 50f;
@@ -510,7 +513,6 @@ namespace ARS
         const int NitrousArmDelayMs = 6000;
         const int NitrousDurationMs = 3000;
         const float NitrousCornerLookaheadSeconds = 8f;
-        const float NitrousLonelySpeedFraction = 0.5f;
         const float NitrousLonelyMinApexDistance = 500f;
         const float NitrousDefenseReachSeconds = 4f;
         const float NitrousNearbyRivalDistance = 80f;
@@ -2570,12 +2572,9 @@ const float RequirementLookaheadSeconds = 3.95f;
             int fallback = ARS.IsPointToPoint
                 ? Math.Max(0, apexNode - minBack)
                 : ((apexNode - minBack) % count + count) % count;
-            // PROBE (Edd, 2026-12-13): ramp end hardcoded 20 nodes before the apex instead of the
-            // lane arc start. Flip back: restore `ARS.TrackPoints[apexNode].LaneAimNode`.
-            int arcStart = apexNode - 20;
-            if (arcStart < 0 || arcStart >= count) return fallback;
-            int back = ARS.IsPointToPoint ? apexNode - arcStart : (apexNode - arcStart + count) % count;
-            return back >= minBack ? arcStart : fallback;
+            int rampEnd = apexNode - BrakeRampEndNodesBeforeApex;
+            if (rampEnd < 0 || rampEnd >= count) return fallback;
+            return BrakeRampEndNodesBeforeApex >= minBack ? rampEnd : fallback;
         }
 
         int BrakeTargetBaseNode(int apexNode, int fallbackNode)
@@ -3416,7 +3415,6 @@ const float RequirementLookaheadSeconds = 3.95f;
                 if (r.Distance / (r.Speed - speed) < NitrousDefenseReachSeconds) { rivalBehindIncoming = true; break; }
             }
             bool lonelyClear = closestRival == null
-                && speed < Handling.EstimatedTopSpeedMps * NitrousLonelySpeedFraction
                 && ForwardNodeDistance(NextApexNode) > NitrousLonelyMinApexDistance;
             if (!rivalNearbyFaster && !rivalBehindIncoming && !lonelyClear && !finishSpender) return false;
 
