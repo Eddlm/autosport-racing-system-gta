@@ -776,8 +776,7 @@ namespace ARS
         }
 
         // The author's handles: one marker per anchor plus a 3 m needle for its frozen
-        // direction — the lattice nodes stay white, anchors are orange. Culled to the draw
-        // range, the dragged anchor excepted.
+        // direction — culled to the draw range, the dragged anchor excepted.
         void DrawV2Anchors()
         {
             Vector3 cam = GameplayCamera.Position;
@@ -791,8 +790,6 @@ namespace ARS
             }
         }
 
-        // WIDTH — the road's half width per node, as two edge lines with a cross-bar and dots every
-        // few nodes. Cool blue, never mistakable for the spine, draft span, anchors or corner grade.
         // Culled closer than the spine: two lines per node is a close-up read.
         const float V2WidthRangeMeters = 120f;
         const int V2WidthBarStride = 10;
@@ -872,9 +869,7 @@ namespace ARS
         }
 
         // The apex overlay. Everything is drawn from the PARITY table, so it shows what racing will
-        // compute; the drawn lattice stays raycast-snapped. Nearby only: magenta = curvature past
-        // the detector's threshold, ring + chevron = the race's apex marker, start/apex/end crossing
-        // lines in green/yellow/red, "120 r" = the radius the HUD would show.
+        // compute; the drawn lattice stays raycast-snapped. Nearby only.
         void DrawV2ApexOverlay()
         {
             if (_v2DragAnchor >= 0) return;             // the table is stale mid-drag
