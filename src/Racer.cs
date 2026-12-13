@@ -961,15 +961,6 @@ namespace ARS
             // the ask fell to the centre line and gave up the line a moment early, exactly where it
             // looked like the shape stopped holding and the route laning took over. Hold the region's
             // own end value instead: the apex node carries the inside the car committed to.
-            float shapeShare = 0f;
-            if (lineCorner != null)
-            {
-                TrackPoint shapeSample = ARS.TrackPoints[laneShapeNode];
-                shapeShare = shapeSample.LaneShaped && shapeSample.LaneShapeApex == lineCorner.Node
-                    ? shapeSample.LaneLineShare
-                    : ARS.TrackPoints[lineCorner.Node].LaneLineShare;
-            }
-            float laneShapeNow = ClampShapedLane(shapeShare * laneEdge, laneEdge, lineCorner);
             float aimRadius = ARS.TrackPoints[steerRefPoint.Node].PreciseCurveRadius;
             CornerPoint laneApex = lineCorner;
             float toApex = laneApex != null ? SignedMetresToNode(laneApex.Node) : 0f;
@@ -1014,12 +1005,28 @@ namespace ARS
             laneRequest = dynamicOwns ? dynamicAsk : steerRefOffset;
             if (following)
             {
-
                 bool beforeEntrance = toEntrance > speedMps * ARS.LaneShapePreviewSeconds;
-                float aim = beforeEntrance
-                    ? ClampShapedLane(ARS.TrackPoints[entranceNode].LaneLineShare * laneEdge, laneEdge, laneApex)
-                    : laneShapeNow;
-
+                int askNode; float aim;
+                // Ask and edge are measured at the SAME node — the narrowing-road mismatch between a
+                // preview-measured ask and a clamp-measured edge is a recorded past bug, not a convention.
+                if (beforeEntrance)
+                {
+                    askNode = entranceNode;
+                    float entranceEdge = Math.Max(ARS.TrackPoints[entranceNode].TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0f);
+                    aim = ARS.TrackPoints[entranceNode].LaneLineShare * entranceEdge;
+                }
+                else
+                {
+                    TrackPoint sample = ARS.TrackPoints[laneShapeNode];
+                    bool inShape = sample.LaneShaped && sample.LaneShapeApex == lineCorner.Node;
+                    askNode = inShape ? laneShapeNode : lineCorner.Node;
+                    float askEdge = Math.Max(ARS.TrackPoints[askNode].TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0f);
+                    aim = ARS.TrackPoints[askNode].LaneLineShare * askEdge;
+                }
+                // The trace's outer ceiling is direction-bound: an ask toward the outside caps at the ask
+                // node's edge minus the outer margin — no swerve on the way out — while an inward ask passes
+                // untouched, so the entry keeps its bite.
+                aim = ClampOutwardAsk(aim, askNode, lineCorner);
                 laneRequest = aim;
                 laneReason = LaneReason.CurveLean;
             }
@@ -1378,14 +1385,19 @@ const float RequirementLookaheadSeconds = 3.95f;
             _shapeErrLastNode = -1;
         }
 
-        float ClampShapedLane(float metres, float laneEdge, CornerPoint apex)
+        // The trace's ceiling is direction-bound: an ask toward the corner's outside caps at the ask node's
+        // lane edge minus the outer margin, an ask toward the inside passes untouched. Edge and ask are
+        // already measured at the same node by the caller. (BuildLaneField's !apexRoad remap folds shares
+        // into [0,1], so those corners never ask outward at all and cannot misfire this test.)
+        float ClampOutwardAsk(float ask, int askNode, CornerPoint apex)
         {
-            if (apex == null) return metres;
+            if (apex == null || askNode < 0 || askNode >= ARS.TrackPoints.Count) return ask;
             float outsideSign = -ARS.InsideSign(apex.Angle);
-            if (outsideSign == 0f) return metres;
-            float limit = Math.Max(laneEdge - ARS.LaneShapeOuterMarginMetres, 0f);
-            if (metres * outsideSign > limit) return outsideSign * limit;
-            return metres;
+            if (outsideSign == 0f) return ask;
+            float edge = ARS.TrackPoints[askNode].TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f;
+            float limit = Math.Max(edge - ARS.LaneShapeOuterMarginMetres, 0f);
+            if (ask * outsideSign > limit) return outsideSign * limit;
+            return ask;
         }
 
         CornerPoint LastCornerOfLap()
