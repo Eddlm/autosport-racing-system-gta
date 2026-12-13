@@ -195,7 +195,6 @@ namespace ARS
             return b;
         }
 
-        // Position at arc length s along the biarc.
         static Pt2 PointAt(Biarc b, float s)
         {
             float L1 = Math.Abs(b.Sweep1) < 1e-5f ? b.S1 : Math.Abs(b.Sweep1) * b.R1;
