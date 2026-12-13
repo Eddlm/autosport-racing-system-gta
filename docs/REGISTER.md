@@ -36,6 +36,12 @@ pointers in the same week. Slugs and short commit hashes are the handles; the so
 - `weaponized-grid-filter` — decided, no code: the roster file in the deployed folder still needs the manual edit.
 - `player-nitrous-fire` — parked. Reopen only from a run at Log Level `Info`: no `Player nitrous fired` line means the
   key path is never reached.
+- `nitrous-corner-window-redundant` — the six-second corner/crest window now sits behind a wider speedpoint gate that
+  asks a stricter question over more road, so it may decide nothing. Retire it once a drive with the refusals logged
+  shows the speedpoint gate answering every case the window did.
+- `nitrous-boost-outside-caps` — the burn's force rides the power multiplier, which no throttle cap scales: stability
+  and traction control still limit the pedal during a burn and cannot touch the boost. Offered fix is one
+  multiplication by the stability cap; waiting on a ruling.
 - **Older drives still owed**, each with its section in `docs/working/TEST-PLAN.md`: `merge-span-gap`,
   `feature-entrance-pull`, `overspeed-thresholds-setting`, `gravity-grip`, the creator's route-table rebuild, and the
   fleet-wide `apex-radius` read.

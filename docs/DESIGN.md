@@ -195,7 +195,7 @@ that number stands: it already accounts for the braking the car needs.
 reads the tightest radius in a 1-2 s band ahead, so just past the apex that band still spans the corner and the
 route term sits at its tightest — handing back at the apex with no preparation would step the speed down on every
 exit, and the band can just as well sit above the held speed, so a bare handover would step it up instead. The
-smoother that already shapes the route term (`SmoothFloat`, `RouteSmoothRate` 3) is given the work: on the apex tick
+smoother that already shapes the route term (`SmoothFloat`, `RouteSmoothRate`) is given the work: on the apex tick
 the corner's held speed is written into the smoother's *value* and the smoother's target stays the per-section speed
 target it is already chasing, so the respected speed leaves the corner from exactly the number the car was holding
 and chases the next section at the smoother's own rate. No blend, no clock, and no second term: the handover is a
@@ -278,6 +278,25 @@ has no lattice, so it has no phase and no hole: the number is always about the r
 gives up is the fixed per-section value — the plan moves every tick now, which is why the respected speed rides the
 smoother rather than stepping between sections.
 
+**A lattice returns, in a different job (2026-12-13, `Route Speed Points`).** The 2119 chain was deleted because a
+corner's number depended on where a mark fell; today's lattice is built so that nothing about a mark is a fact of its
+position. Each mark reports the tightest radius in a window centred on itself (`SpeedPointHalfWindowNodes` nodes either
+side), so neighbouring marks overlap and a mark's number is the road *around* it — it does not inherit the segment
+behind it and it does not own a section speed. The term takes the lowest of those radii across the marks that fall in a
+moving band one to two seconds ahead, so the number still slides with the car and the marks only choose where the road
+is sampled. The difference from the window is reach and kind: the window measures the road it is looking at, a mark
+answers for the stretch it guards, and the term is the *lower* of the two, applied before the learner and the smoother.
+The cost is stated once and is deliberate: because a mark's window straddles whatever lies inside it, its judgement is
+conservative at a corner edge — that is the direction the artefact has to fail in. The lattice rebuilds on the route's
+own revision, not on node count, so a same-length route replacement cannot hide behind an unchanged size.
+
+**The instrument follows the term, not its own arithmetic (2026-12-13).** With `Show Speed Points` on, every mark draws
+one line across the road with the law's speed for the focus car at the radius it holds; the mark the term is actually
+reading is drawn yellow and prefixed `TERM`, and is drawn even when it falls outside the three context marks. The panel
+shows the plan as difference bars around a marked zero — target minus the car's own speed, saturating at the same
+margin either way — so a bar above the line means the plan wants more speed than the car carries and a bar under it
+means the car is over its own plan. The ROUT bar reads the smoothed term, so its movement *is* the smoother's rate.
+
 **Tyre derate — speed itself is the problem now (2026-12-02, build 2256).** The tyre's cornering window narrows with speed: peak slip angle = `fTractionCurveLateral / (1 + min(5, 0.1·v))` (wheel.cpp stiffness mod), so by 50 m/s peak lives at ~3.7°. Rather than flattening the radius law globally, the law now applies `AdjustForTire(v)` — 1.00 below 25 m/s, smoothstep down to **×0.90 at 55 m/s and beyond** — to both the route law's output and the apex base speed. The exponent flattening stays in the code but `FlattenedRouteSpeedRiseEnabled = false`. Tunables: `TireDerateStartMps` / `TireDerateEndMps` / `TireDerateFloor`.
 
 Why the downhill is baked and the crest is not: a descent feeds the car gravitational energy exactly where the
@@ -292,7 +311,7 @@ stepping, and the apex handover seeds that same smoother with the corner's held 
 
 **The window's far edge is a cliff.** A bend leaves the window at `end` and the allowed speed steps up on that tick —
 the same discontinuity the old chain had at a point switch, and for the same reason: something is in view until it
-is not. The smoother is what turns it into a ramp (63% of the gap in 333 ms). If it still reads as a step in the car's
+is not. The smoother is what turns it into a ramp (63% of the gap in half a second). If it still reads as a step in the car's
 behaviour, the lever is a distance taper, not a wider window — the 1.5x cap that once did this job was rejected for
 over-softening every corner.
 
@@ -797,8 +816,32 @@ lower speed than the car is carrying now. Nothing else is asked: not how much sp
 whether the car could shed it afterwards. The six seconds *is* the margin, and Edd owns that trade — a
 burn may end a second or two before a corner's braking point. A crest is exempted by its own route
 radius, the same exemption the plan applies — a crest on an open bend costs no grip. The old radius and
-eight-second corner gates were deleted once the window had been driven (build 2271), so the window is now
-the only road gate.
+eight-second corner gates were deleted once the window had been driven (build 2271), leaving the window as
+the only road gate — until the speedpoint lattice returned a second one (2026-12-13).
+
+**The second road gate: the lattice (2026-12-13).** Every mark within a horizon must say the road needs no
+lift, and "lift" is throttle: the mark's own stretch, through the same chain the point term uses — law,
+descent, surface, slope, its own crest ceiling — must not want a slower speed than the car is carrying
+*now*. One comparison per mark, one refusal line naming the mark that binds, its distance and what it
+wants. Two properties of the horizon are deliberate. It is `max(8 s, 300 m)` because a horizon in seconds
+collapses with the car: a rival recovering from a crash at walking pace saw three marks and passed its own
+test, while at 300 m it judges fifteen. And the floor does not make the gate stricter *in speed* — at low
+speed almost every mark passes — it makes the gate honest about the road the burn will cover, since the
+burn's power arrives long before 300 m is spent. The lattice is walked where the car stands, not copied
+into a second list, so there is nothing to keep stale.
+
+**A mark is judged on its own road, not the car's.** A mark eight seconds out sits on road the car's own
+window never sees; borrowing the car's live descent and surface would read one stretch's hill and ask it
+about another's. The gate reads the mark's node — its gradient, its surface grip, its crest — which makes
+it disagree with the live term at the same place on purpose: the term answers "what should I do now", the
+gate answers "what does that road demand", and the gate is the one allowed to reach.
+
+**The car must be clean, not just the road (2026-12-13, his ruling).** The burn is also refused unless the
+car is braking at nothing, holding a full stability cap, demanding full throttle, sliding under one degree,
+steering inside its gate, off the kerb's far side, above first gear, and past the arm delay. The stability
+and throttle gates read tolerances rather than exact ones, because both quantities converge onto their
+maximums and never land on them in float.
+
 
 **Known holes, kept on purpose.** **Edd's ruling (2026-12-13): a weakness found is documented and left in
 — the fix waits until it actually shows on the road.** The finish-line bypass is the first of them: a
@@ -807,7 +850,11 @@ position rather than on road, and it is the thing to read first if a burn ever e
 line. Two more are accepted rather than fixed: the rule compares a corner's speed with the car's speed
 **now**, not with the speed the car will be doing when it arrives; and the window does not rebuild when a
 corner's planned speed changes without a learner pass, nor guard a car moved backwards — entries the fill
-cursor cannot revisit survive a backwards jump, and that guard is agreed but not built.
+cursor cannot revisit survive a backwards jump, and that guard is agreed but not built. One more belongs to
+the fire conditions rather than the road: the gates ask that the car be clean, but the burn's own force
+rides the game's power multiplier, which no throttle cap scales — stability and traction control still
+limit the pedal during a burn and cannot touch the boost. Scaling the multiplier by the stability cap is
+the one-line fix; it has been offered and not ruled on.
 
 **Two traps, both found in review.** `ForwardNodeDistance` wraps on a circuit — a node already behind
 the car reads as roughly a lap ahead — so any decision about "passed" must use `SignedMetresToNode`,
