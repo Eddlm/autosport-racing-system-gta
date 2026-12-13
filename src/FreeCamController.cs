@@ -177,8 +177,9 @@ namespace ARS
 
             ARS.InstructionalScaleform.CallFunction("CLEAR_ALL", true);
             ARS.InstructionalScaleform.CallFunction("CREATE_CONTAINER");
-            // the V2 creator owns no freecam buttons yet (Stage 1); its empty container
-            // keeps the scaleform flow alive without advertising V1 controls that do nothing
+            // The V2 creator's container carries its own instructions below; V1's are
+            // skipped for it so the scaleform flow stays alive without advertising
+            // V1 controls that do nothing in the V2 editor.
             if (routeEditorActive && !v2Editor)
             {
                 if (routeNodeCount > 0)
