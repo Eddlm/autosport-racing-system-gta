@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2272** (`2e7bbff6a140c4bf`; readability pass on the nitrous code, no behaviour change — was 54f123e5726f69c2 at 2271). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2273** (`a3a76bfb5506f781`). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -60,6 +60,11 @@ nearest speedpoint (node, wanted speed, metres), the slowest in the window, and 
 2270: the FILL measured features in the wrapping node count, so a corner behind the car was appended as
 farthest (`node … is -554 m` on a 2269 fire line). Fill and drop now use signed metres; a passed feature
 is skipped wherever it sits; the check scans all ten.
+BRAKE RAMP END REVERTED (his «the rampdown hardcoded to 20m gave issues on some corners, revert to the
+start of the out-in piece»): `BrakeAimNode` aims at `LaneAimNode` again, the first node of the out-in arc, with the
+flat 15-node floor as fallback; `BrakeRampEndNodesBeforeApex` deleted. The 20-node form (2261 → this build) was
+«works well» on its stress test but broke on some corners in later driving. Back with it: the coast into a wide
+corner between arc start and apex (no trail braking) that 20 was tried against.
 `finishSpender` still bypasses the road gate (unchanged, his call pending).
 
 Nitrous task closed (his «much better … more cautious and intelligent», 2270 driven). Old radius (800 m) and 8 s corner

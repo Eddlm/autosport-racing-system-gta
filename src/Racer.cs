@@ -372,9 +372,6 @@ namespace ARS
         // notch at once and the next pass overcorrects. Binding begins at delta > 3.5 or < -1.5 m/s.
         const float BrakeFactorStepLimit = 0.25f;
         public const float BrakeRampIdealDeltaMps = 1f;
-        // Where the brake ramp ends: this many nodes before the apex, on every corner, whatever its width.
-        // The lane arc's start node (LaneAimNode) is no longer the aim; it still shapes the lane.
-        const int BrakeRampEndNodesBeforeApex = 20;
         const float BrakeGraceBandMps = 0.05f;
         const float BrakeRampErrorDivisor = 10f;
         const float CornerTightRadiusMetres = 50f;
@@ -2570,9 +2567,12 @@ const float RequirementLookaheadSeconds = 3.95f;
             int fallback = ARS.IsPointToPoint
                 ? Math.Max(0, apexNode - minBack)
                 : ((apexNode - minBack) % count + count) % count;
-            int rampEnd = apexNode - BrakeRampEndNodesBeforeApex;
-            if (rampEnd < 0 || rampEnd >= count) return fallback;
-            return BrakeRampEndNodesBeforeApex >= minBack ? rampEnd : fallback;
+            // The ramp ends where the corner's out-in arc begins (its first node, LaneAimNode), so the reach
+            // grows with the road's width. An arc shorter than the flat floor, or none, falls back to apex − floor.
+            int arcStart = ARS.TrackPoints[apexNode].LaneAimNode;
+            if (arcStart < 0 || arcStart >= count) return fallback;
+            int back = ARS.IsPointToPoint ? apexNode - arcStart : (apexNode - arcStart + count) % count;
+            return back >= minBack ? arcStart : fallback;
         }
 
         int BrakeTargetBaseNode(int apexNode, int fallbackNode)
