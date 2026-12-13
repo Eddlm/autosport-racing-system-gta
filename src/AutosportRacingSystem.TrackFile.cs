@@ -193,12 +193,10 @@ namespace ARS
             // The drawn lattice below is raycast-snapped per node at commit, so this writes the
             // ground the author actually drew on. One centimetre integer per node is 11 KB on a
             // 2 km route and 1/8 of the smallest sag that defines a 400 m crest (8 cm).
-            // The heights are only as good as the lattice they came from. A save landing mid-drag
-            // leaves one anchor moved and the lattice one commit behind; the node COUNT still
-            // matches, so the loader's guard cannot see it, and the file would pin the OLD ground
-            // to the NEW shape. Verify the invariant ExpandAnchors guarantees — anchor a sits on
-            // node sum(spanCounts[0..a-1]) — and ship no heights at all when it fails, which is
-            // the safe chord.
+            // A save landing mid-drag leaves one anchor moved and the lattice a commit behind;
+            // the node COUNT still matches, so the loader's guard cannot see it, and the file
+            // would pin the OLD ground to the NEW shape. Verify anchor a sits on node
+            // sum(spanCounts[0..a-1]) — or ship no heights at all, the safe chord.
             bool latticeMatchesAnchors = RouteNodes.Count > 1;
             int anchorNode = 0;
             for (int a = 0; latticeMatchesAnchors && a < _v2Anchors.Count; a++)
