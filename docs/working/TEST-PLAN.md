@@ -619,6 +619,19 @@ The flag was applied twice: `Initialize` multiplied gravity by the engine's own 
 
 **Follow-up found in the code half (2026-12-13).** The multiplier is not applied twice — the only `×1.2` is `Handling.Gravity` itself at `Racer.cs:853`, and `CurrentMechanicalGrip` carries no gravity bake. But one consumer still hard-codes gravity: `MeasureSlipFromTheory` uses `FrontSlipGravity` (9.81) for the available lateral G, and that is the **live** path (`SlipFromMemory` defaults false). On the 39 cars carrying the off-road flag it under-states available grip by the same 1.2 — the exact shape 613 fixed for `AckermannCeilingDegrees` and `SteerLimitedSpeed`, left on a third law that caps steering. Low severity, and the thing to read first if an off-road-ability car feels like it limits early on good ground.
 
+## Gravity model corrected — G-versus-g (build 2317, 2026-12-13, drive owed)
+
+Three sites now follow the rule written into `DESIGN.md`: a G converts at 9.8, a physical g takes the car's value.
+`forwardGs × 9.8` in the corner-requirement predictor (a flagged car was credited with ~20% more acceleration and armed
+the brake early), `HillGripFactorFromPitchAngle` is a pure function of angle (a flagged car lost 2.4-4.9 points of grip
+at 3-8° on top of the grip the flag already gives), and both `GetHillGsLoss…` helpers are deleted. The crest ceiling keeps
+the car's gravity on purpose.
+
+**The drive:** an off-road-ability car on a slope should steer through the last of its allowed share instead of being
+clipped early — hills read as the road's property now, not the car's. Judge it on a hill with a mid-speed direction
+change, not on a straight. If it reads loose rather than free, the knob is `HillGripEffect`, never the ratio that was
+removed.
+
 ## The overspeed correction is a rate ladder (dev build 616 — driver-verified 2026-12-13: working fine)
 
 The checkbox became a list: `Off`, then `0.1` to `1.0` in 0.1 steps, default `0.2`. The number is the throttle lifted per 0.1 G of surplus over the fixed 0.2 G start threshold, so the cut completes at `0.2 + 0.1 / value` — `0.1` reproduces the shape driven at build 612, `0.5` completes at 0.4 G, `1.0` at 0.30 G. The arm gate, the detector, its ~3 Hz sample and 0.1 G deadband, and the glide rates are all unchanged; a stored `OverspeedEnabled` False carries to `Off` and True to `0.2`.
