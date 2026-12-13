@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2276** (`a57c23ed1bbc853d`; inside-entry proof of concept — was a3a76bfb5506f781 at 2273). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
+Build deployed: **2277** (`0ef89686c68797c7`; projection guard rebuilt — was a57c23ed1bbc853d at 2276). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -9,6 +9,21 @@ Everything answered or disposed of sits in **Answered** at the bottom, out of th
 stays in `docs/audit/410-hunt-2026-10-30.md`.
 
 ---
+
+## BA · 2026-12-13 (2277) — the projection guard stops needing a slide
+
+His ruling: the car was strolling off the outside while the plan still believed it, and the guard only armed
+once the car was already sliding and steering into it. Build 2277 drops that condition — the projection alone
+arms the cut — and drops the distance scaling: off the edge is off the edge, so the target is the full value
+and the 2/s ramp is the only shaping, in both directions. `ProjectionFullLiftMetres` and
+`ProjectionArmSlideShare` are deleted with their calculations. The corner-speed verdict is voided while the
+guard is braking (log: `projection guard braking · no change`), because a braked car did not choose that
+speed. Kept as they were: the 20 mph floor below which the projection is not read, and the guard running
+while the car is already off-track — his call, simple logic over a special case.
+
+Two things to watch: the guard has no latch, so as the car rides the edge the cap saws at 2/s both ways; and
+because the projection is kinematic (no steering curvature), it drifts outward in corners, which is why the
+fixed target may brake a little early in ordinary cornering.
 
 ## AZ · 2026-12-02 (2143 → 2246) — the learners open up: divisor halved, steps widened, the stored clamp gone
 

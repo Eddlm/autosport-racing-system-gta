@@ -288,9 +288,7 @@ namespace ARS
         const float GsLaneOutsideFloor = 0f;
 
         const float GsLaneFloorSpreadMeters = 2f;
-        const float ProjectionFullLiftMetres = 4f;
         const float ProjectionLiftPerSecond = 2f;
-        const float ProjectionArmSlideShare = 0.6f;
         const float ProjectionMaxLift = 1f + 0.5f;
         const float OffTrackSpeedFloorMph = 0f;
         const float ProjectionMinSpeedMph = 20f;
@@ -2140,22 +2138,14 @@ const float RequirementLookaheadSeconds = 3.95f;
                 _projectionDropMph = 0f;
                 return;
             }
-            float projectionSlide = Math.Abs(VehicleData.SlideAngle);
-            if (float.IsNaN(projectionSlide) || float.IsInfinity(projectionSlide)) projectionSlide = 0f;
-            bool steeringIntoSlide = Math.Abs(SteerAskDegrees) > 0.01f
-                && Math.Abs(VehicleData.YawRotationPerSecondDegrees) > 0.01f
-                && Math.Sign(SteerAskDegrees) == Math.Sign(VehicleData.YawRotationPerSecondDegrees);
-            bool projectionSliding = TRLateralAtSpeed > 0.01f
-                && projectionSlide >= TRLateralAtSpeed * ProjectionArmSlideShare
-                && steeringIntoSlide;
+            // The projection alone arms the cut: a car heading off the outside is cut whether it is sliding or not.
+            // No scaling either — off the edge is off the edge, and the 2/s ramp below is the only shaping.
             bool projectionMovingAhead = ARS.MpsToMph(Car.Velocity.Length()) >= ProjectionMinSpeedMph
                 && ARS.GetForwardSpeed(Car) > 0f;
-            _projectionArmed = projectionSliding && projectionMovingAhead;
+            _projectionArmed = projectionMovingAhead;
             _projectionCutActive = _projectionArmed && _projectionOutsideMeters > 0f;
 
-            float projectionTargetLift = _projectionCutActive
-                ? Math.Min(_projectionOutsideMeters / ProjectionFullLiftMetres, 1f) * ProjectionMaxLift
-                : 0f;
+            float projectionTargetLift = _projectionCutActive ? ProjectionMaxLift : 0f;
 
             float projectionStep = ProjectionLiftPerSecond * TickScale;
             _projectionLift = ARS.Clamp(projectionTargetLift, _projectionLift - projectionStep, _projectionLift + projectionStep);
@@ -2464,6 +2454,15 @@ const float RequirementLookaheadSeconds = 3.95f;
                 // The car was slowed because it was badly placed, not because of the corner: its clearance
                 // is no verdict on the corner, so this pass pays or raises nothing. The next clean pass decides.
                 AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · inside entry, entry offset active", "~b~inside entry~w~ - no change");
+                return;
+            }
+
+            if (_projectionCutActive && _projectionLift > 1f)
+            {
+                // The projection guard is braking this car, so its speed through the corner was not its own
+                // choice: the clearance it made is no verdict on the corner. No latch to spend — the guard
+                // is read live, pass after pass.
+                AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · projection guard braking", "~b~projection guard~w~ - no change");
                 return;
             }
 
