@@ -978,15 +978,13 @@ namespace ARS
         }
 
         // Stored node heights (Version 3): the creator raycasts every node and writes one
-        // centimetre integer per node. They are applied HERE — in the one expansion the loader,
-        // the start-info path and the save-time parity report all go through — so no caller can
-        // be handed a chord lattice the file says otherwise. A Version-2 file carries none and
-        // derives exactly as it always has.
-        //
+        // centimetre integer per node, applied HERE — in the one expansion the loader, the
+        // start-info path and the save-time parity report all go through, so no caller is
+        // handed a chord lattice the file says otherwise. A V2 file carries none, derives
+        // exactly as it always has.
         // The count check is mandatory, not defensive: the node COUNT belongs to the generator,
-        // so a change to the span floor, the pitch or the joint rule would land an index-keyed
-        // array on the wrong nodes — a staircase with no warning. Mismatch = chord, plus an
-        // Error naming both counts.
+        // so a changed span floor, pitch or joint rule would land an index-keyed array on the
+        // wrong nodes — a staircase with no warning. Mismatch = chord, plus an Error naming both.
         static void ApplyStoredNodeHeights(XmlNodeList anchors, List<Vector3> positions)
         {
             XmlElement root = anchors != null && anchors.Count > 0 && anchors[0].OwnerDocument != null
@@ -1072,10 +1070,9 @@ namespace ARS
                     error = "span " + s + " is too long (" + span.TotalLength.ToString("0") + " m)";
                     return false;
                 }
-                // no sub-metre spans: a short span floors to MinNodes, so its pitch is
-                // TotalLength / MinNodes — 2 m gives 0.5 m pitch, which halves every
-                // downstream node window (±2/±4/±8/±10) and the 200-step metre walk. The
-                // floor lives in BiarcGenerator so the creator and the loader cannot drift.
+                // The pitch floor's home is BiarcGenerator (one floor, creator and loader cannot
+                // drift); what it costs here: a 2 m span floors to 0.5 m pitch, halving every
+                // downstream node window and the 200-step metre walk.
                 if (span.TotalLength < BiarcGenerator.MinSpanMetres)
                 {
                     error = "span " + s + " is too short (" + span.TotalLength.ToString("0.0") + " m); " + BiarcGenerator.MinSpanMetres.ToString("0.0") + " m is the minimum";
