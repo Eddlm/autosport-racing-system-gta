@@ -2785,10 +2785,11 @@ const float RequirementLookaheadSeconds = 3.95f;
                 cornerArrival = rampdownSpd;
             }
 
+            float slopeGripFactor = 1f;
             if (TrackSpeed.SlopeGrip)
             {
                 float slopeAngleDeg = ARS.RadToDeg(GetFollowPointSlopeAngle());
-                float slopeGripFactor = ARS.HillGripFactorFromPitchAngle(slopeAngleDeg, this);
+                slopeGripFactor = ARS.HillGripFactorFromPitchAngle(slopeAngleDeg, this);
                 followTrackSpd *= (float)Math.Sqrt(slopeGripFactor);
             }
 
@@ -2798,6 +2799,21 @@ const float RequirementLookaheadSeconds = 3.95f;
 
             LiveRouteCrestNode = crestNode;
             if (crestCeiling < followTrackSpd) followTrackSpd = crestCeiling;
+
+            // Speedpoint term (Phase 2): the same chain — law, downhill, surface, slope, crest ceiling — fed
+            // the next marks' governing radius, and the LOWER of route and point caps the track speed. Corner
+            // mode still latches lower below, so "not on cornering" is where this actually decides.
+            if (ARS.RouteSpeedPoints && TrackSpeed.RouteCurvature)
+            {
+                float governsRadius = RouteSpeedPointBand(Car.Velocity.Length(), out _);
+                if (!float.IsNaN(governsRadius))
+                {
+                    float pointSpd = RouteIdealSpeedForRadius(governsRadius) * LiveRouteDownhill * (float)Math.Sqrt(RouteSurfaceGrip());
+                    pointSpd *= (float)Math.Sqrt(slopeGripFactor);
+                    if (crestCeiling < pointSpd) pointSpd = crestCeiling;
+                    if (pointSpd < followTrackSpd) followTrackSpd = pointSpd;
+                }
+            }
 
             bool steerLimitedSpeedGovernsRoute = false;
             float steerRad = Math.Abs(Control.SteerDegrees) * (float)Math.PI / 180f;
@@ -5233,6 +5249,32 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float RouteSpeedCapRadiusM = 100f;
         const float RouteSpeedRiseExponent = 0.125f;
         const float RouteRadiusOpenM = 999f;
+
+        // Debug display of the speedpoint lattice: the route-speed law exactly as the route term's first
+        // stage, computed for this car's grip at a lattice node's radius.
+        public float RouteSpeedForRadiusDebug(float r) => RouteIdealSpeedForRadius(r);
+
+        // The speedpoint term's governing radius: the tightest baked interval-worst among the lattice marks
+        // between one and two seconds ahead (the near road is the route term's own one-second window; this
+        // term extends the plan to two). Wrapped by SignedMetresToNode; no mark in the band is NaN. bindNode
+        // reports the mark that binds, for the debug draw to point at the number's source.
+        public float RouteSpeedPointBand(float speed, out int bindNode)
+        {
+            bindNode = -1;
+            ARS.EnsureSpeedPointMarks();
+            float governs = float.PositiveInfinity;
+            for (int i = 0; i < ARS.SpeedPointMarks.Count; i++)
+            {
+                float dist = SignedMetresToNode(ARS.SpeedPointMarks[i].Node);
+                if (dist <= speed || dist > speed * 2f) continue;
+                if (ARS.SpeedPointMarks[i].GovernsRadius < governs)
+                {
+                    governs = ARS.SpeedPointMarks[i].GovernsRadius;
+                    bindNode = ARS.SpeedPointMarks[i].Node;
+                }
+            }
+            return float.IsPositiveInfinity(governs) ? float.NaN : governs;
+        }
 
         float RouteIdealSpeedForRadius(float r)
         {

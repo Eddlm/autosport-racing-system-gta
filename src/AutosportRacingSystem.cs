@@ -34,7 +34,8 @@ namespace ARS
         ShowEdgeChevrons, ShowLeaderboard, ShowDriverNames, ShowTrackAnalysis,
         ShowAiLapTimes, LockLaneCentre, ShowBumps, ShowWheelSlip,
         ShowGsProjection, ShowGLine, ShowRouteRadius, ShowRivalry,
-        ShowFrontSlip, ShowSlideAngle, ShowThrottleReason, ShowTrLateral, ShowCurveRadius
+        ShowFrontSlip, ShowSlideAngle, ShowThrottleReason, ShowTrLateral, ShowCurveRadius,
+        ShowSpeedPointLines
     }
 
     public partial class ARS : Script
@@ -49,6 +50,48 @@ namespace ARS
         public const int CornerCeilingMeters = 150;
 
         public static List<Bump> Bumps = new List<Bump>();
+
+        // The route-speed lattice (Phase 1 of the speedpoint return): one mark every SpeedPointPitchNodes
+        // nodes along the route, route-owned and inert to the car until the RouteSpeedPoints setting turns
+        // the term on. Each mark bakes two radii: its node's own (display) and the tightest radius from the
+        // previous mark through this one (governing) — so a mark governs the whole segment the car crosses
+        // to reach it, the same protection the old half-spacing bakes gave the speedpoint table. Speeds are
+        // computed for the focus racer from its own law at draw time; mechanical grip belongs to the car.
+        // Rebuild keys on CornersRevision plus node count, so a same-length route replacement cannot hide.
+        public const int SpeedPointPitchNodes = 20;
+        public static readonly List<RouteSpeedPoint> SpeedPointMarks = new List<RouteSpeedPoint>();
+        static int _speedPointRevisionSeen = -1;
+        public static void EnsureSpeedPointMarks()
+        {
+            int count = TrackPoints.Count;
+            int want = count >= SpeedPointPitchNodes ? count / SpeedPointPitchNodes : 0;
+            if (_speedPointRevisionSeen == CornersRevision && SpeedPointMarks.Count == want) return;
+            _speedPointRevisionSeen = CornersRevision;
+            SpeedPointMarks.Clear();
+            for (int node = 0; node + SpeedPointPitchNodes <= count; node += SpeedPointPitchNodes)
+            {
+                float worst = 999f;
+                for (int n = node - SpeedPointPitchNodes + 1; n <= node; n++)
+                {
+                    // A circuit's mark 0 guards its tail segment: negative indices wrap across the line
+                    // (point-to-point skips the wrap, since nothing lies behind a route's start).
+                    int segmentNode = n;
+                    if (segmentNode < 0)
+                    {
+                        if (IsPointToPoint) continue;
+                        segmentNode += count;
+                    }
+                    float r = TrackPoints[segmentNode].SweepCurveRadius;
+                    if (r < worst) worst = r;
+                }
+                SpeedPointMarks.Add(new RouteSpeedPoint
+                {
+                    Node = node,
+                    RawRadius = TrackPoints[node].SweepCurveRadius,
+                    GovernsRadius = worst
+                });
+            }
+        }
         public static List<CrestRegion> CrestRegions = new List<CrestRegion>();
         public static List<int> DipPeaks = new List<int>();   // tightest node of each dip run, for the track markers
 
@@ -108,6 +151,9 @@ namespace ARS
         static readonly Vector3 TrackChevronRotation = new Vector3(180f, 0f, 0f);
 
         public static bool NitrousEnabled = true;
+        // Phase 2 of the speedpoint return: when on, the lower of the route term and a speedpoint term caps
+        // the track speed outside corner mode; the corner override below it is untouched. Off: route only.
+        public static bool RouteSpeedPoints = false;
         public static bool SmartTuning = true;
         public static bool UseMenyooSkins = true;
         public static TipFrequency TipRate = TipFrequency.High;
@@ -190,6 +236,7 @@ namespace ARS
         { Options.ShowSlideAngle, false },
         { Options.ShowThrottleReason, false },
         { Options.ShowGsProjection, false },
+        { Options.ShowSpeedPointLines, false },
         { Options.ShowGLine, false },
         { Options.ShowRouteRadius, false },
         { Options.ShowTrLateral, false },
@@ -1204,6 +1251,14 @@ namespace ARS
             };
             rulesMenu.Add(nitroItem);
 
+            NativeCheckboxItem routeSpeedPointsItem = new NativeCheckboxItem("Route Speed Points", "On: inside the corner override, the track speed is the LOWER of the route term and a speedpoint term — one mark of the route-speed lattice every 40 nodes, each governed by the tightest radius since the last mark, seeded with the same ideal-speed law the route uses. The red lattice lines (debug) show the marks and their speeds. Off: the route term alone, nothing changes.", RouteSpeedPoints);
+            routeSpeedPointsItem.CheckboxChanged += (sender, args) =>
+            {
+                RouteSpeedPoints = routeSpeedPointsItem.Checked;
+                SaveRacerSetting("RouteSpeedPoints", RouteSpeedPoints.ToString());
+            };
+            rulesMenu.Add(routeSpeedPointsItem);
+
             NativeListItem<string> aiNitroItem = new NativeListItem<string>("AI Nitrous Power (%)", "The AI's bottle as a percentage of yours: 100 the same, 200 twice. Your own burn is unchanged.", AiNitroValues);
 
             aiNitroItem.SelectedIndex = Math.Max(0, aiNitroItem.Items.IndexOf(SettingsMenuStore.GetInt("AiNitroPct", AiNitroPct).ToString(CultureInfo.InvariantCulture)));
@@ -1319,6 +1374,7 @@ namespace ARS
             AddDebugCheckbox(debugMenu, Options.ShowWheelSlip, "Show Wheel Slip", "Draw a sphere over each wheel of the focus car, coloured by side-slip: white at rest, green at the peak, red where grip goes flat.");
             AddDebugCheckbox(debugMenu, Options.ShowFrontSlip, "Show Front Slip", "Read the focus AI car's outer front slip against what the guard allows, in the subtitle: a heading, then the ratio (1.0 sits on the allowance), the speed, and the wheel ceiling in degrees. The same line whichever slip source is on.");
             AddDebugCheckbox(debugMenu, Options.LockLaneCentre, "Lock Lane Centre (test)", "Force every racer's lane target to a fixed near-centre offset, overriding the corner, avoidance and wall systems.");
+            AddDebugCheckbox(debugMenu, Options.ShowSpeedPointLines, "Show Speed Points", "Draw the route-speed lattice (Phase 1 of the speedpoint return): one red line across the road every 40 nodes, red label above it with the route-speed law's speed for the focus car at that node. The lines show where the lattice falls relative to corners — a point sitting mid-apex is the phase artefact made visible, which is the thing Phase 2 will test.");
             AddDebugCheckbox(debugMenu, Options.ShowGsProjection, "Show Gs Projection", "Draw the focus car's constant-acceleration path from its roof: a line to 0.5 s and another from there to 1 s; the bend is the acceleration. One colour for both, decided where the path is measured: green fading to white as the Gs lane throttle floor lets go (green at the inside edge, white at the centre), red when the path leaves the road and runs further out than the car (or drifts out with the car still on it), yellow when it leaves the road but cuts inside the car, blue otherwise. The one-second end carries the projection cut in mph: red while it is bleeding, yellow once it has bled and stopped. The subtitle carries the slide angle as a share of the tyre's peak slip at this speed, as a bare percentage: red while the gate is open, blue while it is closed. The gate also needs the wheel pointing into the slide, so a countersteering car reads closed.");
             AddDebugCheckbox(debugMenu, Options.ShowGLine, "Show G Line", "Draw a line from your own car's roof along the horizontal acceleration it pulls, one metre per G, with a cross at the tail. Your car only.");
             AddDebugCheckbox(debugMenu, Options.ShowRouteRadius, "Show Route Radius", "Draw the three nodes the route radius is measured from: the car's own, the near sample and the far one at speed/grip and twice that ahead.");
@@ -2150,6 +2206,56 @@ namespace ARS
                         DrawLine(lip - right * 4f, lip + right * 4f, Color.Cyan);
                     }
                 }
+                if (raceLive && DebugToggles[Options.ShowSpeedPointLines] && Game.Player.Character != null)
+                {
+                    Racer latticeFocus = DebugFocusRacer ?? PlayerRacer;
+                    if (latticeFocus != null && CanWeUse(latticeFocus.Car) && TrackPoints.Count >= SpeedPointPitchNodes)
+                    {
+                        EnsureSpeedPointMarks();
+                        int carNode = latticeFocus.CurrentTrackPoint.Node;
+                        if (carNode < 0 || carNode >= TrackPoints.Count) carNode = 0;
+                        int nextIndex = carNode / SpeedPointPitchNodes;
+                        if (nextIndex >= SpeedPointMarks.Count) nextIndex = SpeedPointMarks.Count - 1;
+                        // First mark strictly ahead of the car, so the three drawn lead instead of straddling;
+                        // the road is a loop, so the walk wraps at the seam and the marks never go dark.
+                        if (SpeedPointMarks[nextIndex].Node <= carNode) nextIndex++;
+                        nextIndex %= SpeedPointMarks.Count;
+                        // The band's binding mark gets its own colour, so the label that matches the car's
+                        // behaviour is findable even when the band holds more marks than are drawn.
+                        float bandMps = latticeFocus.RouteSpeedPointBand(latticeFocus.Car.Velocity.Length(), out int bindNode);
+                        for (int k = 0; k < 3; k++)
+                        {
+                            RouteSpeedPoint mark = SpeedPointMarks[(nextIndex + k) % SpeedPointMarks.Count];
+                            TrackPoint markPoint = TrackPoints[mark.Node];
+                            Vector3 right = Vector3.Cross(markPoint.Direction, Vector3.WorldUp).Normalized;
+                            bool isBinding = mark.Node == bindNode;
+                            DrawLine(markPoint.Position - right * markPoint.TrackHalfWidth, markPoint.Position + right * markPoint.TrackHalfWidth, isBinding ? Color.Yellow : Color.Red);
+                            // What governs first, the node's own radius second: the label shows the number the
+                            // term would use, with its raw source beside it.
+                            float governsMph = ARS.MpsToMph(latticeFocus.RouteSpeedForRadiusDebug(mark.GovernsRadius));
+                            float rawMph = ARS.MpsToMph(latticeFocus.RouteSpeedForRadiusDebug(mark.RawRadius));
+                            string label = governsMph.ToString("0") + " mph" + (governsMph != rawMph ? " (" + rawMph.ToString("0") + ")" : "");
+                            DrawText(markPoint.Position + Vector3.WorldUp * 2.2f, isBinding ? "TERM " + label : label, isBinding ? Color.Yellow : Color.Red, 0.5f);
+                        }
+                        // The binding mark may sit outside the three drawn (above ~60 m/s the band is longer
+                        // than three pitches): draw it so the term's source is never off-screen.
+                        if (bindNode >= 0)
+                        {
+                            bool drawn = false;
+                            for (int k = 0; k < 3; k++)
+                                if (SpeedPointMarks[(nextIndex + k) % SpeedPointMarks.Count].Node == bindNode) { drawn = true; break; }
+                            if (!drawn)
+                            {
+                                RouteSpeedPoint bind = SpeedPointMarks.FirstOrDefault(m => m.Node == bindNode);
+                                TrackPoint markPoint = TrackPoints[bindNode];
+                                Vector3 right = Vector3.Cross(markPoint.Direction, Vector3.WorldUp).Normalized;
+                                DrawLine(markPoint.Position - right * markPoint.TrackHalfWidth, markPoint.Position + right * markPoint.TrackHalfWidth, Color.Yellow);
+                                float governsMph = bind != null ? ARS.MpsToMph(latticeFocus.RouteSpeedForRadiusDebug(bind.GovernsRadius)) : -1f;
+                                DrawText(markPoint.Position + Vector3.WorldUp * 2.2f, "TERM " + governsMph.ToString("0") + " mph", Color.Yellow, 0.5f);
+                            }
+                        }
+                    }
+                }
                 if (raceLive && DebugToggles[Options.ShowGLine] && player.Character.IsInVehicle())
                 {
                     Vehicle gLineCar = player.Character.CurrentVehicle;
@@ -2467,7 +2573,7 @@ namespace ARS
                     if (NoCollision) ApplyNoCollision(true);
                 }
 
-                if (DebugToggles[Options.ShowInputs] || DebugToggles[Options.ShowTrackAnalysis] || DebugToggles[Options.ShowWheelSlip] || DebugToggles[Options.ShowFrontSlip] || DebugToggles[Options.ShowSlideAngle] || DebugToggles[Options.ShowThrottleReason] || DebugToggles[Options.ShowGsProjection] || DebugToggles[Options.ShowRivalry])
+                if (DebugToggles[Options.ShowInputs] || DebugToggles[Options.ShowTrackAnalysis] || DebugToggles[Options.ShowWheelSlip] || DebugToggles[Options.ShowFrontSlip] || DebugToggles[Options.ShowSlideAngle] || DebugToggles[Options.ShowThrottleReason] || DebugToggles[Options.ShowGsProjection] || DebugToggles[Options.ShowSpeedPointLines] || DebugToggles[Options.ShowRivalry])
                 {
                     DebugFocusRacer = Racers.Count == 1
                         ? Racers[0]
@@ -3795,6 +3901,7 @@ namespace ARS
             string legacyAiNitro = legacyRacers.GetValue<string>("RACERS", "AiNitro", null);
             if (legacyAiNitro != null) NitrousEnabled = !legacyAiNitro.Equals("Never", StringComparison.OrdinalIgnoreCase);
             NitrousEnabled = SettingsMenuStore.GetBool("NitrousEnabled", NitrousEnabled);
+            RouteSpeedPoints = SettingsMenuStore.GetBool("RouteSpeedPoints", RouteSpeedPoints);
             ForceFillGrid = SettingsMenuStore.GetBool("ForceFillGrid", ForceFillGrid);
             UseV2Creator = SettingsMenuStore.GetBool("UseV2Creator", UseV2Creator);
             OverspeedCutPerTenthG = ParseOverspeedCut(SettingsMenuStore.Get("OverspeedCut", "0.2"));

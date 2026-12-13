@@ -354,6 +354,13 @@ namespace ARS
         public int HandBrakeUntilMs = 0;
     }
 
+    public class RouteSpeedPoint
+    {
+        public int Node;
+        public float RawRadius;        // the node's own SweepCurveRadius, for display
+        public float GovernsRadius;    // the tightest radius from the previous mark through this one, for the term
+    }
+
     public class TrackPoint
     {
         public int Node = 0;
