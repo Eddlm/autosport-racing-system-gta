@@ -609,7 +609,7 @@ The slip axis was settled by a live probe (`b889222`, evidence on the ladder ite
 4. **The ABS re-scale owes a setup rather than a drive** — a car with no ABS of its own on a low-grip surface, so the wheels actually lock, and the instrument the section above names. What to watch: the cap trimming the brake from the peak slip onward, with full authority before the wheel is locked. The falsifier is a car that can no longer brake to the threshold, which would say the taper is too tight for the plan. On a car whose own ABS is active the engine forces the field to ±5, so its cap sits at the brake floor either way and the re-scale cannot be judged there.
 5. **What the comparison already says, before the drive** (`docs\abs-comparison.png`, script beside it): vanilla's own standard ABS holds the modelled brake slip at 0.6 — 1.5× the peak — with the pedal untouched, and this fleet's traction curve is shallow (max 1.50 against min 1.30), so 97% of peak force is still there at that clamp and 95% at the slip where our pedal floor lands. Ours therefore removes three quarters of the brake where the tyre has lost a twentieth of its force, and the case for the cap is the wheel staying rolling and the plan's balance rather than longitudinal force. The vanilla alternative is the crude one — nothing until the wheel is already locked, then a 62.5 ms full release once the slip passes 1.5 — and no fleet car carries that flag pair.
 
-## The offroad gravity flag has one home again (dev build 613, compile-verified, drive owed)
+## The offroad gravity flag has one home again (dev build 613 — code half verified 2026-12-13: the ×1.2 appears once, at Racer.cs:853; the drive half is still owed, and one consumer still hard-codes 9.81)
 
 The flag was applied twice: `Initialize` multiplied gravity by the engine's own ratio and `UpdatePerceivedGrip` baked the same ratio into the base grip, so the speed laws took the flag 1.44× in v² while the two steering laws — hard-coding `9.8f` — took only the grip half. The bake is gone, so grip is the coefficient again, and `AckermannCeilingDegrees` and `SteerLimitedSpeed` now read `Handling.Gravity` like every other grip law. This follows the driver's rule: a quantity about actual grip takes the car's own gravity, while a theoretical or reporting one (`ComputePaceIndex`, the curvature-to-delta-G conversion) keeps the assumed 9.8.
 
@@ -617,7 +617,9 @@ The flag was applied twice: `Initialize` multiplied gravity by the engine's own 
 2. **The two laws must now agree with each other.** The steer-limited speed and the cornering speed were reading different gravity, so the plan asked for an entry speed its own wheel could not hold; after this they share one gravity, and a corner entry should read as the wheel's limit rather than above it.
 3. **The precedence trap is untouched and still has nothing to bite.** `HF_OFFROAD_ABILITIES` (the ×1.1 tier) is still untested and no fleet car carries both tiers, which is the only case where ARS's ×1.2 overstates the engine's ×1.1.
 
-## The overspeed correction is a rate ladder (dev build 616, compile-verified, drive owed)
+**Follow-up found in the code half (2026-12-13).** The multiplier is not applied twice — the only `×1.2` is `Handling.Gravity` itself at `Racer.cs:853`, and `CurrentMechanicalGrip` carries no gravity bake. But one consumer still hard-codes gravity: `MeasureSlipFromTheory` uses `FrontSlipGravity` (9.81) for the available lateral G, and that is the **live** path (`SlipFromMemory` defaults false). On the 39 cars carrying the off-road flag it under-states available grip by the same 1.2 — the exact shape 613 fixed for `AckermannCeilingDegrees` and `SteerLimitedSpeed`, left on a third law that caps steering. Low severity, and the thing to read first if an off-road-ability car feels like it limits early on good ground.
+
+## The overspeed correction is a rate ladder (dev build 616 — driver-verified 2026-12-13: working fine)
 
 The checkbox became a list: `Off`, then `0.1` to `1.0` in 0.1 steps, default `0.2`. The number is the throttle lifted per 0.1 G of surplus over the fixed 0.2 G start threshold, so the cut completes at `0.2 + 0.1 / value` — `0.1` reproduces the shape driven at build 612, `0.5` completes at 0.4 G, `1.0` at 0.30 G. The arm gate, the detector, its ~3 Hz sample and 0.1 G deadband, and the glide rates are all unchanged; a stored `OverspeedEnabled` False carries to `Off` and True to `0.2`.
 
@@ -677,7 +679,7 @@ Builds 694–699 cut the damper's authority back and moved the blend's band and 
 
 **Revised on a later drive: the damper's scale returned to full authority.** The slides kept their answer, but the field read a smidge unstable at half the term, so `DamperEffectScale` sits at 1 and the batch's keepers are the blend band and the countersteer share, with the crossing overshoot whole.
 
-## The picker looks past an ignored corner (build 704, driver-verified on the reported corner; review fixes shipped in build 706, drive owed)
+## The picker looks past an ignored corner (build 704, driver-verified on the reported corner; 706's review fixes driver-verified 2026-12-13)
 
 A wide corner the car passes flat was still taken as the promotion reference for the tight corner behind it: at the sweeper's apex the tight corner was promoted already inside its own window, so the whole approach was skipped and its outside line never ran — every lap, not only the first. Now the requirements scan flags a corner that cannot ask for positioning by its own radius (`DetectedRadius >= CornerTightRadiusMetres`) and has not asked for braking by the time the car is inside its 3.95 s window; `RefillApexQueue` gives slot one to the next corner instead, and the flag holds until that apex is behind. The driver confirmed the fix on the corner that showed the bug.
 
@@ -688,7 +690,7 @@ A wide corner the car passes flat was still taken as the promotion reference for
 5. **The consumer shifts, from slot one no longer being the nearest corner.** DefendLane and Yield now arm in the 1-3 s and 0.5-2 s windows before the *next* corner rather than the skipped one; a nitrous shot that used to be vetoed while approaching or inside the skipped corner can now fire; the lane-crossing taper (`turningIn`) stays active through the skipped corner's turn-in where it used to stand down; brake learning does not sample the skipped corner's approach. None of these is a defect to "fix" blind — they are the shape of the trade and are judged on the drive.
 6. **Nothing else moves.** A tight corner behind another tight one keeps the successive-corner suppression exactly as before.
 
-## A corner is anything under 50 m (build 706, compile-verified, drive owed)
+## A corner is anything under 50 m (build 706 — driver-verified 2026-12-13)
 
 **Superseded by `7de3022` (build 739):** the ceiling no longer screens corners. It delimits the corner *region*, and a region that does not open to twice its radius within 60 nodes is dropped as a blur — so the table shrinks rather than grows, and the section below is the history of the radius screen.
 
@@ -716,7 +718,7 @@ A Debug checkbox, `Show G Line`, draws one line from the player's own car's roof
 5. **It survives getting out and back in.** Leaving the car and re-entering must restart the window instead of differencing against the old speed, so the line reads nothing for the first 200 ms and then settles. A line that jumps on re-entry is the restart gate failing.
 6. **The tip reads the number.** The label sits at the line's end as `2.5Gs`, one decimal, and it reports the real magnitude even where the line itself is clamped — past 4 G the stroke stops growing and the number keeps climbing.
 
-## The entrance pull, bumps and crests (build 727, compile-verified, drive owed)
+## The entrance pull, bumps and crests (build 727 — driver-verified 2026-12-13: the debug visual shows every crest)
 
 One pass moves a corner's entrance back for a qualifying feature: a bump lip or a `Crest` (never a dip) inside 100 nodes behind the entrance, the one farthest from the apex winning. The pull is 100 nodes provisionally, which the 40-node apex cap then clips on nearly every corner, so the expected reading is an entrance **exactly 40 nodes before the apex** wherever a feature qualifies — that cap, not the pull, is the dial for going further back.
 
