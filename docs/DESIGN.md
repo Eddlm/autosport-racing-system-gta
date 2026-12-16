@@ -847,6 +847,26 @@ smoothed route term and the crest ceiling). So "what will the plan want six seco
 evaluated, never looked up. The gate evaluates it: it walks the speedpoint lattice where the car stands,
 so there is no cached list and nothing to go stale.
 
+**The three numbers of the road gate.** They are one decision in three parts, each read at the
+judged speed (the car's speed plus the speed offset):
+- `NitrousSpeedPointHorizonSeconds` (5 s) — **how far ahead it looks** for speedpoints to check, in
+  seconds of travel at the judged speed. A lookahead, not a distance.
+- `NitrousGateSpeedAllowanceMph` (30 mph) — **how much faster** the car will be going when it fires;
+  every mark inside the lookahead must be takeable at that speed without lifting. A straightness test: a
+  mark that cannot take it means a lift mid-burn, so the bottle waits.
+- `SpeedPointHorizonMinMetres` (200 m) — **the judgement floor** for the slow car: five seconds of its
+  own speed would be only ≈120 m or less, not far enough to judge the road; permission asks by metres
+  when seconds would shrink under misfortune.
+
+Combined: look five seconds down the road at the speed the burn will reach, refuse the burn unless every
+speedpoint along the way could take the car at that speed without lifting, and never judge less than 200 m
+of road.
+
+**The allowance is a filter, not a guarantee.** 30 mph is deliberately looser than any measured burn gain
+— the gate never promised the burn is controllable at that speed, only that the road ahead is straight
+enough to demand almost no lift. The gap is tracked in the revisit row of `registers/PENDING.md` (nitrous
+gate).
+
 **The test, as ruled (2026-12-13; allowance 30 → 50 → 30 mph, floor 300 → 200 m, horizon 6 → 5 s on
 2026-12-16; one gate since 2026-12-16).** Judge the road at the speed the burn is expected to reach — the car's current speed plus
 `NitrousGateSpeedAllowanceMph` — not at its current speed: work out how far the car travels in five
