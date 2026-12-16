@@ -1358,6 +1358,23 @@ const float RequirementLookaheadSeconds = 3.95f;
             _shapeErrLastNode = -1;
         }
 
+        // The wall flip's evidence: the rival whose interval could not hold the car on the wanted side,
+        // its interval, the side wanted and the side taken (or that neither fits) — rate-limited per case.
+        int _wallLogAtMs = 0;
+        string _wallLogKey = string.Empty;
+        void LogRivalWall(Rival r, float lo, float hi, float trackBound, int want, int went)
+        {
+            string key = r.RivalRacer.Name + "|" + want + "|" + went;
+            if (key == _wallLogKey && Game.GameTime - _wallLogAtMs < 2000) return;
+            _wallLogKey = key;
+            _wallLogAtMs = Game.GameTime;
+            string outcome = want < 0 ? "boxed, neither side fits" : "wanted " + (want == 1 ? "left" : "right") + ", moved to " + (went == 1 ? "left" : "right");
+            ARS.Log(ARS.LogImportance.Info, "rival wall " + Name + ": " + outcome + " — rival " + r.RivalRacer.Name
+                + " lane " + r.NodeOffset.ToString("0.00", CultureInfo.InvariantCulture)
+                + ", interval [" + lo.ToString("0.00", CultureInfo.InvariantCulture) + ", " + hi.ToString("0.00", CultureInfo.InvariantCulture)
+                + "] in ±" + trackBound.ToString("0.00", CultureInfo.InvariantCulture) + ", car " + VehicleData.SlidingWidthMetres.ToString("0.00", CultureInfo.InvariantCulture) + " m");
+        }
+
         // The trace's ceiling is direction-bound: an ask toward the corner's outside may move no further outward
         // than LaneShapeOutwardStepMetres from the car's CURRENT LANE — read at the car's own node
         // (steerRefOffset), because the ask node sits further round the bend and projecting the car into its
@@ -1617,6 +1634,7 @@ const float RequirementLookaheadSeconds = 3.95f;
                     targetRightWall = Math.Min(targetRightWall, lo);
                     leftConstrained = true;
                     rightConstrained = true;
+                    LogRivalWall(r, lo, hi, trackBound, -1, 0);
                     continue;
                 }
 
@@ -1626,6 +1644,7 @@ const float RequirementLookaheadSeconds = 3.95f;
                 else wantLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
 
                 bool goLeft = wantLeft ? fitsLeft : !fitsRight;
+                if (goLeft != wantLeft) LogRivalWall(r, lo, hi, trackBound, wantLeft ? 1 : 0, goLeft ? 1 : 0);
                 if (goLeft)
                 {
                     targetRightWall = Math.Min(targetRightWall, lo);
