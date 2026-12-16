@@ -1628,15 +1628,16 @@ const float RequirementLookaheadSeconds = 3.95f;
                 float rivalBuffer = rivalHalf + aggroBuffer + WallBufferExtraMetres;
 
                 // The rival is an occupied interval across the track, inflated by the clearance buffer:
-                // [lo, hi]. Free road on each side is the track edge to that flank, and the car fits where
-                // the piece holds its whole width — the buffer has already eaten the margin, so a flush fit
-                // is not a pass. The request picks its side by the interval, never by a deadband: a request
-                // inside the interval takes the side the car is on.
+                // [lo, hi]. The range each side is the free road from the track edge to the rival's raw
+                // flank less the aggression buffer; the car needs its own width plus the fake width
+                // (WallBufferExtraMetres a side — 2 × 0.5 = 1 m in total). The request picks its side by
+                // the interval, never by a deadband: a request inside the interval takes the side the car is on.
                 float lo = r.NodeOffset - rivalBuffer;
                 float hi = r.NodeOffset + rivalBuffer;
                 float myWidth = VehicleData.SlidingWidthMetres;
-                bool fitsLeft = lo + trackBound >= myWidth;
-                bool fitsRight = trackBound - hi >= myWidth;
+                float need = myWidth + 2f * WallBufferExtraMetres;
+                bool fitsLeft = trackBound - (r.NodeOffset - rivalHalf) - aggroBuffer >= need;
+                bool fitsRight = trackBound - (r.NodeOffset + rivalHalf) - aggroBuffer >= need;
 
                 bool wantLeft;
                 if (requestLane <= lo) wantLeft = true;
