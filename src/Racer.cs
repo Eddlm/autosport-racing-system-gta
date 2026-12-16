@@ -2780,11 +2780,13 @@ const float RequirementLookaheadSeconds = 3.95f;
             LiveRouteCrestNode = -1;
             if (ARS.RouteSpeedPoints && TrackSpeed.RouteCurvature)
             {
-                float pointSpd = RouteSpeedPointSpeed(Car.Velocity.Length(), LiveRouteDownhill, RouteSurfaceGrip(), slopeGripFactor, out int crestNode);
+                float pointSpd = RouteSpeedPointSpeed(Car.Velocity.Length(), LiveRouteDownhill, RouteSurfaceGrip(), slopeGripFactor, out int bindNode, out int crestNode, out float pointLaw);
                 if (!float.IsNaN(pointSpd))
                 {
                     LiveRouteCrestNode = crestNode;
-                    if (pointSpd < followTrackSpd) followTrackSpd = pointSpd;
+                    bool pointGoverns = pointSpd < followTrackSpd;
+                    if (pointGoverns) followTrackSpd = pointSpd;
+                    LogSpeedPointTerm(bindNode, pointSpd, pointLaw, pointGoverns);
                 }
             }
 
@@ -5101,11 +5103,14 @@ const float RequirementLookaheadSeconds = 3.95f;
         // through the route chain and its own linked crest, the lowest wins. crestNode reports the binding
         // mark's crest peak (or -1), for the debug draw; surfaceGrip and slopeGripFactor are the route's
         // live ones, passed in so the chain stays in one place.
-        public float RouteSpeedPointSpeed(float speed, float downhill, float surfaceGrip, float slopeGripFactor, out int crestNode)
+        public float RouteSpeedPointSpeed(float speed, float downhill, float surfaceGrip, float slopeGripFactor, out int bindNode, out int crestNode, out float lawMps)
         {
+            bindNode = -1;
             crestNode = -1;
+            lawMps = 0f;
             ARS.EnsureSpeedPointMarks();
             float best = float.PositiveInfinity;
+            float bestLaw = 0f;
             float surfaceRoot = (float)Math.Sqrt(surfaceGrip);
             float slopeRoot = (float)Math.Sqrt(slopeGripFactor);
             for (int i = 0; i < ARS.SpeedPointMarks.Count; i++)
@@ -5113,15 +5118,48 @@ const float RequirementLookaheadSeconds = 3.95f;
                 RouteSpeedPoint mark = ARS.SpeedPointMarks[i];
                 float dist = SignedMetresToNode(mark.Node);
                 if (dist <= speed || dist > speed * 2f) continue;
-                float markSpd = RouteIdealSpeedForRadius(mark.GovernsRadius) * downhill * surfaceRoot * slopeRoot;
-                markSpd = ApplyMarkCrest(mark, markSpd);
+                float markLaw = RouteIdealSpeedForRadius(mark.GovernsRadius) * downhill * surfaceRoot * slopeRoot;
+                float markSpd = ApplyMarkCrest(mark, markLaw);
                 if (markSpd < best)
                 {
                     best = markSpd;
+                    bestLaw = markLaw;
+                    bindNode = mark.Node;
                     crestNode = mark.CrestPeakNode;
                 }
             }
+            lawMps = bestLaw;
             return float.IsPositiveInfinity(best) ? float.NaN : best;
+        }
+
+        // The speedpoint term's evidence: the binding mark, its opening, its law speed and what the crest
+        // made of it — logged when the point term governs and either the binding mark or the verdict moved,
+        // at most every two seconds.
+        int _speedPointLogAtMs = 0;
+        int _speedPointLogNode = -1;
+        bool _speedPointLogGoverned;
+        void LogSpeedPointTerm(int bindNode, float pointMps, float lawMps, bool governs)
+        {
+            if (!governs)
+            {
+                if (_speedPointLogGoverned) { _speedPointLogGoverned = false; _speedPointLogNode = -1; }
+                return;
+            }
+            if (bindNode == _speedPointLogNode && _speedPointLogGoverned && Game.GameTime - _speedPointLogAtMs < 2000) return;
+            _speedPointLogAtMs = Game.GameTime;
+            _speedPointLogNode = bindNode;
+            _speedPointLogGoverned = true;
+            RouteSpeedPoint mark = ARS.SpeedPointMarks.FirstOrDefault(m => m.Node == bindNode);
+            string crestText = "no crest";
+            if (mark != null && mark.CrestDipRadius > 0f)
+            {
+                float ceiling = (float)Math.Sqrt(ARS.MaxCrestLift * Handling.Gravity * mark.CrestDipRadius);
+                crestText = "crest node " + mark.CrestPeakNode + " R=" + mark.CrestDipRadius.ToString("0") + " m, ceiling "
+                    + ARS.MpsToMph(ceiling).ToString("0") + " mph, blend " + mark.CrestBlend.ToString("0.00");
+            }
+            ARS.Log(ARS.LogImportance.Info, "speedpoint term " + Name + ": mark node " + bindNode
+                + " opening " + (mark != null ? mark.GovernsRadius.ToString("0") : "?") + " m, law " + ARS.MpsToMph(lawMps).ToString("0")
+                + " mph -> " + ARS.MpsToMph(pointMps).ToString("0") + " mph, " + crestText);
         }
 
         // The speedpoint term's governing radius: the tightest baked interval-worst among the lattice marks

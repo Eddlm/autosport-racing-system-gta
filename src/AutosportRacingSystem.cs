@@ -127,6 +127,20 @@ namespace ARS
                     mark.CrestDipRadius = region.Radius;
                 }
             }
+            int linked = 0, muted = 0;
+            foreach (CrestRegion region in CrestRegions)
+            {
+                if (region.LinkedMarkNode < 0 || region.LinkedBlend <= 0f) { muted++; continue; }
+                linked++;
+            }
+            ARS.Log(ARS.LogImportance.Info, "Crest links: " + linked + " crest(s) bite their speedpoint mark, " + muted
+                + " sit on a mark open past the blend (or no marks yet: " + SpeedPointMarks.Count + ")");
+            foreach (CrestRegion region in CrestRegions)
+            {
+                if (region.LinkedMarkNode < 0 || region.LinkedBlend <= 0f) continue;
+                ARS.Log(ARS.LogImportance.Info, "  crest node " + region.PeakNode + " R=" + region.Radius.ToString("0")
+                    + " m -> mark node " + region.LinkedMarkNode + ", blend " + region.LinkedBlend.ToString("0.00"));
+            }
         }
         public const float CrestBlendFullRadiusMeters = 400f;
         public const float CrestBlendZeroRadiusMeters = 800f;
