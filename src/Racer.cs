@@ -560,14 +560,14 @@ namespace ARS
         const int NitrousArmDelayMs = 6000;
         const int NitrousDurationMs = 3000;
         // The burn rule, the only road gate: a lattice mark inside this horizon that wants a slower speed than
-        // the car would do 50 mph faster refuses the burn — a straightness test: only road takeable at
-        // current + 50 opens it. The horizon is six seconds at the JUDGED speed, with a metre floor below.
+        // the car would do 30 mph faster refuses the burn — a straightness test: only road takeable at
+        // current + 30 opens it. The horizon is six seconds at the JUDGED speed, with a metre floor below.
         const float NitrousSpeedPointHorizonSeconds = 6f;
-        const float NitrousGateSpeedAllowanceMph = 50f;
+        const float NitrousGateSpeedAllowanceMph = 30f;
         // The horizon has a floor: a slow car (recovering, joining, or cruising) would otherwise judge only
         // a few marks, but the burn covers road at the boosted speed regardless — permission asks by metres
         // when seconds would shrink under misfortune.
-        public const float SpeedPointHorizonMinMetres = 300f;
+        public const float SpeedPointHorizonMinMetres = 200f;
         // Smallest brake reading that counts as "the car is braking". A percentage: the smoothed pedal's
         // exponential decay never reaches exact zero, so an exact-zero test would refuse forever.
         const float NitrousBrakeEpsilon = 0.01f;
