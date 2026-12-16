@@ -93,6 +93,51 @@ namespace ARS
                     GovernsRadius = worst
                 });
             }
+            LinkCrestsToMarks(count);
+        }
+        // Each crest region links itself to the nearest mark and adjusts that mark's speed: the mark carries
+        // the crest's vertical radius, and takes the tightest of any crests that chose it as their nearest.
+        public static void LinkCrestsToMarks(int count)
+        {
+            for (int i = 0; i < SpeedPointMarks.Count; i++)
+            {
+                SpeedPointMarks[i].CrestPeakNode = -1;
+                SpeedPointMarks[i].CrestDipRadius = 0f;
+                SpeedPointMarks[i].CrestBlend = CrestBlendForRadius(SpeedPointMarks[i].GovernsRadius);
+            }
+            foreach (CrestRegion region in CrestRegions)
+            {
+                region.LinkedMarkNode = -1;
+                region.LinkedBlend = 0f;
+                int nearest = -1;
+                int bestDistance = int.MaxValue;
+                for (int i = 0; i < SpeedPointMarks.Count; i++)
+                {
+                    int between = Math.Abs(SpeedPointMarks[i].Node - region.PeakNode);
+                    if (!IsPointToPoint && between > count - between) between = count - between;
+                    if (between < bestDistance) { bestDistance = between; nearest = i; }
+                }
+                if (nearest < 0) continue;
+                RouteSpeedPoint mark = SpeedPointMarks[nearest];
+                region.LinkedMarkNode = mark.Node;
+                region.LinkedBlend = mark.CrestBlend;
+                if (mark.CrestDipRadius <= 0f || region.Radius < mark.CrestDipRadius)
+                {
+                    mark.CrestPeakNode = region.PeakNode;
+                    mark.CrestDipRadius = region.Radius;
+                }
+            }
+        }
+        public const float CrestBlendFullRadiusMeters = 400f;
+        public const float CrestBlendZeroRadiusMeters = 800f;
+
+        // How much of the linked crest's reduction bites at a speedpoint: full at a 400 m bend, fading linearly
+        // to nothing at 800 m — the mark's own governing radius says how open the bend is.
+        public static float CrestBlendForRadius(float radius)
+        {
+            if (float.IsNaN(radius) || radius <= CrestBlendFullRadiusMeters) return 1f;
+            if (radius >= CrestBlendZeroRadiusMeters) return 0f;
+            return (CrestBlendZeroRadiusMeters - radius) / (CrestBlendZeroRadiusMeters - CrestBlendFullRadiusMeters);
         }
         public static List<CrestRegion> CrestRegions = new List<CrestRegion>();
         public static List<int> DipPeaks = new List<int>();   // tightest node of each dip run, for the track markers

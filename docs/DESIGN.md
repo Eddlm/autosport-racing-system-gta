@@ -208,10 +208,13 @@ carries the route term itself — so the apex seed always has something to seed.
 
 **The road's own shape corrects both terms.** A hill takes grip from both — the route term at the follow
 point, the corner at its apex inside its braking map, where its grade enters as a deceleration change rather
-than a speed factor. The crest is a ceiling in both places: on the route from the strictest crest region overlapping
-a two-second window ahead of the car, and on the corner from the crest standing on the apex itself, read straight from
+than a speed factor. The roof's crest is a ceiling in both places, by two different routes: on the corner from the
+crest standing on the apex itself, read straight from
 the field, because that is where the tyre needs its normal load most and a braking ramp pointed at the ceiling will
-brake for it. A corner whose apex is crest-capped teaches its learner nothing about its own limit — the pass measured
+brake for it; on the route through the speedpoint lattice — each crest links itself to its nearest speedpoint
+mark and reduces that mark's speed, faded by how open the mark's bend is: full strength up to a 400 m radius,
+fading linearly to nothing at 800 m (his ruling, 2026-12-16). A crest no longer caps the route term directly.
+Corner cresting is kept exactly as it was. A corner whose apex is crest-capped teaches its learner nothing about its own limit — the pass measured
 the crest, not the corner — so the clearance verdict is voided instead of crediting the corner with a clean line. A
 pass that also made contact still deducts: contact is measured directly, clearance is inferred, and only the inferred
 one is spoiled by the crest. The chicane exception is gone (2026-12-02): it used to be the one automatic relaxation — both terms boosted on an S-bend — but the detection misfired often enough to cost corners rather than gain them, so every corner is now planned the same way. The `IsChicane` flag, the apex relocation and the `SpeedTerm.Chicane` path are deleted.
@@ -221,13 +224,14 @@ signed radius through that node's own neighbour sample (`CrestSampleNodes`), cre
 straight, and it comes from one kernel (`CrestCurvature`) that the gate's hill-grip read shares, so the field and the
 gate cannot disagree about what a crest is. It measures the whole chord, not the sharpest metre inside it: a broad
 crest reads true, a short roof reads shallower than its peak, because the sample is longer than the car's wheelbase.
-The gate no longer fits the road: it takes the strictest crest region that overlaps that same two-second span — the
-one the car is standing on included — and caps the route offer with that region's own speed: the speed at which the
-crest unloads the car by exactly `MaxCrestLift`. It does so only while the speed node itself is a bend
-(`CrestIgnoreAboveRouteRadiusMeters`); on an open radius the crest is ignored, because a crest there costs no cornering
-grip and a rail crossing would otherwise read as a few-metre crest and stop the car. So the number on the track
-analysis is the number being applied, and a crest is a ceiling in the same unit as the speed node's speed, not a share
-of an open radius that a straight inflates far past any cap.
+The route gate no longer fits the road to a two-second window: each **crest region** (below) is linked at the
+lattice's build to the single speedpoint mark nearest its peak, and that mark carries the crest's vertical radius;
+a mark several crests choose takes the tightest. The mark's speed is its law speed reduced toward the crest
+ceiling — the speed at which the crest unloads the car by exactly `MaxCrestLift` — by the mark's blend:
+`CrestBlendForRadius` is full at a 400 m governing radius and falls linearly to zero at 800 m. So how open the bend is
+comes from the speedpoint's own `GovernsRadius`, not from the car's live radius, and on a straight the crest bites
+nothing. The track analysis reads the crest's `LinkedBlend` for its colouring; the nitrous gate caps each mark by
+the same linked crest, so the plan and the gate cannot disagree about what a crest costs.
 
 The field is then read once at load into a table of **crest regions** — contiguous stretches of crest-signed road,
 each with its peak node, its first and last node, its length and the radius that peak reads. It is static, so it is

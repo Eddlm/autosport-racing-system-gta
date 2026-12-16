@@ -2772,24 +2772,18 @@ const float RequirementLookaheadSeconds = 3.95f;
                 followTrackSpd *= (float)Math.Sqrt(slopeGripFactor);
             }
 
-            int count = ARS.TrackPoints.Count;
-            int carNode = CurrentTrackPoint.Node;
-            float crestCeiling = CrestSpeedCeiling(carNode, out int crestNode);
-
-            LiveRouteCrestNode = crestNode;
-            if (crestCeiling < followTrackSpd) followTrackSpd = crestCeiling;
-
-            // Speedpoint term (Phase 2): the same chain — law, downhill, surface, slope, crest ceiling — fed
-            // the next marks' governing radius, and the LOWER of route and point caps the track speed. Corner
-            // mode still latches lower below, so "not on cornering" is where this actually decides.
+            // Speedpoint term (Phase 2): the same chain — law, downhill, surface, slope, and the crest linked to
+            // each mark — fed the next marks' governing radii, and the LOWEST of them caps the track speed.
+            // A crest no longer caps the route on its own: its bite rides the speedpoint it linked to, faded
+            // by how open that mark's bend is. Corner mode still latches lower below, so "not on cornering"
+            // is where this actually decides.
+            LiveRouteCrestNode = -1;
             if (ARS.RouteSpeedPoints && TrackSpeed.RouteCurvature)
             {
-                float governsRadius = RouteSpeedPointBand(Car.Velocity.Length(), out _);
-                if (!float.IsNaN(governsRadius))
+                float pointSpd = RouteSpeedPointSpeed(Car.Velocity.Length(), LiveRouteDownhill, RouteSurfaceGrip(), slopeGripFactor, out int crestNode);
+                if (!float.IsNaN(pointSpd))
                 {
-                    float pointSpd = RouteIdealSpeedForRadius(governsRadius) * LiveRouteDownhill * (float)Math.Sqrt(RouteSurfaceGrip());
-                    pointSpd *= (float)Math.Sqrt(slopeGripFactor);
-                    if (crestCeiling < pointSpd) pointSpd = crestCeiling;
+                    LiveRouteCrestNode = crestNode;
                     if (pointSpd < followTrackSpd) followTrackSpd = pointSpd;
                 }
             }
@@ -2979,51 +2973,27 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (!burning && rbFactor < 1f && !rbFreeZone && !(ARS.CurrentRubberbandMode == RubberbandMode.Natural && rbNearbyRival))
                 Brain.CurrentIntention.Speed *= rbFactor;
         }
-        // A crest is a cornering problem: while the speed node is a bend the crest's limit protects grip that is
-        // actually being spent. On an open radius it only fights short vertical kicks — a rail crossing reads as a
-        // few-metre crest and stopped the cars at the crossing — so there the crest is ignored.
-        public const float CrestIgnoreAboveRouteRadiusMeters = 800f;
-
-        // True while the crest ceiling is actually being consulted — false on an open radius, where the crest is
-        // ignored by design. The track analysis colours its mark by this so an absent slowdown is readable as policy.
-        public bool CrestIsBinding => Brain.CurrentPerception.CurveRadiusToFollowPoint <= CrestIgnoreAboveRouteRadiusMeters;
-
-        // The crest node's own speed: the speed at which that crest unloads the car by exactly MaxCrestLift
-        // (v^2 / (R * g) = MaxCrestLift). An absolute ceiling, not a share of the route term — a share of an open
-        // radius asks far more than the crest allows, and scaling it would leave the straight untouched.
-        float CrestSpeedCeiling(int carNode, out int crestNode)
+        // True while the crest ahead actually bites — false when the speedpoint it linked to sits on a bend open
+        // enough that the blend is zero. The track analysis colours its mark by this so an absent slowdown is
+        // readable as policy.
+        public bool CrestIsBinding
         {
-            crestNode = -1;
-            if (!TrackSpeed.CrestGate) return 999f;
-
-            int count = ARS.TrackPoints.Count;
-            if (carNode < 0 || carNode >= count) return 999f;
-            if (Brain.CurrentPerception.CurveRadiusToFollowPoint > CrestIgnoreAboveRouteRadiusMeters) return 999f;
-            float v = Car.Velocity.Length();
-            if (v < 0.5f) return 999f;
-
-            int region = ARS.CrestRegionAhead(carNode, v * ARS.CrestLookaheadSeconds);
-            if (region < 0) return 999f;
-
-            CrestRegion crest = ARS.CrestRegions[region];
-            if (ARS.TrackPoints[crest.PeakNode].SweepCurveRadius > ARS.CrestNodeRouteRadiusMaxMeters) return 999f;
-            crestNode = crest.PeakNode;
-            return CrestCeilingAt(crestNode);
+            get
+            {
+                int region = ARS.CrestRegionAhead(CurrentTrackPoint.Node, Car.Velocity.Length() * ARS.CrestLookaheadSeconds);
+                return region >= 0 && ARS.CrestRegions[region].LinkedBlend > 0f;
+            }
         }
 
-        // The speed at which a crest of this radius unloads the car by exactly MaxCrestLift: v^2 / (R * g) = MaxCrestLift.
-        // One formula for the route term and the corner apex, so the two cannot disagree about what a crest costs.
-        public float CrestCeilingAt(int node)
+        // The crest's ceiling as the linked mark carries it: the speed at which that crest unloads the car by
+        // MaxCrestLift g's, reduced in proportion to the mark's opening blend (full bite at a 400 m bend, none
+        // at 800 m). A mark with no crest, or a blend of zero, passes its law speed untouched.
+        float ApplyMarkCrest(RouteSpeedPoint mark, float lawSpeed)
         {
-            if (!TrackSpeed.CrestGate) return 999f;
-
-            int count = ARS.TrackPoints.Count;
-            if (node < 0 || node >= count) return 999f;
-
-            float radius = ARS.TrackPoints[node].CrestDipRadius;
-            if (radius <= 0f) return 999f;
-
-            return (float)Math.Sqrt(ARS.MaxCrestLift * Handling.Gravity * radius);
+            if (!TrackSpeed.CrestGate || mark.CrestDipRadius <= 0f || mark.CrestBlend <= 0f) return lawSpeed;
+            float ceiling = (float)Math.Sqrt(ARS.MaxCrestLift * Handling.Gravity * mark.CrestDipRadius);
+            if (ceiling >= lawSpeed) return lawSpeed;
+            return lawSpeed - (lawSpeed - ceiling) * mark.CrestBlend;
         }
 
         float ComputeRubberBandFactor()
@@ -3755,8 +3725,7 @@ const float RequirementLookaheadSeconds = 3.95f;
                     * downhill
                     * (float)Math.Sqrt(mark.SurfaceGrip)
                     * (float)Math.Sqrt(slopeFactor);
-                float crestCeiling = CrestSpeedCeiling(speedPoint.Node, out _);
-                if (crestCeiling < wanted) wanted = crestCeiling;
+                wanted = ApplyMarkCrest(speedPoint, wanted);
                 if (wanted < liftThreshold)
                 {
                     bindDist = dist;
@@ -5127,6 +5096,33 @@ const float RequirementLookaheadSeconds = 3.95f;
         // Debug display of the speedpoint lattice: the route-speed law exactly as the route term's first
         // stage, computed for this car's grip at a lattice node's radius.
         public float RouteSpeedForRadiusDebug(float r) => RouteIdealSpeedForRadius(r);
+
+        // The speedpoint term's speed: every lattice mark between one and two seconds ahead, its law speed
+        // through the route chain and its own linked crest, the lowest wins. crestNode reports the binding
+        // mark's crest peak (or -1), for the debug draw; surfaceGrip and slopeGripFactor are the route's
+        // live ones, passed in so the chain stays in one place.
+        public float RouteSpeedPointSpeed(float speed, float downhill, float surfaceGrip, float slopeGripFactor, out int crestNode)
+        {
+            crestNode = -1;
+            ARS.EnsureSpeedPointMarks();
+            float best = float.PositiveInfinity;
+            float surfaceRoot = (float)Math.Sqrt(surfaceGrip);
+            float slopeRoot = (float)Math.Sqrt(slopeGripFactor);
+            for (int i = 0; i < ARS.SpeedPointMarks.Count; i++)
+            {
+                RouteSpeedPoint mark = ARS.SpeedPointMarks[i];
+                float dist = SignedMetresToNode(mark.Node);
+                if (dist <= speed || dist > speed * 2f) continue;
+                float markSpd = RouteIdealSpeedForRadius(mark.GovernsRadius) * downhill * surfaceRoot * slopeRoot;
+                markSpd = ApplyMarkCrest(mark, markSpd);
+                if (markSpd < best)
+                {
+                    best = markSpd;
+                    crestNode = mark.CrestPeakNode;
+                }
+            }
+            return float.IsPositiveInfinity(best) ? float.NaN : best;
+        }
 
         // The speedpoint term's governing radius: the tightest baked interval-worst among the lattice marks
         // between one and two seconds ahead (the near road is the route term's own one-second window; this

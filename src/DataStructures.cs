@@ -359,6 +359,9 @@ namespace ARS
         public int Node;
         public float RawRadius;        // the node's own SweepCurveRadius, for display
         public float GovernsRadius;    // the tightest radius from the previous mark through this one, for the term
+        public int CrestPeakNode = -1;     // the crest region linked to this mark (its nearest mark), -1 = none
+        public float CrestDipRadius = 0f;  // that crest's tightest vertical radius
+        public float CrestBlend = 0f;      // the crest's bite at this mark's opening: 1 at 400 m, 0 at 800 m and wider
     }
 
     public class TrackPoint
@@ -427,6 +430,8 @@ namespace ARS
         public int NodeCount = 0;
         public float LengthMeters = 0f;
         public float Radius = 0f;
+        public int LinkedMarkNode = -1;   // its nearest speedpoint mark, resolved when the marks are built
+        public float LinkedBlend = 0f;    // that mark's opening blend: 0 means this crest bites nothing
     }
     public class Corner
     {
