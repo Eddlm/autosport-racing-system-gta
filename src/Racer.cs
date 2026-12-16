@@ -2261,6 +2261,13 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (!_brakeAnalysisArmed) return;
             _brakeAnalysisFired = true;
             if (!CornerRequiresBraking(apex)) return;
+            if (InsideEntryOffsetWasActive(apex))
+            {
+                // The inside-entry offset is slowing this car for a badly placed entry, not the braking model
+                // being wrong: its arrival is no verdict on the brake factor. The next clean pass decides.
+                AnnounceBrakeRamp(CornerId(apex) + " · inside entry, entry offset active", "~b~inside entry~w~ - no change");
+                return;
+            }
 
             float targetSpeed = PlannedCornerArrivalSpeed(corner);
             float delta = ARS.GetForwardSpeed(Car) - targetSpeed;

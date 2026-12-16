@@ -442,7 +442,7 @@ namespace ARS
     public class CornerContext
     {
         // The seed every initialiser and fallback derives from: one value owns all of them.
-        public const float BrakeFactorSeed = 0.6f;
+        public const float BrakeFactorSeed = 0.8f;
         // Where the ramp aims to have arrived at corner speed, in nodes behind the apex. The brake factor learner
         // settles the aggression first; once it stops moving, this one moves the window earlier or later.
         public const float ApexSpeedBufferSeed = 15f;
