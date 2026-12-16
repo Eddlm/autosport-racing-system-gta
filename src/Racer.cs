@@ -1622,22 +1622,21 @@ const float RequirementLookaheadSeconds = 3.95f;
                 bool approaching = r.TimeToReachSeconds < WallApproachSeconds;
                 if (!overlaps && !approaching) continue;
 
-                float aggroBuffer = ARS.Remap(Aggression, 100f, 0f, 0.2f, 1.2f, true);
-
                 float rivalHalf = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f;
-                float rivalBuffer = rivalHalf + aggroBuffer + WallBufferExtraMetres;
+                float rivalBuffer = rivalHalf + WallBufferExtraMetres;
 
                 // The rival is an occupied interval across the track, inflated by the clearance buffer:
                 // [lo, hi]. The range each side is the free road from the track edge to the rival's raw
-                // flank less the aggression buffer; the car needs its own width plus the fake width
-                // (WallBufferExtraMetres a side — 2 × 0.5 = 1 m in total). The request picks its side by
-                // the interval, never by a deadband: a request inside the interval takes the side the car is on.
+                // flank; the car needs its own width plus the fake width (WallBufferExtraMetres a side —
+                // 2 × 0.5 = 1 m in total). The request picks its side by the interval, never by a deadband:
+                // a request inside the interval takes the side the car is on. The aggression buffer is
+                // gone (removed 2026-12-16, his call): one margin, the fake width, nothing else.
                 float lo = r.NodeOffset - rivalBuffer;
                 float hi = r.NodeOffset + rivalBuffer;
                 float myWidth = VehicleData.SlidingWidthMetres;
                 float need = myWidth + 2f * WallBufferExtraMetres;
-                bool fitsLeft = trackBound - (r.NodeOffset - rivalHalf) - aggroBuffer >= need;
-                bool fitsRight = trackBound - (r.NodeOffset + rivalHalf) - aggroBuffer >= need;
+                bool fitsLeft = trackBound - (r.NodeOffset - rivalHalf) >= need;
+                bool fitsRight = trackBound - (r.NodeOffset + rivalHalf) >= need;
 
                 bool wantLeft;
                 if (requestLane <= lo) wantLeft = true;
