@@ -684,9 +684,8 @@ half of the road: arrive on the inside and the intended speed is a promise the l
 plan takes one reading where the brake ramp ends — which half of the road the car is on, from its signed
 lane offset against the corner's turn sign — and, if it is inside, subtracts a fixed ten mph from that
 corner's held speed until the apex. The subtraction is transient by construction: it is keyed to the pass,
-never written into the corner's learned offset, and both the corner-speed and the brake-learner verdicts for
-that pass are voided (2026-12-16), so a bad entry cannot teach the corner that it is slow or teach the brake
-factor that the brakes are weaker. Edd's ruling: a flat ten mph first, as the dumb proof of
+never written into the corner's learned offset, and the verdicts still run — the offset is a temporary speed
+reduction only, it does not void a pass (his ruling, 2026-12-16). Edd's ruling: a flat ten mph first, as the dumb proof of
 concept; scaling it by how far inside the car sits is the obvious next step if the drives want it.
 
 **Three buckets, sorted by staleness.** Everything the car acts on sorts by whether the truth goes stale,
