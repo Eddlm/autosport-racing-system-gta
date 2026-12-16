@@ -2329,7 +2329,9 @@ const float RequirementLookaheadSeconds = 3.95f;
             return -ARS.InsideSign(angle);
         }
 
-        const float CoastRiseMpsPerSecond = 1f;
+        const float CoastRiseMpsPerSecond = 2f;
+        const float CoastRiseMaxPerPassMps = 6f;
+        const float CoastRiseMaxThrottle = 0.5f;
         const float CoastRiseMaxPedal = 0.1f;
         const float CoastRiseMinSteerDegrees = 1f;
         const bool CoastRiseNeedsInsideProjection = false;
@@ -2337,7 +2339,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         void AccumulateCornerCoastRise()
         {
             if (!_cornerMode || _cornerModeNode < 0) return;
-            if (AppliedThrottle >= CoastRiseMaxPedal || AppliedBrake >= CoastRiseMaxPedal) return;
+            if (AppliedThrottle >= CoastRiseMaxThrottle || AppliedBrake >= CoastRiseMaxPedal) return;
             if (Math.Abs(Control.SteerDegrees) <= CoastRiseMinSteerDegrees) return;
             if (CoastRiseNeedsInsideProjection)
             {
@@ -2351,7 +2353,9 @@ const float RequirementLookaheadSeconds = 3.95f;
                 if (offset * insideSign <= 0f) return;
                 if (Math.Abs(offset) > projectedNode.TrackHalfWidth) return;
             }
+            if (_cornerCoastRiseMps >= CoastRiseMaxPerPassMps) return;
             float rise = CoastRiseMpsPerSecond * TickScale;
+            if (_cornerCoastRiseMps + rise > CoastRiseMaxPerPassMps) rise = CoastRiseMaxPerPassMps - _cornerCoastRiseMps;
             _cornerCoastRiseMps += rise;
             _cornerModeSpeed += rise;
         }
@@ -2363,6 +2367,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             ReleaseCornerSpeedLocks();
 
             if (_cornerSpeedApexNode < 0) return;
+            if (!HasPassedApex(_cornerSpeedApexNode)) return;
 
             if (!_cornerSpeedHitOffTrack && !_cornerSpeedCutInside && SignedMetresBeyondTrackEdge() > 0f)
             {
@@ -2404,7 +2409,6 @@ const float RequirementLookaheadSeconds = 3.95f;
                     }
                 }
             }
-            if (!HasPassedApex(_cornerSpeedApexNode)) return;
             if (VehicleData.LastAccelSampleTime == _cornerSpeedLastSampleMs) return;
 
             if (!TryGetCornerContext(_cornerSpeedApexNode, out CornerContext context) || context.Point == null) return;
