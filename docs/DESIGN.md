@@ -847,9 +847,9 @@ smoothed route term and the crest ceiling). So "what will the plan want six seco
 evaluated, never looked up. The gate evaluates it: it walks the speedpoint lattice where the car stands,
 so there is no cached list and nothing to go stale.
 
-**The test, as ruled (2026-12-13; allowance 30 → 50 → 30 mph and floor 300 → 200 m on 2026-12-16; one gate
-since 2026-12-16).** Judge the road at the speed the burn is expected to reach — the car's current speed plus
-`NitrousGateSpeedAllowanceMph` — not at its current speed: work out how far the car travels in six
+**The test, as ruled (2026-12-13; allowance 30 → 50 → 30 mph, floor 300 → 200 m, horizon 6 → 5 s on
+2026-12-16; one gate since 2026-12-16).** Judge the road at the speed the burn is expected to reach — the car's current speed plus
+`NitrousGateSpeedAllowanceMph` — not at its current speed: work out how far the car travels in five
 seconds at that reference speed (floored at 200 m), and refuse the burn if anything inside that distance
 wants a lower speed than the reference. **The cached ten-slot window was deleted on 2026-12-16 (his
 ruling): the lattice is the only road gate.** The window's slot cap let crests crowd a corner out of the
@@ -864,13 +864,13 @@ must say the road needs no lift, and "lift" is throttle: the mark's own stretch,
 the point term uses — law, descent, surface, slope, its own crest ceiling — must not want a slower speed
 than the reference (car speed plus `NitrousGateSpeedAllowanceMph`), less the `NitrousLiftDeadbandMps`
 deadband. One comparison per mark, one refusal line naming the mark that binds, its distance and what it
-wants. Two properties of the horizon are deliberate. It is `max(6 s at the judged speed, 200 m)` because a
+wants. Two properties of the horizon are deliberate. It is `max(5 s at the judged speed, 200 m)` because a
 horizon in seconds collapses with the car: a rival recovering from a crash at walking pace saw three
 marks and passed its own test, while at 200 m it judges ten. And the floor does not make the gate
 stricter *in speed* — at low speed almost every mark passes — it makes the gate honest about the road
 the burn will cover, since the burn's power arrives long before 200 m is spent.
 
-**A mark is judged on its own road, not the car's.** A mark six seconds out sits on road the car's own
+**A mark is judged on its own road, not the car's.** A mark five seconds out sits on road the car's own
 window never sees; borrowing the car's live descent and surface would read one stretch's hill and ask it
 about another's. The gate reads the mark's node — its gradient, its surface grip, its crest — which makes
 it disagree with the live term at the same place on purpose: the term answers "what should I do now", the
@@ -880,8 +880,8 @@ gate answers "what does that road demand", and the gate is the one allowed to re
 a corner under nitrous can still be the wrong car to fire into it — an AWD under heavy nitrous pushes wide —
 so the gate asks whether the road is straight enough to demand almost no steer: open only if every mark could
 be taken at current speed plus `NitrousGateSpeedAllowanceMph`. It was raised to 50 as a cheap stopgap and set
-back to 30 the same day. **Filed for revisit:** the horizon is still time-shaped (6 s at the judged speed,
-≈327 m at 122 mph judged) short of a corner at 440 m — the distance horizon (burn leg + per-mark braking via
+back to 30 the same day. **Filed for revisit:** the horizon is still time-shaped (5 s at the judged speed,
+≈228 m at 102 mph judged) short of a corner at 440 m — the distance horizon (burn leg + per-mark braking via
 `BrakingDecelBase`) is the revisit (`registers/PENDING.md`, nitrous gate).
 
 **The car must be clean, not just the road (2026-12-13, his ruling).** The burn is also refused unless the

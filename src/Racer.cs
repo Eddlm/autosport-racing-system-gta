@@ -561,8 +561,8 @@ namespace ARS
         const int NitrousDurationMs = 3000;
         // The burn rule, the only road gate: a lattice mark inside this horizon that wants a slower speed than
         // the car would do 30 mph faster refuses the burn — a straightness test: only road takeable at
-        // current + 30 opens it. The horizon is six seconds at the JUDGED speed, with a metre floor below.
-        const float NitrousSpeedPointHorizonSeconds = 6f;
+        // current + 30 opens it. The horizon is five seconds at the JUDGED speed, with a metre floor below.
+        const float NitrousSpeedPointHorizonSeconds = 5f;
         const float NitrousGateSpeedAllowanceMph = 30f;
         // The horizon has a floor: a slow car (recovering, joining, or cruising) would otherwise judge only
         // a few marks, but the burn covers road at the boosted speed regardless — permission asks by metres
