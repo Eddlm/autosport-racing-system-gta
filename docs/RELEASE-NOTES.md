@@ -68,8 +68,9 @@ track creator, Auto Styling and the reworked AI.
 
 ## Known limitations
 
-- **Bikes are admitted but untested** — motorcycles and bicycles pass the pool gate since 2026-12-16; the
-  driving model has not yet been driven or tuned for them.
+- **Bikes race, but they are janky.** Motorcycles and bicycles pass the pool gate and do race (2026-12-16),
+  on the four-wheel steering and slip reads the rest of the field uses — they ride rough and will be smoothed
+  in a later version.
 - **No track editing or deleting** — a created track can be saved, not updated.
 - No per-car XML saves, saved drivers, personalities or discipline filtering.
 - The grid uses **model-level pace**, not the installed upgrades of a particular vehicle.
