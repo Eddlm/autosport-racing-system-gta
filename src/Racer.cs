@@ -996,9 +996,9 @@ namespace ARS
                     float askEdge = Math.Max(ARS.TrackPoints[askNode].TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0f);
                     aim = ARS.TrackPoints[askNode].LaneLineShare * askEdge;
                 }
-                // The trace's outer ceiling is direction-bound: an ask toward the outside caps at the ask
-                // node's edge minus the outer margin — no swerve on the way out — while an inward ask passes
-                // untouched, so the entry keeps its bite.
+                // The trace's outer ceiling is direction-bound: an ask toward the outside caps at the car's own
+                // lane plus LaneShapeOutwardStepMetres (the car's lane read at its own node) — no swerve on the
+                // way out — while an inward ask passes untouched, so the entry keeps its bite.
                 aim = ClampOutwardAsk(aim, askNode, lineCorner, steerRefOffset);
                 laneRequest = aim;
                 laneReason = LaneReason.CurveLean;
