@@ -231,7 +231,10 @@ ceiling — the speed at which the crest unloads the car by exactly `MaxCrestLif
 `CrestBlendForRadius` is full at a 400 m governing radius and falls linearly to zero at 800 m. So how open the bend is
 comes from the speedpoint's own `GovernsRadius`, not from the car's live radius, and on a straight the crest bites
 nothing. The track analysis reads the crest's `LinkedBlend` for its colouring; the nitrous gate caps each mark by
-the same linked crest, so the plan and the gate cannot disagree about what a crest costs.
+the same linked crest, so the plan and the gate cannot disagree about what a crest costs. With the
+`RouteSpeedPoints` toggle off, the route term applies the linked blend itself (`RouteCrestBite`, marks within
+two seconds ahead, the same `ApplyMarkCrest`), because the crest bite is car physics and not behind the
+lattice toggle (2026-12-16, review).
 
 The field is then read once at load into a table of **crest regions** — contiguous stretches of crest-signed road,
 each with its peak node, its first and last node, its length and the radius that peak reads. It is static, so it is

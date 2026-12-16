@@ -2787,12 +2787,17 @@ const float RequirementLookaheadSeconds = 3.95f;
                 followTrackSpd *= (float)Math.Sqrt(slopeGripFactor);
             }
 
+            // A crest is car physics, not policy: with the speedpoint lattice off, the route term carries the
+            // bite itself — the marks' linked crests, blended exactly as the point term does — so an "off"
+            // session does not silently run less braking for crests than the law intends (2026-12-16, review).
+            LiveRouteCrestNode = -1;
+            if (TrackSpeed.RouteCurvature && !ARS.RouteSpeedPoints)
+                followTrackSpd = RouteCrestBite(followTrackSpd, Car.Velocity.Length());
+
             // Speedpoint term (Phase 2): the same chain — law, downhill, surface, slope, and the crest linked to
             // each mark — fed the next marks' governing radii, and the LOWEST of them caps the track speed.
-            // A crest no longer caps the route on its own: its bite rides the speedpoint it linked to, faded
-            // by how open that mark's bend is. Corner mode still latches lower below, so "not on cornering"
-            // is where this actually decides.
-            LiveRouteCrestNode = -1;
+            // Its crests ride the marks it linked to, faded by how open that mark's bend is. Corner mode still
+            // latches lower below, so "not on cornering" is where this actually decides.
             if (ARS.RouteSpeedPoints && TrackSpeed.RouteCurvature)
             {
                 float pointSpd = RouteSpeedPointSpeed(Car.Velocity.Length(), LiveRouteDownhill, RouteSurfaceGrip(), slopeGripFactor, out int bindNode, out int crestNode, out float pointLaw);
@@ -5148,6 +5153,40 @@ const float RequirementLookaheadSeconds = 3.95f;
         // Debug display of the speedpoint lattice: the route-speed law exactly as the route term's first
         // stage, computed for this car's grip at a lattice node's radius.
         public float RouteSpeedForRadiusDebug(float r) => RouteIdealSpeedForRadius(r);
+
+        // The route term's own crest bite, used when the speedpoint lattice is switched off: every mark within
+        // two seconds ahead has its linked crest applied to the route speed by the same blend the point term
+        // uses, the lowest wins. On an open bend the mark's blend is zero, so nothing bites there either.
+        int _routeCrestLogAtMs = 0;
+        int _routeCrestLogNode = -1;
+        float RouteCrestBite(float routeSpeed, float speed)
+        {
+            if (!TrackSpeed.CrestGate) return routeSpeed;
+            ARS.EnsureSpeedPointMarks();
+            float best = routeSpeed;
+            RouteSpeedPoint bind = null;
+            for (int i = 0; i < ARS.SpeedPointMarks.Count; i++)
+            {
+                RouteSpeedPoint mark = ARS.SpeedPointMarks[i];
+                float dist = SignedMetresToNode(mark.Node);
+                if (dist <= 0f || dist > speed * 2f) continue;
+                float capped = ApplyMarkCrest(mark, routeSpeed);
+                if (capped >= best) continue;
+                best = capped;
+                bind = mark;
+            }
+            if (bind != null && (bind.Node != _routeCrestLogNode || Game.GameTime - _routeCrestLogAtMs >= 2000))
+            {
+                _routeCrestLogNode = bind.Node;
+                _routeCrestLogAtMs = Game.GameTime;
+                float ceiling = (float)Math.Sqrt(ARS.MaxCrestLift * Handling.Gravity * bind.CrestDipRadius);
+                ARS.Log(ARS.LogImportance.Info, "route crest " + Name + ": mark node " + bind.Node + " crest node " + bind.CrestPeakNode
+                    + " R=" + bind.CrestDipRadius.ToString("0") + " m, ceiling " + ARS.MpsToMph(ceiling).ToString("0") + " mph, blend "
+                    + bind.CrestBlend.ToString("0.00") + ", route " + ARS.MpsToMph(routeSpeed).ToString("0") + " -> "
+                    + ARS.MpsToMph(best).ToString("0") + " mph");
+            }
+            return best;
+        }
 
         // The speedpoint term's speed: every lattice mark between one and two seconds ahead, its law speed
         // through the route chain and its own linked crest, the lowest wins. crestNode reports the binding
