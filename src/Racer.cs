@@ -176,6 +176,10 @@ namespace ARS
         bool _avoidWallsInitialized = false;
         bool _wallSlot;
         public bool WallsSlot => _wallSlot;
+        const float WallCloseRateMps = 6f;
+        const float WallOpenRateMps = 3f;
+        readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallCloseRateMps, WallCloseRateMps);
+        readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallCloseRateMps, WallCloseRateMps);
 
         public float AvoidLeftWall => _avoidLeftWall;
         public float AvoidRightWall => _avoidRightWall;
@@ -1598,6 +1602,8 @@ const float RequirementLookaheadSeconds = 3.95f;
             {
                 _avoidLeftWall = -trackBound;
                 _avoidRightWall = trackBound;
+                _leftWallSmooth.Value = _avoidLeftWall;
+                _rightWallSmooth.Value = _avoidRightWall;
                 _avoidWallsInitialized = true;
             }
 
@@ -1688,24 +1694,25 @@ const float RequirementLookaheadSeconds = 3.95f;
             _rightWallHeld = rightConstrained;
             _wallRoadWide = roadHalfWidthMetres;
 
-            float wallCloseRate = 6f * TickScale;
-            float wallOpenRate = 4f * TickScale;
-            float wallSnapMeters = VehicleData.SlidingWidthMetres;
-
             _avoidLeftWall = Math.Min(_avoidLeftWall, trackBound);
             _avoidRightWall = Math.Max(_avoidRightWall, -trackBound);
             float leftTarget = leftConstrained ? targetLeftWall : -trackBound;
             float rightTarget = rightConstrained ? targetRightWall : trackBound;
 
-            if (leftTarget > _avoidLeftWall + wallSnapMeters)
-                _avoidLeftWall = Math.Max(leftTarget - wallSnapMeters, -trackBound);
-            if (rightTarget < _avoidRightWall - wallSnapMeters)
-                _avoidRightWall = Math.Min(rightTarget + wallSnapMeters, trackBound);
-
-            float leftStep = leftTarget > _avoidLeftWall ? wallCloseRate : wallOpenRate;
-            float rightStep = rightTarget < _avoidRightWall ? wallCloseRate : wallOpenRate;
-            _avoidLeftWall = ARS.Clamp(leftTarget, _avoidLeftWall - leftStep, _avoidLeftWall + leftStep);
-            _avoidRightWall = ARS.Clamp(rightTarget, _avoidRightWall - rightStep, _avoidRightWall + rightStep);
+            // Each bound is a SmoothFloat like the pedals: closing uses the close rate and cap, opening the
+            // open rate and cap, the cap replacing the old snap jump — a far gap closes at cap speed.
+            _leftWallSmooth.Target = leftTarget;
+            bool leftClosing = leftTarget > _leftWallSmooth.Value;
+            _leftWallSmooth.RatePerSecond = leftClosing ? WallCloseRateMps : WallOpenRateMps;
+            _leftWallSmooth.CapPerSecond = leftClosing ? WallCloseRateMps : WallOpenRateMps;
+            _leftWallSmooth.Advance(TickScale);
+            _rightWallSmooth.Target = rightTarget;
+            bool rightClosing = rightTarget < _rightWallSmooth.Value;
+            _rightWallSmooth.RatePerSecond = rightClosing ? WallCloseRateMps : WallOpenRateMps;
+            _rightWallSmooth.CapPerSecond = rightClosing ? WallCloseRateMps : WallOpenRateMps;
+            _rightWallSmooth.Advance(TickScale);
+            _avoidLeftWall = _leftWallSmooth.Value;
+            _avoidRightWall = _rightWallSmooth.Value;
             _activeRivalWallCount = (_avoidLeftWall > -trackBound ? 1 : 0) + (_avoidRightWall < trackBound ? 1 : 0);
 
             return ClampLaneToWalls(requestLane, roadHalfWidthMetres, leftConstrained, rightConstrained);
