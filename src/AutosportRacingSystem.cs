@@ -1137,7 +1137,7 @@ namespace ARS
                 HillGripEffect = int.Parse(hillEffectItem.Items[args.Index], CultureInfo.InvariantCulture) * 0.01f;
                 SaveRacerSetting("HillGripEffect", hillEffectItem.Items[args.Index]);
             };
-            hillEffectItem.SelectedIndex = Math.Max(0, hillEffectItem.Items.IndexOf(SettingsMenuStore.GetInt("HillGripEffect", 100).ToString(CultureInfo.InvariantCulture)));
+            hillEffectItem.SelectedIndex = Math.Max(0, hillEffectItem.Items.IndexOf(SettingsMenuStore.GetInt("HillGripEffect", 50).ToString(CultureInfo.InvariantCulture)));
             rivalPaceMenu.Add(hillEffectItem);
             HookListTextPicker(hillEffectItem);
 
