@@ -48,6 +48,15 @@ get there.
    writer above can escape them. That ordering is the reason a new term cannot quietly exceed the
    tyre: it has to be above the limiters, and everything above them is bounded.
 
+**The rival walls — an interval, not a side.** Each rival in reach is an occupied interval across the track,
+inflated on each side by its half width, the aggression buffer and `WallBufferExtraMetres` (2 m — the buffer
+is on the rival, so the wall itself keeps the gap, not only the fit test). Free road is the track edge to
+that inflated flank, and the car fits where the piece holds its whole width. The request picks its side by
+the interval (`NodeOffset` against `requestLane`, no deadband). When the wanted side does not fit, both walls
+move to the rival's far flank as a `WallSlotWidth` (1 m) slot — drawn black for those moments; a normal wall
+is blue at the edge and red when it holds the request. Both bounds are rate-limited toward their targets and
+the clamp then bounds whatever the chain above produced.
+
 ## Corners — the future the car plans against
 
 **Goal:** give every car a precomputed list of the bends ahead — where each one is, how tight it is, and
