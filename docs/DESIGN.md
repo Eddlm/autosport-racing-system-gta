@@ -834,38 +834,47 @@ gate below therefore fails towards no.
 
 **Why a horizon and not a radius.** The car never stores a speed for a future node — the plan collapses
 the future into a speed the car should hold *now* (the lowest of the queued apexes' braking curves, the
-smoothed route term and the crest ceiling). So "what will the plan want in six seconds" can only be
-evaluated, never looked up. The nitrous window is that evaluation, cached: ten slots per racer, each a
-feature the plan slows the car for — a corner, or a crest that binds — with the speed wanted there. It
-fills on events, not on a timer: a slot drops when the car passes its node and one feature is appended;
-the list is refilled whole only when a learner moves a corner's speed or a race resets. Nitrous is its
-only reader, and it mirrors the plan rather than feeding it.
+smoothed route term and the crest ceiling). So "what will the plan want six seconds out" can only be
+evaluated, never looked up. The gate evaluates it: it walks the speedpoint lattice where the car stands,
+so there is no cached list and nothing to go stale.
 
-**The test, as ruled (2026-12-13) — one sentence, no brake arithmetic.** Work out how far the car
-travels in six seconds at its current speed, and refuse the burn if anything inside that distance wants a
-lower speed than the car is carrying now. Nothing else is asked: not how much speed the burn adds, not
-whether the car could shed it afterwards. The six seconds *is* the margin, and Edd owns that trade — a
-burn may end a second or two before a corner's braking point. A crest is exempted by its own route
-radius, the same exemption the plan applies — a crest on an open bend costs no grip. The old radius and
-eight-second corner gates were deleted once the window had been driven (build 2271), leaving the window as
-the only road gate — until the speedpoint lattice returned a second one (2026-12-13).
+**The test, as ruled (2026-12-13; allowance 30 then 50 mph on 2026-12-16; one gate since 2026-12-16).**
+Judge the road at the speed the burn is expected to reach — the car's current speed plus
+`NitrousGateSpeedAllowanceMph` — not at its current speed: work out how far the car travels in six
+seconds at that reference speed (floored at 300 m), and refuse the burn if anything inside that distance
+wants a lower speed than the reference. **The cached ten-slot window was deleted on 2026-12-16 (his
+ruling): the lattice is the only road gate.** The window's slot cap let crests crowd a corner out of the
+list, its list had to be kept fresh through every learner write and race reset, and it judged a corner by
+the plan's arrival speed while the lattice judged the same road by the law — two answers to one question.
+Its deletion also drops the corners' learned speed offsets from the nitrous judgement: the lattice mark
+carries the geometry law only (`RouteIdealSpeedForRadius`), not `CornerApexSpeed` — an accepted hole, kept
+simple on his word.
 
-**The second road gate: the lattice (2026-12-13).** Every mark within a horizon must say the road needs no
-lift, and "lift" is throttle: the mark's own stretch, through the same chain the point term uses — law,
-descent, surface, slope, its own crest ceiling — must not want a slower speed than the car is carrying
-*now*. One comparison per mark, one refusal line naming the mark that binds, its distance and what it
-wants. Two properties of the horizon are deliberate. It is `max(8 s, 300 m)` because a horizon in seconds
-collapses with the car: a rival recovering from a crash at walking pace saw three marks and passed its own
-test, while at 300 m it judges fifteen. And the floor does not make the gate stricter *in speed* — at low
-speed almost every mark passes — it makes the gate honest about the road the burn will cover, since the
-burn's power arrives long before 300 m is spent. The lattice is walked where the car stands, not copied
-into a second list, so there is nothing to keep stale.
+**The road gate: the lattice (2026-12-13; sole gate since 2026-12-16).** Every mark within the horizon
+must say the road needs no lift, and "lift" is throttle: the mark's own stretch, through the same chain
+the point term uses — law, descent, surface, slope, its own crest ceiling — must not want a slower speed
+than the reference (car speed plus `NitrousGateSpeedAllowanceMph`), less the `NitrousLiftDeadbandMps`
+deadband. One comparison per mark, one refusal line naming the mark that binds, its distance and what it
+wants. Two properties of the horizon are deliberate. It is `max(6 s at the judged speed, 300 m)` because a
+horizon in seconds collapses with the car: a rival recovering from a crash at walking pace saw three
+marks and passed its own test, while at 300 m it judges fifteen. And the floor does not make the gate
+stricter *in speed* — at low speed almost every mark passes — it makes the gate honest about the road
+the burn will cover, since the burn's power arrives long before 300 m is spent.
 
-**A mark is judged on its own road, not the car's.** A mark eight seconds out sits on road the car's own
+**A mark is judged on its own road, not the car's.** A mark six seconds out sits on road the car's own
 window never sees; borrowing the car's live descent and surface would read one stretch's hill and ask it
 about another's. The gate reads the mark's node — its gradient, its surface grip, its crest — which makes
 it disagree with the live term at the same place on purpose: the term answers "what should I do now", the
 gate answers "what does that road demand", and the gate is the one allowed to reach.
+
+**Why 50: a straightness test (2026-12-16, his ruling).** A car that can take a corner under nitrous can
+still be the wrong car to fire into it — an AWD under heavy nitrous pushes wide, so the gate stops asking
+whether the corner is *takeable* and asks whether the road is straight enough to demand almost no steer:
+open only if every mark could be taken at current speed plus 50 mph. 50 is the burn's own gain with a
+margin over it. **Accepted as a cheap stopgap, filed for revisit:** six seconds at reference (≈327 m at
+the log fire of 72 mph, judged 122 mph) still falls short of a corner sitting at 440 m — the horizon is
+time-shaped, not distance-shaped (burn leg + per-mark braking via `BrakingDecelBase`), and that is the
+revisit (`registers/PENDING.md`, nitrous gate).
 
 **The car must be clean, not just the road (2026-12-13, his ruling).** The burn is also refused unless the
 car is braking at nothing, holding a full stability cap, demanding full throttle, sliding under one degree,
@@ -878,10 +887,9 @@ maximums and never land on them in float.
 — the fix waits until it actually shows on the road.** The finish-line bypass is the first of them: a
 rival within eighty metres near the line skips the road check entirely, so a burn there is elected on
 position rather than on road, and it is the thing to read first if a burn ever ends in a wall near the
-line. Two more are accepted rather than fixed: the rule compares a corner's speed with the car's speed
-**now**, not with the speed the car will be doing when it arrives; and the window does not rebuild when a
-corner's planned speed changes without a learner pass, nor guard a car moved backwards — entries the fill
-cursor cannot revisit survive a backwards jump, and that guard is agreed but not built. One more belongs to
+line. One more is accepted rather than fixed: the lattice mark judges the road by the geometry law, not by
+this car's learned corner speed (`CornerSpeedOffsetMps`) — corners are ignored in the nitrous gate since
+2026-12-16 (his ruling), the ten-slot window that carried `CornerApexSpeed` being deleted. One more belongs to
 the fire conditions rather than the road: the gates ask that the car be clean, but the burn's own force
 rides the game's power multiplier, which no throttle cap scales — stability and traction control still
 limit the pedal during a burn and cannot touch the boost. Scaling the multiplier by the stability cap is
