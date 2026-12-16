@@ -564,7 +564,7 @@ Every `Info` call site, and the volume each one produced in a real session, is a
   calls `StartRace()` directly, and `StartRace()` auto-instances the track and grid when they are missing. Any check that must
   run before a race starts belongs at BOTH doors until those two are merged - a preflight placed only in `StartRaceFromMenu`
   never runs when the player presses Start Race, which is how the on-foot Relative guard was bypassed twice.
-- **The pool excludes only what cannot race on a road** (build 1142): motorcycles, cycles, boats, helicopters, planes and trains. Every
+- **The pool excludes only what cannot race on a road** (build 1142): boats, helicopters, planes and trains — motorcycles and cycles were admitted 2026-12-16. Every
   four-wheeled class is now fair game - off-road, industrial, utility, commercial, service, emergency and military included - because
   "unsuitable looking" is not a reason to keep a car out; the pace band decides who races whom. The old list also dropped OffRoad,
   which is why the Karin Everon (an off-roader) vanished from a one-car test roster and the only symptom was "no car in the pool

@@ -130,8 +130,7 @@ namespace ARS
         }
         static readonly HashSet<VehicleClass> BlacklistedVehicleClasses = new HashSet<VehicleClass>
         {
-            VehicleClass.Motorcycles, VehicleClass.Cycles, VehicleClass.Boats, VehicleClass.Helicopters,
-            VehicleClass.Planes, VehicleClass.Trains
+            VehicleClass.Boats, VehicleClass.Helicopters, VehicleClass.Planes, VehicleClass.Trains
         };
 
         public static int RaceReward = 0;

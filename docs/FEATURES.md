@@ -130,7 +130,6 @@ Settings live in four ini files under `Settings\` (Race, Settings, Debug, Develo
 
 ## What ARS does not have yet
 
-- **Bikes.** The grid skips them.
 - **Editing or deleting a track.** The creator saves new routes; you cannot reopen one in-game to change it.
 - **Personalities, saved drivers, per-car setups and disciplines.** They existed before the rework and are not back yet.
 - **Grid pace is model-level.** Cars are matched by their model's pace, not the upgrades on a particular vehicle, so a tuned example of a slow car is still selected as a slow car.

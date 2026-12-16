@@ -6,7 +6,7 @@
 
 ## WIP scope
 
-The WIP ships the playable race loop, bundled `Tracks\`, the flat `Vehicles\cars.txt` roster, ARS menu settings, Auto Styling, optional Menyoo appearance, and LemonUI.SHVDN2. **Bikes are out of scope**: every bike line is dropped by the loader's `IsCar` gate and the Motorcycles/Cycles/OffRoad blacklist, so no bikes pool ships and the work is parked post-0.9.0 (`raceable-bikes` in `AGENTS-BACKLOG.md`).
+The WIP ships the playable race loop, bundled `Tracks\`, the flat `Vehicles\cars.txt` roster, ARS menu settings, Auto Styling, optional Menyoo appearance, and LemonUI.SHVDN2. **Bikes are admitted since 2026-12-16**: Motorcycles and Cycles left the blacklist and the pool's `IsCar` gate admits `IsBike`/`IsBicycle`, but the shipped roster still lists no bike lines — generate the list in the menu or add lines by hand (`raceable-bikes` in `AGENTS-BACKLOG.md`).
 
 The track creator is live — a root Track Creator submenu records a route and Save Track writes `Tracks\*.xml` (revived and driver-verified, per `AGENTS-BACKLOG.md`). There is no track-update path: the dead `UpdateRoute` was cut (`c2ad2de`). Retired per-vehicle XML, saved-driver, personality and discipline systems are outside this WIP.
 
@@ -76,7 +76,7 @@ When 0.9.0 is published, tell people this in the README, not only in the release
 
 
 - **The pool now admits every four-wheeled class.** Off-road, industrial, utility, commercial, service, emergency and military cars
-  are no longer filtered out; only motorcycles, bicycles, boats, helicopters, planes and trains are excluded. The indexed fleet grew
+  are no longer filtered out; motorcycles and bicycles were admitted 2026-12-16, only boats, helicopters, planes and trains are excluded. The indexed fleet grew
   from ~472 to whatever the roster holds, so grids can mix types they never mixed before (a truck can end up in a sports car's pace
   band). That is intended: the band decides who races whom, not the body style.
 - Why it changed: a car could vanish from a one-car roster with the message "No car in the pool carries a pace index", which named

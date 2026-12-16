@@ -49,9 +49,10 @@ track creator, Auto Styling and the reworked AI.
   radius, so cars brake later.
 - **Grid and board**: pace-ranked car selection for the grid, with PI and best-lap columns on the frozen leaderboard.
 - **Auto Styling**: the cosmetic auto-tuner, with optional Menyoo appearance support.
-- **Every four-wheeled class can race.** The pool no longer filters off-road, industrial, utility, commercial,
-  service, emergency or military cars; only motorcycles, bicycles, boats, helicopters, planes and trains stay out. A
-  grid can mix types it never mixed before — the pace band decides who races whom, not the body style.
+- **Every road class can race.** The pool no longer filters off-road, industrial, utility, commercial,
+  service, emergency or military cars, and motorcycles and bicycles are admitted (2026-12-16); only boats,
+  helicopters, planes and trains stay out. A grid can mix types it never mixed before — the pace band decides
+  who races whom, not the body style.
 - **Menu and settings**: one ini per menu group, a repair pass that fills every owned key and prunes retired ones, and
   the menu build wrapped so a failure logs instead of taking the mod down.
 
@@ -67,7 +68,8 @@ track creator, Auto Styling and the reworked AI.
 
 ## Known limitations
 
-- **Bikes are out of scope** — the loader drops every bike line.
+- **Bikes are admitted but untested** — motorcycles and bicycles pass the pool gate since 2026-12-16; the
+  driving model has not yet been driven or tuned for them.
 - **No track editing or deleting** — a created track can be saved, not updated.
 - No per-car XML saves, saved drivers, personalities or discipline filtering.
 - The grid uses **model-level pace**, not the installed upgrades of a particular vehicle.

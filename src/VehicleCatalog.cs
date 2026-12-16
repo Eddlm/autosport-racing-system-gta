@@ -89,10 +89,10 @@ namespace ARS
                 pool[i] = key;
                 if (!seen.Add(key)) continue;
                 Model model = new Model(hash);
-                if (!model.IsCar || !model.IsValid)
+                if ((!model.IsCar && !model.IsBike && !model.IsBicycle) || !model.IsValid)
                 {
 
-                    log("  dropped " + entry + (model.IsInCdImage ? ": not a car" : ": not in the cdimage"));
+                    log("  dropped " + entry + (model.IsInCdImage ? ": not a car, bike or bicycle" : ": not in the cdimage"));
                     continue;
                 }
                 try
