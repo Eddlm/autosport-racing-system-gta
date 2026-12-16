@@ -3445,11 +3445,12 @@ const float RequirementLookaheadSeconds = 3.95f;
 
         // The election's check, read-only: the same gates in the same order, the refusal named in `reason`
         // (null when the car may burn). Nothing here fires the bottle or logs — the panel asks this every frame.
-        bool CanPlayNitrous(out string reason)
+        bool CanPlayNitrous(out string reason, bool preview = false)
         {
             reason = null;
-            if (!ARS.NitrousEnabled || Lap <= _nitrousLapUsed) { reason = "disabled or bottle already spent (lap " + Lap + ")"; return false; }
-            if (ARS.RaceStartTime > 0 && Game.GameTime - ARS.RaceStartTime < NitrousArmDelayMs) { reason = "arm delay " + (Game.GameTime - ARS.RaceStartTime) + " of " + NitrousArmDelayMs + " ms"; return false; }
+            if (!ARS.NitrousEnabled) { reason = "nitrous off"; return false; }
+            if (!preview && Lap <= _nitrousLapUsed) { reason = "disabled or bottle already spent (lap " + Lap + ")"; return false; }
+            if (!preview && ARS.RaceStartTime > 0 && Game.GameTime - ARS.RaceStartTime < NitrousArmDelayMs) { reason = "arm delay " + (Game.GameTime - ARS.RaceStartTime) + " of " + NitrousArmDelayMs + " ms"; return false; }
             // The smoothed brake decays geometrically and so never lands on exactly zero: the gate reads
             // "meaningful braking" as more than 1% of pedal, which is far above the decay residue.
             if (AppliedBrake > NitrousBrakeEpsilon) { reason = "car is braking"; return false; }
@@ -3477,6 +3478,10 @@ const float RequirementLookaheadSeconds = 3.95f;
                 reason = "speedpoint lift: mark " + liftDist.ToString("0") + " m ahead wants " + liftMps.ToString("0") + " mph (car " + ARS.MpsToMph(speed).ToString("0") + ", judged " + ARS.MpsToMph(reference).ToString("0") + " mph)";
                 return false;
             }
+
+            // Worth it: the preview stops at the road — the worth-it question belongs to the election, not
+            // to the stretch the bar is showing.
+            if (preview) return true;
 
             // Worth it: a faster rival just ahead to pull along to, or one closing from behind to hold off.
             bool rivalNearbyFaster = false;
@@ -3514,14 +3519,21 @@ const float RequirementLookaheadSeconds = 3.95f;
             return true;
         }
 
-        // The panel's read: the nitrous check would allow the bottle this frame — the throttle bar turns
-        // nitrous blue on it, not while burning.
+        // The panel's preview read: the car-clean gates and the road gate, ignoring the bottle being spent,
+        // the arm delay and the worth-it question, so the throttle bar shows the stretches where nitrous
+        // would work. Cached for 50 ms — the panel draws every frame, the check need not run that often.
+        int _nitrousPreviewAtMs = int.MinValue;
+        bool _nitrousPreviewAllowed;
         public bool NitrousWouldAllow
         {
             get
             {
                 if (!ARS.CanWeUse(Car)) return false;
-                return CanPlayNitrous(out _);
+                int now = Game.GameTime;
+                if (_nitrousPreviewAtMs != int.MinValue && now - _nitrousPreviewAtMs < 50) return _nitrousPreviewAllowed;
+                _nitrousPreviewAtMs = now;
+                _nitrousPreviewAllowed = CanPlayNitrous(out _, true);
+                return _nitrousPreviewAllowed;
             }
         }
         const float FightWindowMinSeconds = 2f;
