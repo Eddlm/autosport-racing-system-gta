@@ -1363,6 +1363,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         // (steerRefOffset), because the ask node sits further round the bend and projecting the car into its
         // frame adds the road's curvature as a phantom lateral offset, collapsing the cap on bends. The ask
         // also never passes the ask node's lane edge. An ask toward the inside passes untouched.
+        int _outwardClampLogAtMs = 0;
         float ClampOutwardAsk(float ask, int askNode, CornerPoint apex, float currentLaneOffset)
         {
             if (apex == null || askNode < 0 || askNode >= ARS.TrackPoints.Count) return ask;
@@ -1371,7 +1372,19 @@ const float RequirementLookaheadSeconds = 3.95f;
             TrackPoint at = ARS.TrackPoints[askNode];
             float edge = at.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f;
             float limitOutward = Math.Min(edge, currentLaneOffset * outsideSign + ARS.LaneShapeOutwardStepMetres);
-            if (ask * outsideSign > limitOutward) return outsideSign * limitOutward;
+            if (ask * outsideSign > limitOutward)
+            {
+                float clamped = outsideSign * limitOutward;
+                if (Game.GameTime - _outwardClampLogAtMs >= 1000)
+                {
+                    _outwardClampLogAtMs = Game.GameTime;
+                    ARS.Log(ARS.LogImportance.Info, "outward ask clamped " + Name + ": " + ask.ToString("0.00", CultureInfo.InvariantCulture) + " -> "
+                        + clamped.ToString("0.00", CultureInfo.InvariantCulture) + " m (current lane " + currentLaneOffset.ToString("0.00", CultureInfo.InvariantCulture)
+                        + " m, outsideSign " + outsideSign.ToString("0", CultureInfo.InvariantCulture) + ", ask node " + askNode + ", corner " + apex.Node
+                        + ", edge " + edge.ToString("0.00", CultureInfo.InvariantCulture) + " m)");
+                }
+                return clamped;
+            }
             return ask;
         }
 
