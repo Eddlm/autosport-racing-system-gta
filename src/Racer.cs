@@ -348,7 +348,6 @@ namespace ARS
         const float FrontSlipNeutralSteerDeg = 0.5f;
         const float FrontSlipTheoryMinSpeedMps = 3f;
         const float FrontSlipTheoryMinCommandDeg = 0.05f;
-        const float FrontSlipGravity = 9.81f;
         float _steerGrantedCeiling = 0f;
 
         float _projectionOutsideMeters = 0f;
@@ -1820,7 +1819,9 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (speed < FrontSlipTheoryMinSpeedMps || gripGs <= 0.01f || wheelBase <= 0.5f) return s;
 
             s.Readable = true;
-            float available = gripGs * FrontSlipGravity * AllowedSlipShare(fwdSpeed);
+            // Handling.Gravity, not the old flat 9.81: the offroad flag's ×1.2 is a property of the car
+            // and every other law sees it — the theory guard must too, or it caps the wheel early.
+            float available = gripGs * Handling.Gravity * AllowedSlipShare(fwdSpeed);
 
             float commandDeg = Math.Abs(Control.SteerDegrees);
             float innerRadius = commandDeg > FrontSlipTheoryMinCommandDeg
@@ -2811,7 +2812,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (TrackSpeed.SlopeGrip)
             {
                 float slopeAngleDeg = ARS.RadToDeg(GetFollowPointSlopeAngle());
-                slopeGripFactor = ARS.HillGripFactorFromPitchAngle(slopeAngleDeg, this);
+                slopeGripFactor = ARS.HillGripFactorFromPitchAngle(slopeAngleDeg);
                 followTrackSpd *= (float)Math.Sqrt(slopeGripFactor);
             }
 
@@ -3803,8 +3804,8 @@ const float RequirementLookaheadSeconds = 3.95f;
                 float pitchDeg = ARS.RadToDeg((float)Math.Asin(ARS.Clamp(mark.SlopeSineTimes90 / 90f, -1f, 1f)));
                 // Downhill damping, per-mark: a descent's magnitude through the same hill law the route's
                 // LiveRouteDownhill carries — descent = negative slope, so the mark's own gradient decides.
-                float downhill = pitchDeg < 0f ? (float)Math.Sqrt(ARS.HillGripFactorFromPitchAngle(-pitchDeg, this)) : 1f;
-                float slopeFactor = ARS.HillGripFactorFromPitchAngle(pitchDeg, this);
+                float downhill = pitchDeg < 0f ? (float)Math.Sqrt(ARS.HillGripFactorFromPitchAngle(-pitchDeg)) : 1f;
+                float slopeFactor = ARS.HillGripFactorFromPitchAngle(pitchDeg);
                 float wanted = RouteIdealSpeedForRadius(speedPoint.GovernsRadius)
                     * downhill
                     * (float)Math.Sqrt(mark.SurfaceGrip)
@@ -4926,7 +4927,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (steepestDescent > 0f)
             {
                 float pitchDeg = ARS.RadToDeg((float)Math.Asin(ARS.Clamp(steepestDescent, 0f, 1f)));
-                downhill = (float)Math.Sqrt(ARS.HillGripFactorFromPitchAngle(pitchDeg, this));
+                downhill = (float)Math.Sqrt(ARS.HillGripFactorFromPitchAngle(pitchDeg));
             }
 
             nearNode = WrappedNode(carNode + start);
@@ -5070,7 +5071,7 @@ const float RequirementLookaheadSeconds = 3.95f;
 
                 if (!inBrakingRange) continue;
 
-                float arrival = speed + forwardGs * Handling.Gravity * timeToEntrance * RequirementExtrapolationScale;
+                float arrival = speed + forwardGs * 9.8f * timeToEntrance * RequirementExtrapolationScale;
                 float excess = arrival - intended;
 
                 if (!context.RequiresBraking && inBrakingRange && excess > ARS.MphToMps(tight ? TightCornerArmExcessMph : WideCornerArmExcessMph))

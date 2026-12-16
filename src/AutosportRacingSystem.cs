@@ -3252,49 +3252,6 @@ namespace ARS
             return firstAhead > lastAhead || firstAhead <= span;
         }
 
-        public static float GetHillGsLossAtCurrentTrackPoint(Racer r)
-        {
-            if (r == null || !CanWeUse(r.Car) || TrackPoints.Count < 2) return 0f;
-
-            int node = (int)Clamp(r.CurrentTrackPoint.Node, 0, TrackPoints.Count - 1);
-            int forwardOffset = (int)Clamp((int)(Math.Max(r.Car.Velocity.Length(), 5f) * 0.5f), 1, 50);
-            int aheadNode = node + forwardOffset;
-            if (aheadNode >= TrackPoints.Count) aheadNode -= TrackPoints.Count;
-
-            Vector3 from = TrackPoints[node].Position;
-            Vector3 to = TrackPoints[aheadNode].Position;
-
-            float horizontalDistance = Vector2.Distance(new Vector2(from.X, from.Y), new Vector2(to.X, to.Y));
-            if (horizontalDistance <= 0.001f) return 0f;
-
-            float climbAngleRad = (float)Math.Atan2(to.Z - from.Z, horizontalDistance);
-            if (Math.Abs(climbAngleRad) <= 0.0001f) return 0f;
-
-            float gravityScale = r.Handling.Gravity / 9.8f;
-            float lossGs = (float)Math.Abs(Math.Sin(climbAngleRad)) * gravityScale;
-
-            if (float.IsNaN(lossGs) || float.IsInfinity(lossGs)) return 0f;
-            return Clamp(lossGs, 0f, 2f);
-        }
-
-        public static float GetHillGsLossAtCurrentVelocityVector(Racer r)
-        {
-            if (r == null || !CanWeUse(r.Car)) return 0f;
-
-            Vector3 v = r.Car.Velocity;
-            float horizontalSpeed = new Vector2(v.X, v.Y).Length();
-            if (horizontalSpeed <= 0.001f) return 0f;
-
-            float climbAngleRad = (float)Math.Atan2(v.Z, horizontalSpeed);
-            if (Math.Abs(climbAngleRad) <= 0.0001f) return 0f;
-
-            float gravityScale = r.Handling.Gravity / 9.8f;
-            float lossGs = (float)Math.Abs(Math.Sin(climbAngleRad)) * gravityScale;
-
-            if (float.IsNaN(lossGs) || float.IsInfinity(lossGs)) return 0f;
-            return Clamp(lossGs, 0f, 2f);
-        }
-
         public static float GetHillGripMultiplierAtCurrentTrackPoint(Racer r, float factor = 1f)
         {
             if (r == null || !CanWeUse(r.Car) || TrackPoints.Count < 2) return 1f;
@@ -3339,10 +3296,13 @@ namespace ARS
         }
         const float HillGripKPerDegree = 0.693147f / 15f;
         const float HillGripMin = 0.5f;
-        public static float HillGripFactorFromPitchAngle(float pitchDegrees, Racer r)
+        public static float HillGripFactorFromPitchAngle(float pitchDegrees)
         {
-            float gravityRatio = (r != null && r.Handling != null) ? (r.Handling.Gravity / 9.8f) : 1f;
-            float effectiveDeg = Math.Abs(pitchDegrees) * Math.Max(gravityRatio, 0.1f);
+            // The hill grip loss is a ratio: traction and the along-slope pull both scale with whatever g
+            // the car feels, so the pitch alone decides — the offroad flag's bigger g cancels and the
+            // per-racer argument is gone (the gravity ratio here was double-counting the flag, 2.4-4.9
+            // points at 3-8 degrees on top of the grip the flag already gives).
+            float effectiveDeg = Math.Abs(pitchDegrees);
             float factor = (float)Math.Exp(-HillGripKPerDegree * effectiveDeg);
             if (float.IsNaN(factor) || float.IsInfinity(factor)) return 1f;
             factor = Clamp(factor, HillGripMin, 1f);
