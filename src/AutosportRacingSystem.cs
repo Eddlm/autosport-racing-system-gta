@@ -243,7 +243,7 @@ namespace ARS
         public static bool TcsEnabled = true;
         public static bool AbsEnabled = false;
         public static int TcsSlipLimitPct = 100;
-        public static int TcsTaperSpanPct = 50;
+        public static int TcsTaperSpanPct = 200;
 
         public const float LaneDynamicRadius = 400f;
         public const float LanePrepSeconds = 4f;
