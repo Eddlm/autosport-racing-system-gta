@@ -1658,27 +1658,27 @@ const float RequirementLookaheadSeconds = 3.95f;
                     continue;
                 }
 
-                // No room on the wanted side: BOTH walls move to the rival's flank on OUR side of it — the
-                // relative sign (our lane against the rival's lane) says which flank faces us, and the
-                // other side is not ours to care about. A WallSlotWidth slot hugging that flank, drawn
-                // black; ClampLaneToWalls centres the car on it (the body overhangs the slot).
+                // No room on the wanted side: BOTH walls move to the rival's FAR side — the side away from
+                // us (our lane against the rival's lane gives the relative sign). A squeeze is a wall on one
+                // side and a car on the other, so the slot is the corridor between the rival and the road
+                // edge beyond it: our side is left free, the far side is the channel WallSlotWidth wide.
                 _wallSlot = true;
                 float slotHalf = rivalHalf + WallBufferExtraMetres;
                 bool carLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
-                float flank = carLeft ? r.NodeOffset - slotHalf : r.NodeOffset + slotHalf;
+                float flank = carLeft ? r.NodeOffset + slotHalf : r.NodeOffset - slotHalf;
                 if (carLeft)
-                {
-                    targetLeftWall = Math.Max(targetLeftWall, flank - WallSlotWidth);
-                    targetRightWall = Math.Min(targetRightWall, flank);
-                }
-                else
                 {
                     targetLeftWall = Math.Max(targetLeftWall, flank);
                     targetRightWall = Math.Min(targetRightWall, flank + WallSlotWidth);
                 }
+                else
+                {
+                    targetLeftWall = Math.Max(targetLeftWall, flank - WallSlotWidth);
+                    targetRightWall = Math.Min(targetRightWall, flank);
+                }
                 leftConstrained = true;
                 rightConstrained = true;
-                LogRivalWall(r, lo, hi, trackBound, "no room — slot on the rival's " + (carLeft ? "left" : "right") + " flank (our side)");
+                LogRivalWall(r, lo, hi, trackBound, "no room — slot on the rival's far (" + (carLeft ? "right" : "left") + ") flank");
             }
 
             targetLeftWall = Math.Min(targetLeftWall, trackBound);
