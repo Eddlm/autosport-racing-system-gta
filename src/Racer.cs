@@ -3443,26 +3443,26 @@ const float RequirementLookaheadSeconds = 3.95f;
             return false;
         }
 
-        // The election, in three questions, each able to refuse on its own: may the CAR burn (state and timing),
-        // is the ROAD clear (the window; a finish-line spend with a rival alongside is exempt), and is it WORTH
-        // the lap's bottle (a rival to beat or to hold off, a lone run, or that finish spend).
-        bool TryPlayNitrousCard()
+        // The election's check, read-only: the same gates in the same order, the refusal named in `reason`
+        // (null when the car may burn). Nothing here fires the bottle or logs — the panel asks this every frame.
+        bool CanPlayNitrous(out string reason)
         {
-            if (!ARS.NitrousEnabled || Lap <= _nitrousLapUsed) return RefuseNitrous("disabled or bottle already spent (lap " + Lap + ")");
-            if (ARS.RaceStartTime > 0 && Game.GameTime - ARS.RaceStartTime < NitrousArmDelayMs) return RefuseNitrous("arm delay " + (Game.GameTime - ARS.RaceStartTime) + " of " + NitrousArmDelayMs + " ms");
+            reason = null;
+            if (!ARS.NitrousEnabled || Lap <= _nitrousLapUsed) { reason = "disabled or bottle already spent (lap " + Lap + ")"; return false; }
+            if (ARS.RaceStartTime > 0 && Game.GameTime - ARS.RaceStartTime < NitrousArmDelayMs) { reason = "arm delay " + (Game.GameTime - ARS.RaceStartTime) + " of " + NitrousArmDelayMs + " ms"; return false; }
             // The smoothed brake decays geometrically and so never lands on exactly zero: the gate reads
             // "meaningful braking" as more than 1% of pedal, which is far above the decay residue.
-            if (AppliedBrake > NitrousBrakeEpsilon) return RefuseNitrous("car is braking");
+            if (AppliedBrake > NitrousBrakeEpsilon) { reason = "car is braking"; return false; }
             float stabilityCap = AppliedStabilityCap;
-            if (stabilityCap < NitrousStabilityGate) return RefuseNitrous("stability cap " + (stabilityCap * 100f).ToString("0.0") + "% below full");
-            if (SignedMetresBeyondTrackEdge() > 0f) return RefuseNitrous("off track edge");
-            if (Math.Abs(Control.SteerDegrees) >= NitrousMaxSteerDegrees) return RefuseNitrous("steering " + Control.SteerDegrees.ToString("0.0") + " deg, gate " + NitrousMaxSteerDegrees);
+            if (stabilityCap < NitrousStabilityGate) { reason = "stability cap " + (stabilityCap * 100f).ToString("0.0") + "% below full"; return false; }
+            if (SignedMetresBeyondTrackEdge() > 0f) { reason = "off track edge"; return false; }
+            if (Math.Abs(Control.SteerDegrees) >= NitrousMaxSteerDegrees) { reason = "steering " + Control.SteerDegrees.ToString("0.0") + " deg, gate " + NitrousMaxSteerDegrees; return false; }
 
             float nitrousSlide = VehicleData.SlideAngle;
-            if (float.IsNaN(nitrousSlide) || Math.Abs(nitrousSlide) >= NitrousMaxSlideDegrees) return RefuseNitrous("sliding " + nitrousSlide.ToString("0.0") + " deg, gate " + NitrousMaxSlideDegrees);
-            if (Control.Throttle < NitrousMinThrottle) return RefuseNitrous("throttle " + Control.Throttle.ToString("0.00") + " below " + NitrousMinThrottle);
-            if (Function.Call<int>((Hash)CurrentDriveGearHash, Car) <= 1) return RefuseNitrous("gear " + Function.Call<int>((Hash)CurrentDriveGearHash, Car) + " below 2");
-            if (NextApexNode < 0) return RefuseNitrous("no apex node ahead to judge");
+            if (float.IsNaN(nitrousSlide) || Math.Abs(nitrousSlide) >= NitrousMaxSlideDegrees) { reason = "sliding " + nitrousSlide.ToString("0.0") + " deg, gate " + NitrousMaxSlideDegrees; return false; }
+            if (Control.Throttle < NitrousMinThrottle) { reason = "throttle " + Control.Throttle.ToString("0.00") + " below " + NitrousMinThrottle; return false; }
+            if (Function.Call<int>((Hash)CurrentDriveGearHash, Car) <= 1) { reason = "gear " + Function.Call<int>((Hash)CurrentDriveGearHash, Car) + " below 2"; return false; }
+            if (NextApexNode < 0) { reason = "no apex node ahead to judge"; return false; }
 
             // Worth it: near the line, with a rival alongside, the bottle is spent whatever the road holds.
             float speed = Car.Velocity.Length();
@@ -3473,7 +3473,10 @@ const float RequirementLookaheadSeconds = 3.95f;
                 && RemainingRaceDistanceMeters() <= speed * (NitrousDurationMs / 1000f) + NitrousFinishExtraDistance;
             // Road clear: every lattice mark inside the horizon must clear the test speed.
             if (!finishSpender && !NitrousSpeedPointsClear(speed, out float liftDist, out float liftMps))
-                return RefuseNitrous("speedpoint lift: mark " + liftDist.ToString("0") + " m ahead wants " + liftMps.ToString("0") + " mph (car " + ARS.MpsToMph(speed).ToString("0") + ", judged " + ARS.MpsToMph(reference).ToString("0") + " mph)");
+            {
+                reason = "speedpoint lift: mark " + liftDist.ToString("0") + " m ahead wants " + liftMps.ToString("0") + " mph (car " + ARS.MpsToMph(speed).ToString("0") + ", judged " + ARS.MpsToMph(reference).ToString("0") + " mph)";
+                return false;
+            }
 
             // Worth it: a faster rival just ahead to pull along to, or one closing from behind to hold off.
             bool rivalNearbyFaster = false;
@@ -3495,11 +3498,32 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (!rivalNearbyFaster && !rivalBehindIncoming && !lonelyClear && !finishSpender)
             {
                 float apexDist = SignedMetresToNode(NextApexNode);
-                return RefuseNitrous("not worth it: no rival within reach" + (apexDist >= 0f ? ", next apex " + apexDist.ToString("0") + " m" : ""));
+                reason = "not worth it: no rival within reach" + (apexDist >= 0f ? ", next apex " + apexDist.ToString("0") + " m" : "");
+                return false;
             }
+            return true;
+        }
 
+        // The election, in three questions, each able to refuse on its own: may the CAR burn (state and timing),
+        // is the ROAD clear (the lattice; a finish-line spend with a rival alongside is exempt), and is it WORTH
+        // the lap's bottle (a rival to beat or to hold off, a lone run, or that finish spend).
+        bool TryPlayNitrousCard()
+        {
+            if (!CanPlayNitrous(out string reason)) return RefuseNitrous(reason);
             StartNitrous();
             return true;
+        }
+
+        // The panel's read: the bottle is burning, or the check would allow it this frame — the throttle bar
+        // turns nitrous blue on it.
+        public bool NitrousWouldAllow
+        {
+            get
+            {
+                if (Game.GameTime < _nitrousActiveUntil) return true;
+                if (!ARS.CanWeUse(Car)) return false;
+                return CanPlayNitrous(out _);
+            }
         }
         const float FightWindowMinSeconds = 2f;
         const float FightWindowMaxSeconds = 6f;

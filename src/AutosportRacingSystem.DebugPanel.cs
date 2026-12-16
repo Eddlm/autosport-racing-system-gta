@@ -21,6 +21,7 @@ namespace ARS
         // at ±30 mph (13.4112 m/s) in both directions from that centre.
         const float SpeedDeltaFullSpanMps = 13.4112f;
         static readonly Color ThrottleAppliedColour = Color.LimeGreen;
+        static readonly Color NitrousThrottleColour = Color.FromArgb(80, 170, 255);
         static readonly Color ThrottleBoundColour = Color.FromArgb(235, 210, 60);
         static readonly Color BrakeBarColour = Color.Red;
         static readonly Color SpeedMarginColour = Color.Orange;
@@ -54,7 +55,7 @@ namespace ARS
         static void DrawPanelBars(Racer racer, float barWidth, float speed)
         {
             if (racer == null) return;
-            DrawBar(racer.ThrottleSmooth, ThrottleAppliedColour, barWidth, 0);
+            DrawBar(racer.ThrottleSmooth, racer.NitrousWouldAllow ? NitrousThrottleColour : ThrottleAppliedColour, barWidth, 0);
             DrawHangingBar(racer.TcsSmooth, ThrottleBoundColour, barWidth, 0);
             DrawBar(racer.StabSmooth, ThrottleBoundColour, barWidth, 1);
             SpeedTerm followed = racer.ThrottleTerm;
