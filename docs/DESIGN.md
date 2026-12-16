@@ -49,7 +49,7 @@ get there.
    tyre: it has to be above the limiters, and everything above them is bounded.
 
 **The rival walls — an interval, not a side.** Each rival in reach is an occupied interval across the track,
-inflated on each side by its half width, the aggression buffer and `WallBufferExtraMetres` (2 m — the buffer
+inflated on each side by its half width, the aggression buffer and `WallBufferExtraMetres` (the buffer
 is on the rival, so the wall itself keeps the gap, not only the fit test). Free road is the track edge to
 that inflated flank, and the car fits where the piece holds its whole width. The request picks its side by
 the interval (`NodeOffset` against `requestLane`, no deadband). When the wanted side does not fit, both walls
