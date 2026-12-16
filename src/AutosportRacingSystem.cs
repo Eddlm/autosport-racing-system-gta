@@ -2474,8 +2474,8 @@ namespace ARS
                     Racer racer = DebugFocusRacer;
                     int wallCount = ARS.TrackPoints.Count;
                     int wallNode = racer.CurrentTrackPoint.Node % wallCount;
-                    Color leftColor = racer.LeftWallHeld ? Color.Red : Color.DodgerBlue;
-                    Color rightColor = racer.RightWallHeld ? Color.Red : Color.DodgerBlue;
+                    Color leftColor = racer.WallsSlot ? Color.Black : (racer.LeftWallHeld ? Color.Red : Color.DodgerBlue);
+                    Color rightColor = racer.WallsSlot ? Color.Black : (racer.RightWallHeld ? Color.Red : Color.DodgerBlue);
 
                     float lookAheadMeters = racer.Car.Velocity.Length();
                     int endNode = wallNode;

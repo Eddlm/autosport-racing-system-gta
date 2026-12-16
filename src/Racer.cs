@@ -174,6 +174,8 @@ namespace ARS
         bool _rightWallHeld;
         int _activeRivalWallCount = 0;
         bool _avoidWallsInitialized = false;
+        bool _wallSlot;
+        public bool WallsSlot => _wallSlot;
 
         public float AvoidLeftWall => _avoidLeftWall;
         public float AvoidRightWall => _avoidRightWall;
@@ -1358,17 +1360,16 @@ const float RequirementLookaheadSeconds = 3.95f;
             _shapeErrLastNode = -1;
         }
 
-        // The wall flip's evidence: the rival whose interval could not hold the car on the wanted side,
-        // its interval, the side wanted and the side taken (or that neither fits) — rate-limited per case.
+        // The wall slot's evidence: the rival whose interval had no room on the wanted side, its interval and
+        // the side wanted — rate-limited per case.
         int _wallLogAtMs = 0;
         string _wallLogKey = string.Empty;
-        void LogRivalWall(Rival r, float lo, float hi, float trackBound, int want, int went)
+        void LogRivalWall(Rival r, float lo, float hi, float trackBound, string outcome)
         {
-            string key = r.RivalRacer.Name + "|" + want + "|" + went;
+            string key = r.RivalRacer.Name + "|" + outcome;
             if (key == _wallLogKey && Game.GameTime - _wallLogAtMs < 2000) return;
             _wallLogKey = key;
             _wallLogAtMs = Game.GameTime;
-            string outcome = want < 0 ? "boxed, neither side fits" : "wanted " + (want == 1 ? "left" : "right") + ", moved to " + (went == 1 ? "left" : "right");
             ARS.Log(ARS.LogImportance.Info, "rival wall " + Name + ": " + outcome + " — rival " + r.RivalRacer.Name
                 + " lane " + r.NodeOffset.ToString("0.00", CultureInfo.InvariantCulture)
                 + ", interval [" + lo.ToString("0.00", CultureInfo.InvariantCulture) + ", " + hi.ToString("0.00", CultureInfo.InvariantCulture)
@@ -1447,6 +1448,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float AvoidAngleGateDegrees = 20f;
         const float SameSectionMaxGapMeters = 30f;
         const float WallApproachSeconds = 5f;
+        const float WallSlotWidth = 1f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
         const float AvoidHoldBehindMeters = 14f;
@@ -1602,6 +1604,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             float targetRightWall = trackBound;
             bool leftConstrained = false;
             bool rightConstrained = false;
+            _wallSlot = false;
 
             foreach (Rival r in Brain.Rivals)
             {
@@ -1614,47 +1617,58 @@ const float RequirementLookaheadSeconds = 3.95f;
 
                 float aggroBuffer = ARS.Remap(Aggression, 100f, 0f, 0.2f, 1.2f, true);
 
-                float rivalBuffer = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + aggroBuffer;
+                float rivalHalf = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f;
+                float rivalBuffer = rivalHalf + aggroBuffer;
 
                 // The rival is an occupied interval across the track, inflated by the clearance buffer:
                 // [lo, hi]. Free road on each side is the track edge to that flank, and the car fits where
                 // the piece holds its whole width — the buffer has already eaten the margin, so a flush fit
                 // is not a pass. The request picks its side by the interval, never by a deadband: a request
-                // inside the interval takes the side the car is on. If the wanted side cannot hold the car,
-                // the pair of walls moves to the other side of the rival — the side that can.
+                // inside the interval takes the side the car is on.
                 float lo = r.NodeOffset - rivalBuffer;
                 float hi = r.NodeOffset + rivalBuffer;
                 float myWidth = VehicleData.SlidingWidthMetres;
                 bool fitsLeft = lo + trackBound >= myWidth;
                 bool fitsRight = trackBound - hi >= myWidth;
 
-                if (!fitsLeft && !fitsRight)
-                {
-                    targetLeftWall = Math.Max(targetLeftWall, hi);
-                    targetRightWall = Math.Min(targetRightWall, lo);
-                    leftConstrained = true;
-                    rightConstrained = true;
-                    LogRivalWall(r, lo, hi, trackBound, -1, 0);
-                    continue;
-                }
-
                 bool wantLeft;
                 if (requestLane <= lo) wantLeft = true;
                 else if (requestLane >= hi) wantLeft = false;
                 else wantLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
 
-                bool goLeft = wantLeft ? fitsLeft : !fitsRight;
-                if (goLeft != wantLeft) LogRivalWall(r, lo, hi, trackBound, wantLeft ? 1 : 0, goLeft ? 1 : 0);
-                if (goLeft)
+                if (wantLeft ? fitsLeft : fitsRight)
                 {
-                    targetRightWall = Math.Min(targetRightWall, lo);
-                    rightConstrained = true;
+                    if (wantLeft)
+                    {
+                        targetRightWall = Math.Min(targetRightWall, lo);
+                        rightConstrained = true;
+                    }
+                    else
+                    {
+                        targetLeftWall = Math.Max(targetLeftWall, hi);
+                        leftConstrained = true;
+                    }
+                    continue;
+                }
+
+                // No room on the wanted side: BOTH walls move to the other side of the rival — a WallSlotWidth
+                // slot hugging its exact flank (no buffer), drawn black. ClampLaneToWalls centres the car on
+                // the slot; the body overhangs it, so this state trades contact margin for the pass.
+                _wallSlot = true;
+                float flank = wantLeft ? r.NodeOffset + rivalHalf : r.NodeOffset - rivalHalf;
+                if (wantLeft)
+                {
+                    targetLeftWall = Math.Max(targetLeftWall, flank);
+                    targetRightWall = Math.Min(targetRightWall, flank + WallSlotWidth);
                 }
                 else
                 {
-                    targetLeftWall = Math.Max(targetLeftWall, hi);
-                    leftConstrained = true;
+                    targetLeftWall = Math.Max(targetLeftWall, flank - WallSlotWidth);
+                    targetRightWall = Math.Min(targetRightWall, flank);
                 }
+                leftConstrained = true;
+                rightConstrained = true;
+                LogRivalWall(r, lo, hi, trackBound, "wanted " + (wantLeft ? "left" : "right") + ", no room — slot on the rival's " + (wantLeft ? "right" : "left") + " flank");
             }
 
             targetLeftWall = Math.Min(targetLeftWall, trackBound);
