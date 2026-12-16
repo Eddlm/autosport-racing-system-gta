@@ -1370,7 +1370,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             TrackPoint at = ARS.TrackPoints[askNode];
             float edge = at.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f;
             float current = ARS.SignedLaneOffset(Car.Position, at.Position, at.Direction);
-            float limitOutward = Math.Min(edge * outsideSign, current * outsideSign + ARS.LaneShapeOutwardStepMetres);
+            float limitOutward = Math.Min(edge, current * outsideSign + ARS.LaneShapeOutwardStepMetres);
             if (ask * outsideSign > limitOutward) return outsideSign * limitOutward;
             return ask;
         }
@@ -3514,13 +3514,12 @@ const float RequirementLookaheadSeconds = 3.95f;
             return true;
         }
 
-        // The panel's read: the bottle is burning, or the check would allow it this frame — the throttle bar
-        // turns nitrous blue on it.
+        // The panel's read: the nitrous check would allow the bottle this frame — the throttle bar turns
+        // nitrous blue on it, not while burning.
         public bool NitrousWouldAllow
         {
             get
             {
-                if (Game.GameTime < _nitrousActiveUntil) return true;
                 if (!ARS.CanWeUse(Car)) return false;
                 return CanPlayNitrous(out _);
             }
