@@ -1432,7 +1432,6 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float WallApproachSeconds = 5f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
-        const float WallSideDeadbandMeters = 0.3f;
         const float AvoidHoldBehindMeters = 14f;
         const float AvoidHoldLateralMeters = 1.5f;
         const int AvoidHoldTimeoutMs = 8000;
@@ -1600,17 +1599,42 @@ const float RequirementLookaheadSeconds = 3.95f;
 
                 float rivalBuffer = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + aggroBuffer;
 
-                bool rivalOnRight = r.LateralGap > WallSideDeadbandMeters;
+                // The rival is an occupied interval across the track, inflated by the clearance buffer:
+                // [lo, hi]. Free road on each side is the track edge to that flank, and the car fits where
+                // the piece holds its whole width — the buffer has already eaten the margin, so a flush fit
+                // is not a pass. The request picks its side by the interval, never by a deadband: a request
+                // inside the interval takes the side the car is on. If the wanted side cannot hold the car,
+                // the pair of walls moves to the other side of the rival — the side that can.
+                float lo = r.NodeOffset - rivalBuffer;
+                float hi = r.NodeOffset + rivalBuffer;
+                float myWidth = VehicleData.SlidingWidthMetres;
+                bool fitsLeft = lo + trackBound >= myWidth;
+                bool fitsRight = trackBound - hi >= myWidth;
 
-                if (!rivalOnRight)
+                if (!fitsLeft && !fitsRight)
                 {
-                    targetLeftWall = Math.Max(targetLeftWall, r.NodeOffset + rivalBuffer);
+                    targetLeftWall = Math.Max(targetLeftWall, hi);
+                    targetRightWall = Math.Min(targetRightWall, lo);
                     leftConstrained = true;
+                    rightConstrained = true;
+                    continue;
+                }
+
+                bool wantLeft;
+                if (requestLane <= lo) wantLeft = true;
+                else if (requestLane >= hi) wantLeft = false;
+                else wantLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
+
+                bool goLeft = wantLeft ? fitsLeft : !fitsRight;
+                if (goLeft)
+                {
+                    targetRightWall = Math.Min(targetRightWall, lo);
+                    rightConstrained = true;
                 }
                 else
                 {
-                    targetRightWall = Math.Min(targetRightWall, r.NodeOffset - rivalBuffer);
-                    rightConstrained = true;
+                    targetLeftWall = Math.Max(targetLeftWall, hi);
+                    leftConstrained = true;
                 }
             }
 
