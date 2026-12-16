@@ -271,7 +271,7 @@ is exactly what a ramp is for, and nothing else is.
 window forward with itself: the tightest `SweepCurveRadius` between it and the window's far end wins — the lowest
 speed wins, because `RouteIdealSpeedForRadius` is monotone in radius — and that one radius, through the law and the
 surface grip, becomes `followTrackSpd`. With `Route Radius` on, an anchored window ending `RouteRadiusFarEndSeconds`
-ahead is sampled as well and the tighter of the two wins; off — the shipped default — the slid window walks alone, one
+ahead is sampled as well and the tighter of the two wins; off — no longer the shipped default (set on 2026-12-16) — the slid window walks alone, one
 second of road moved along by `Slid Radius Lead`, so 1.0 s sits at the car and 2.0 s looks a second ahead. The span is a second of travel; the end is `v · endSeconds`, so the horizon is in time, not in metres.
 
 **Why no table (build 2119, his call).** The per-section chain that came before it — builds 2087-2118, every 40th

@@ -229,7 +229,7 @@ namespace ARS
         public static bool CornerSpeedLearning = true;
         public static bool CornerSpeedLearnNotify = false;
         public static bool SlideBrakeCap = true;
-        public static float MaxCrestLift = 0.4f;
+        public static float MaxCrestLift = 0.8f;
         public static int TargetUnderPowerPct = 45;
 
         public static float SteerDampingGain = 0.5f;
@@ -258,10 +258,10 @@ namespace ARS
         public static float InsideSign(float cornerAngle) { return LaneInsideSign * Math.Sign(cornerAngle); }
         public const bool AbsoluteLaneEnabled = true;
 
-        public static bool RouteRadiusFar = false;
+        public static bool RouteRadiusFar = true;
         public static float SlidRadiusLeadSeconds = 1f;
 
-        public static float HillGripEffect = 1f;
+        public static float HillGripEffect = 0.5f;
         public static int RubberbandingPct = 0;
         public static RubberbandMode CurrentRubberbandMode = RubberbandMode.Natural;
 
@@ -1109,7 +1109,7 @@ namespace ARS
                 MaxCrestLift = float.Parse(maxCrestLiftItem.Items[args.Index], CultureInfo.InvariantCulture);
                 SaveRacerSetting("MaxCrestLift", maxCrestLiftItem.Items[args.Index]);
             };
-            maxCrestLiftItem.SelectedIndex = Math.Max(0, maxCrestLiftItem.Items.IndexOf(SettingsMenuStore.GetFloat("MaxCrestLift", 0.4f).ToString("0.0", CultureInfo.InvariantCulture)));
+            maxCrestLiftItem.SelectedIndex = Math.Max(0, maxCrestLiftItem.Items.IndexOf(SettingsMenuStore.GetFloat("MaxCrestLift", 0.8f).ToString("0.0", CultureInfo.InvariantCulture)));
             rivalPaceMenu.Add(maxCrestLiftItem);
             HookListTextPicker(maxCrestLiftItem);
 
@@ -3952,7 +3952,7 @@ namespace ARS
                 SettingsMenuStore.Migrate("MaxCrestLift", rounded);
                 MaxCrestLift = SettingsMenuStore.GetFloat("MaxCrestLift", MaxCrestLift);
             }
-            HillGripEffect = SettingsMenuStore.GetInt("HillGripEffect", 100) * 0.01f;
+            HillGripEffect = SettingsMenuStore.GetInt("HillGripEffect", 50) * 0.01f;
             RubberbandingPct = SettingsMenuStore.GetInt("Rubberbanding", 100);
             CurrentRubberbandMode = ParseEnum(SettingsMenuStore.Get("RubberbandMode", CurrentRubberbandMode.ToString()), CurrentRubberbandMode);
 
