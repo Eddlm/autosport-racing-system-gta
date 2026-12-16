@@ -1358,18 +1358,20 @@ const float RequirementLookaheadSeconds = 3.95f;
             _shapeErrLastNode = -1;
         }
 
-        // The trace's ceiling is direction-bound: an ask toward the corner's outside caps at the ask node's
-        // lane edge minus the outer margin, an ask toward the inside passes untouched. Edge and ask are
-        // already measured at the same node by the caller. (BuildLaneField's !apexRoad remap folds shares
-        // into [0,1], so those corners never ask outward at all and cannot misfire this test.)
+        // The trace's ceiling is direction-bound: an ask toward the corner's outside may move no further outward
+        // than LaneShapeOutwardStepMetres from the car's current lane — the outside preparation cannot swerve —
+        // and never past the ask node's lane edge. An ask toward the inside passes untouched. Edge, current lane
+        // and ask are all measured at the same node.
         float ClampOutwardAsk(float ask, int askNode, CornerPoint apex)
         {
             if (apex == null || askNode < 0 || askNode >= ARS.TrackPoints.Count) return ask;
             float outsideSign = -ARS.InsideSign(apex.Angle);
             if (outsideSign == 0f) return ask;
-            float edge = ARS.TrackPoints[askNode].TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f;
-            float limit = Math.Max(edge - ARS.LaneShapeOuterMarginMetres, 0f);
-            if (ask * outsideSign > limit) return outsideSign * limit;
+            TrackPoint at = ARS.TrackPoints[askNode];
+            float edge = at.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f;
+            float current = ARS.SignedLaneOffset(Car.Position, at.Position, at.Direction);
+            float limitOutward = Math.Min(edge * outsideSign, current * outsideSign + ARS.LaneShapeOutwardStepMetres);
+            if (ask * outsideSign > limitOutward) return outsideSign * limitOutward;
             return ask;
         }
 

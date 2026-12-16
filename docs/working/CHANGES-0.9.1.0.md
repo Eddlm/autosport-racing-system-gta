@@ -69,8 +69,8 @@ corner picked up within five seconds of its apex skips the outside preparation; 
 out-in holds the centre instead of drifting to the outer edge.
 - The entry shape is one **constant-curvature arc** — a single circular arc placed geometrically,
 running from the apex back to the outer edge parallel to the road there — replacing the old per-node
-angle chase. An outward ask never goes past the road edge minus a margin; an inward ask keeps its full
-bite.
+angle chase. An outward ask moves no further than 1.5 m outside the car's current lane and never past the road
+edge; an inward ask keeps its full bite.
 - If the car reaches that arc start on the **inside** half of the road, its held speed is cut by 10
 mph for that corner, and the pass is voided for the speed learner so a wrong line is not read as wrong
 speed.
