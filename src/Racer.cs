@@ -1688,8 +1688,8 @@ const float RequirementLookaheadSeconds = 3.95f;
             _rightWallHeld = rightConstrained;
             _wallRoadWide = roadHalfWidthMetres;
 
-            float wallCloseRate = 10f * TickScale;
-            float wallOpenRate = 5f * TickScale;
+            float wallCloseRate = 6f * TickScale;
+            float wallOpenRate = 4f * TickScale;
             float wallSnapMeters = VehicleData.SlidingWidthMetres;
 
             _avoidLeftWall = Math.Min(_avoidLeftWall, trackBound);
