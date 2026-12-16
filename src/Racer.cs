@@ -176,10 +176,10 @@ namespace ARS
         bool _avoidWallsInitialized = false;
         bool _wallSlot;
         public bool WallsSlot => _wallSlot;
-        const float WallCloseRateMps = 6f;
-        const float WallOpenRateMps = 3f;
-        readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallCloseRateMps, WallCloseRateMps);
-        readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallCloseRateMps, WallCloseRateMps);
+        const float WallClosingMps = 6f;    // m/s: the closing cap, and the exponential rate starts equal to it
+        const float WallOpeningMps = 3f;    // m/s: the opening cap, likewise (closing : opening = 2 : 1)
+        readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
+        readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
 
         public float AvoidLeftWall => _avoidLeftWall;
         public float AvoidRightWall => _avoidRightWall;
@@ -1453,7 +1453,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float SameSectionMaxGapMeters = 30f;
         const float WallApproachSeconds = 5f;
         const float WallSlotWidth = 1f;
-        const float WallBufferExtraMetres = 0.5f;
+        const float WallFakeWidthPerSideMetres = 0.5f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
         const float AvoidHoldBehindMeters = 14f;
@@ -1623,36 +1623,36 @@ const float RequirementLookaheadSeconds = 3.95f;
                 if (!overlaps && !approaching) continue;
 
                 float rivalHalf = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f;
-                float rivalBuffer = rivalHalf + WallBufferExtraMetres;
+                float blockedHalf = rivalHalf + WallFakeWidthPerSideMetres;
 
-                // The rival is an occupied interval across the track, inflated by the clearance buffer:
-                // [lo, hi]. The range each side is the free road from the track edge to the rival's raw
-                // flank; the car needs its own width plus the fake width (WallBufferExtraMetres a side —
-                // 2 × 0.5 = 1 m in total). The request picks its side by the interval, never by a deadband:
-                // a request inside the interval takes the side the car is on. The aggression buffer is
-                // gone (removed 2026-12-16, his call): one margin, the fake width, nothing else.
-                float lo = r.NodeOffset - rivalBuffer;
-                float hi = r.NodeOffset + rivalBuffer;
-                float myWidth = VehicleData.SlidingWidthMetres;
-                float need = myWidth + 2f * WallBufferExtraMetres;
-                bool fitsLeft = trackBound - (r.NodeOffset - rivalHalf) >= need;
-                bool fitsRight = trackBound - (r.NodeOffset + rivalHalf) >= need;
+                // The rival is an occupied interval across the track, inflated by its half width and the
+                // fake width: [blockLeft, blockRight]. The room each side is the free road from the track
+                // edge to the rival's raw flank, and the car needs its own width plus the fake width
+                // (WallFakeWidthPerSideMetres a side — 2 × 0.5 = 1 m in total). The request picks its side
+                // by the interval, never by a deadband: a request inside the interval takes the side the car
+                // is on. The aggression buffer is gone (removed 2026-12-16, his call): one margin only.
+                float blockLeft = r.NodeOffset - blockedHalf;
+                float blockRight = r.NodeOffset + blockedHalf;
+                float carWidth = VehicleData.SlidingWidthMetres;
+                float neededRoom = carWidth + 2f * WallFakeWidthPerSideMetres;
+                bool fitsLeft = trackBound - (r.NodeOffset - rivalHalf) >= neededRoom;
+                bool fitsRight = trackBound - (r.NodeOffset + rivalHalf) >= neededRoom;
 
                 bool wantLeft;
-                if (requestLane <= lo) wantLeft = true;
-                else if (requestLane >= hi) wantLeft = false;
+                if (requestLane <= blockLeft) wantLeft = true;
+                else if (requestLane >= blockRight) wantLeft = false;
                 else wantLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
 
                 if (wantLeft ? fitsLeft : fitsRight)
                 {
                     if (wantLeft)
                     {
-                        targetRightWall = Math.Min(targetRightWall, lo);
+                        targetRightWall = Math.Min(targetRightWall, blockLeft);
                         rightConstrained = true;
                     }
                     else
                     {
-                        targetLeftWall = Math.Max(targetLeftWall, hi);
+                        targetLeftWall = Math.Max(targetLeftWall, blockRight);
                         leftConstrained = true;
                     }
                     continue;
@@ -1663,22 +1663,21 @@ const float RequirementLookaheadSeconds = 3.95f;
                 // side and a car on the other, so the slot is the corridor between the rival and the road
                 // edge beyond it: our side is left free, the far side is the channel WallSlotWidth wide.
                 _wallSlot = true;
-                float slotHalf = rivalHalf + WallBufferExtraMetres;
                 bool carLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
-                float flank = carLeft ? r.NodeOffset + slotHalf : r.NodeOffset - slotHalf;
+                float slotFlank = carLeft ? r.NodeOffset + blockedHalf : r.NodeOffset - blockedHalf;
                 if (carLeft)
                 {
-                    targetLeftWall = Math.Max(targetLeftWall, flank);
-                    targetRightWall = Math.Min(targetRightWall, flank + WallSlotWidth);
+                    targetLeftWall = Math.Max(targetLeftWall, slotFlank);
+                    targetRightWall = Math.Min(targetRightWall, slotFlank + WallSlotWidth);
                 }
                 else
                 {
-                    targetLeftWall = Math.Max(targetLeftWall, flank - WallSlotWidth);
-                    targetRightWall = Math.Min(targetRightWall, flank);
+                    targetLeftWall = Math.Max(targetLeftWall, slotFlank - WallSlotWidth);
+                    targetRightWall = Math.Min(targetRightWall, slotFlank);
                 }
                 leftConstrained = true;
                 rightConstrained = true;
-                LogRivalWall(r, lo, hi, trackBound, "no room — slot on the rival's far (" + (carLeft ? "right" : "left") + ") flank");
+                LogRivalWall(r, blockLeft, blockRight, trackBound, "no room — slot on the rival's far (" + (carLeft ? "right" : "left") + ") flank");
             }
 
             targetLeftWall = Math.Min(targetLeftWall, trackBound);
@@ -1705,13 +1704,13 @@ const float RequirementLookaheadSeconds = 3.95f;
             // open rate and cap, the cap replacing the old snap jump — a far gap closes at cap speed.
             _leftWallSmooth.Target = leftTarget;
             bool leftClosing = leftTarget > _leftWallSmooth.Value;
-            _leftWallSmooth.RatePerSecond = leftClosing ? WallCloseRateMps : WallOpenRateMps;
-            _leftWallSmooth.CapPerSecond = leftClosing ? WallCloseRateMps : WallOpenRateMps;
+            _leftWallSmooth.RatePerSecond = leftClosing ? WallClosingMps : WallOpeningMps;
+            _leftWallSmooth.CapPerSecond = leftClosing ? WallClosingMps : WallOpeningMps;
             _leftWallSmooth.Advance(TickScale);
             _rightWallSmooth.Target = rightTarget;
             bool rightClosing = rightTarget < _rightWallSmooth.Value;
-            _rightWallSmooth.RatePerSecond = rightClosing ? WallCloseRateMps : WallOpenRateMps;
-            _rightWallSmooth.CapPerSecond = rightClosing ? WallCloseRateMps : WallOpenRateMps;
+            _rightWallSmooth.RatePerSecond = rightClosing ? WallClosingMps : WallOpeningMps;
+            _rightWallSmooth.CapPerSecond = rightClosing ? WallClosingMps : WallOpeningMps;
             _rightWallSmooth.Advance(TickScale);
             _avoidLeftWall = _leftWallSmooth.Value;
             _avoidRightWall = _rightWallSmooth.Value;
