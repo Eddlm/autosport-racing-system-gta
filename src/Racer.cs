@@ -999,7 +999,7 @@ namespace ARS
                 // The trace's outer ceiling is direction-bound: an ask toward the outside caps at the ask
                 // node's edge minus the outer margin — no swerve on the way out — while an inward ask passes
                 // untouched, so the entry keeps its bite.
-                aim = ClampOutwardAsk(aim, askNode, lineCorner);
+                aim = ClampOutwardAsk(aim, askNode, lineCorner, steerRefOffset);
                 laneRequest = aim;
                 laneReason = LaneReason.CurveLean;
             }
@@ -1359,18 +1359,18 @@ const float RequirementLookaheadSeconds = 3.95f;
         }
 
         // The trace's ceiling is direction-bound: an ask toward the corner's outside may move no further outward
-        // than LaneShapeOutwardStepMetres from the car's current lane — the outside preparation cannot swerve —
-        // and never past the ask node's lane edge. An ask toward the inside passes untouched. Edge, current lane
-        // and ask are all measured at the same node.
-        float ClampOutwardAsk(float ask, int askNode, CornerPoint apex)
+        // than LaneShapeOutwardStepMetres from the car's CURRENT LANE — read at the car's own node
+        // (steerRefOffset), because the ask node sits further round the bend and projecting the car into its
+        // frame adds the road's curvature as a phantom lateral offset, collapsing the cap on bends. The ask
+        // also never passes the ask node's lane edge. An ask toward the inside passes untouched.
+        float ClampOutwardAsk(float ask, int askNode, CornerPoint apex, float currentLaneOffset)
         {
             if (apex == null || askNode < 0 || askNode >= ARS.TrackPoints.Count) return ask;
             float outsideSign = -ARS.InsideSign(apex.Angle);
             if (outsideSign == 0f) return ask;
             TrackPoint at = ARS.TrackPoints[askNode];
             float edge = at.TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f;
-            float current = ARS.SignedLaneOffset(Car.Position, at.Position, at.Direction);
-            float limitOutward = Math.Min(edge, current * outsideSign + ARS.LaneShapeOutwardStepMetres);
+            float limitOutward = Math.Min(edge, currentLaneOffset * outsideSign + ARS.LaneShapeOutwardStepMetres);
             if (ask * outsideSign > limitOutward) return outsideSign * limitOutward;
             return ask;
         }
