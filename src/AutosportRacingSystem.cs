@@ -169,7 +169,7 @@ namespace ARS
         public static bool BrakeLearning = true;
         public static bool BrakeLearningNotify = false;
         public static bool CornerSpeedLearning = true;
-        public static bool CornerSpeedLearnNotify = true;
+        public static bool CornerSpeedLearnNotify = false;
         public static bool SlideBrakeCap = true;
         public static float MaxCrestLift = 0.4f;
         public static int TargetUnderPowerPct = 45;
@@ -209,7 +209,6 @@ namespace ARS
 
         public static bool LaneErrorTelemetry = false;
         public static bool SteerTrace = false;
-        public static bool GsLaneThrottleFloor = true;
 
         public static bool HotkeysEnabled = true;
         public static Keys MenuModifierKey = Keys.LShiftKey;
@@ -1056,14 +1055,6 @@ namespace ARS
             rivalPaceMenu.Add(maxCrestLiftItem);
             HookListTextPicker(maxCrestLiftItem);
 
-            NativeCheckboxItem gsLaneFloorItem = new NativeCheckboxItem("Gs Lane Throttle Floor", "Corner exit aid: while the projected path is inside the road and pointing at the inside, the throttle cannot fall below a floor that runs from full at the inside edge to nothing at the outer one. It never exceeds what TCS, stability and the off-track caps allow.", GsLaneThrottleFloor);
-            gsLaneFloorItem.CheckboxChanged += (sender, args) =>
-            {
-                GsLaneThrottleFloor = gsLaneFloorItem.Checked;
-                SaveRacerSetting("GsLaneThrottleFloor", GsLaneThrottleFloor.ToString());
-            };
-            rivalPaceMenu.Add(gsLaneFloorItem);
-
             NativeCheckboxItem routeRadiusFarItem = new NativeCheckboxItem("Route Radius", "Measure the two-second route radius that sets the general speed reference. Off leaves only the near radius, which is the A/B: the near one alone reacts late on a fast approach.", RouteRadiusFar);
             routeRadiusFarItem.CheckboxChanged += (sender, args) =>
             {
@@ -1424,7 +1415,7 @@ namespace ARS
             };
             developmentMenu.Add(brakeLearnNotifyItem);
 
-            NativeCheckboxItem cornerSpeedNotifyItem = new NativeCheckboxItem("Corner Speed Learn Notify", "Announce every corner-speed verdict: corner, reason, before and after. On by default while the learner is being tuned; it fires once per corner pass.", CornerSpeedLearnNotify);
+            NativeCheckboxItem cornerSpeedNotifyItem = new NativeCheckboxItem("Corner Speed Learn Notify", "Announce every corner-speed verdict: corner, reason, before and after. It fires once per corner pass.", CornerSpeedLearnNotify);
             cornerSpeedNotifyItem.CheckboxChanged += (sender, args) =>
             {
                 CornerSpeedLearnNotify = cornerSpeedNotifyItem.Checked;
@@ -3812,6 +3803,7 @@ namespace ARS
             Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
 
             Log(LogImportance.Info, "Checking the Settings folder ...");
+            SettingsRepair.ResetOutdatedConfigs();
 
             ScriptSettings retiredDevToggles = ScriptSettings.Load(SettingsFolder + @"\Menu-DevSettings.ini");
             string legacyBrakeLearning = retiredDevToggles.GetValue<string>("MENU", "BrakeLearning", null);
@@ -3884,7 +3876,6 @@ namespace ARS
             ARS.LaneErrorTelemetry = DevelopmentMenuStore.GetBool("LaneErrorTelemetry", ARS.LaneErrorTelemetry);
             SteerTrace = DevelopmentMenuStore.GetBool("SteerTrace", SteerTrace);
             SlipFromMemory = DevelopmentMenuStore.GetBool("SlipFromMemory", SlipFromMemory);
-            GsLaneThrottleFloor = SettingsMenuStore.GetBool("GsLaneThrottleFloor", GsLaneThrottleFloor);
             RouteRadiusFar = SettingsMenuStore.GetBool("RouteRadiusFar", RouteRadiusFar);
             SlidRadiusLeadSeconds = SettingsMenuStore.GetFloat("SlidRadiusLeadSeconds", SlidRadiusLeadSeconds);
             TcsEnabled = SettingsMenuStore.GetBool("TcsEnabled", TcsEnabled);
@@ -4144,8 +4135,8 @@ namespace ARS
             return "no limit";
         }
 
-        public static string ThrottleCause(ThrottleReason reason, float delta, float wanted, bool slew, bool floorActive,
-            float floorLevel, SpeedTerm term)
+        public static string ThrottleCause(ThrottleReason reason, float delta, float wanted, bool slew,
+            SpeedTerm term)
         {
             string label;
             if (reason == ThrottleReason.Plan)
@@ -4158,7 +4149,6 @@ namespace ARS
                         + Racer.PedalSpeedScale(delta).ToString("0.0", CultureInfo.InvariantCulture);
             }
             else label = ThrottleReasonName(reason);
-            if (floorActive) label += " +floor " + Math.Round(floorLevel * 100f).ToString(CultureInfo.InvariantCulture) + "%";
             return label;
         }
 

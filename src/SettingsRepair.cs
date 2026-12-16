@@ -89,12 +89,14 @@ namespace ARS
         {
             public readonly string Name;
             public readonly bool Owned;
+            public readonly int Version;
             public readonly List<KeySpec> Specs = new List<KeySpec>();
 
-            public FileSpec(string name, bool owned)
+            public FileSpec(string name, bool owned, int version)
             {
                 Name = name;
                 Owned = owned;
+                Version = version;
             }
 
             public string Path { get { return ARS.SettingsFolder + @"\" + Name; } }
@@ -104,16 +106,24 @@ namespace ARS
 
         static List<FileSpec> Schema { get { return _schema ?? (_schema = BuildSchema()); } }
 
-        static FileSpec Owned(string name)
+        const string ConfigVersionKey = "ConfigVersion";
+        const int RaceConfigVersion = 2;
+        const int SettingsConfigVersion = 2;
+        const int DebugConfigVersion = 2;
+        const int DevelopmentConfigVersion = 2;
+
+        static FileSpec Owned(string name, int version)
         {
-            return new FileSpec(name, true);
+            FileSpec file = new FileSpec(name, true, version);
+            file.Specs.Add(new KeySpec(ConfigVersionKey, version.ToString(CultureInfo.InvariantCulture)));
+            return file;
         }
 
         static List<FileSpec> BuildSchema()
         {
             List<FileSpec> files = new List<FileSpec>();
 
-            FileSpec race = Owned("Menu-Race.ini");
+            FileSpec race = Owned("Menu-Race.ini", RaceConfigVersion);
             race.Specs.Add(new KeySpec("Track", null));
             race.Specs.Add(new KeySpec("Laps", "6", Kind.Number, new[] { "2", "4", "6", "8", "10" }));
             race.Specs.Add(new KeySpec("GridSize", "8", Kind.Number, Array.ConvertAll(ARS.GridSizeChoices, v => v.ToString()), 0f, ARS.GridSizeChoices[ARS.GridSizeChoices.Length - 1]));
@@ -125,7 +135,7 @@ namespace ARS
             race.Specs.Add(new KeySpec("NearbyCars", NearbyCarsMode.Ignore.ToString(), Kind.Text, Enum.GetNames(typeof(NearbyCarsMode))));
             files.Add(race);
 
-            FileSpec settings = Owned("Menu-Settings.ini");
+            FileSpec settings = Owned("Menu-Settings.ini", SettingsConfigVersion);
             settings.Specs.Add(new KeySpec("GridSorting", GridSort.Random.ToString(), Kind.Text, Enum.GetNames(typeof(GridSort))));
             settings.Specs.Add(new KeySpec("VehiclePool", "cars.txt"));
             settings.Specs.Add(new KeySpec("TimeoutSeconds", "30", Kind.Number, new[] { "15", "30", "45", "60" }));
@@ -157,7 +167,6 @@ namespace ARS
             settings.Specs.Add(new KeySpec("PeakSlipToleranceDeg", "0.0", Kind.Number, new[] { "0.0", "0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5", "4.0", "4.5", "5.0", "5.5", "6.0" }));
             settings.Specs.Add(new KeySpec("MaxCrestLift", "0.4", Kind.Number, new[] { "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0" }));
             settings.Specs.Add(new KeySpec("HillGripEffect", "100", Kind.Number, new[] { "0", "25", "50", "75", "100", "150", "200" }));
-            settings.Specs.Add(new KeySpec("GsLaneThrottleFloor", "True", Kind.Bool));
             settings.Specs.Add(new KeySpec("RouteRadiusFar", "False", Kind.Bool));
             settings.Specs.Add(new KeySpec("SlidRadiusLeadSeconds", "1.0", Kind.Number, new[] { "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "2.9", "3.0" }));
             settings.Specs.Add(new KeySpec("Rubberbanding", "100", Kind.Number, new[] { "0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100" }));
@@ -170,15 +179,15 @@ namespace ARS
             settings.Specs.Add(new KeySpec("AiNitroPct", "100", Kind.Number, ARS.AiNitroValues));
             files.Add(settings);
 
-            FileSpec development = Owned("Menu-Development.ini");
+            FileSpec development = Owned("Menu-Development.ini", DevelopmentConfigVersion);
             development.Specs.Add(new KeySpec("BrakeLearningNotify", "False", Kind.Bool));
-            development.Specs.Add(new KeySpec("CornerSpeedLearnNotify", "True", Kind.Bool));
+            development.Specs.Add(new KeySpec("CornerSpeedLearnNotify", "False", Kind.Bool));
             development.Specs.Add(new KeySpec("LaneErrorTelemetry", "False", Kind.Bool));
 development.Specs.Add(new KeySpec("SteerTrace", "False", Kind.Bool));
             development.Specs.Add(new KeySpec("SlipFromMemory", "False", Kind.Bool));
             files.Add(development);
 
-            FileSpec debug = Owned("Menu-Debug.ini");
+            FileSpec debug = Owned("Menu-Debug.ini", DebugConfigVersion);
             foreach (Options option in ARS.DebugToggles.Keys)
                 debug.Specs.Add(new KeySpec(option.ToString(), ARS.DebugToggles[option].ToString(), Kind.Bool));
             files.Add(debug);
@@ -243,6 +252,43 @@ development.Specs.Add(new KeySpec("SteerTrace", "False", Kind.Bool));
                     ARS.Log(ARS.LogImportance.Error, "Settings repair: could not prune " + file.Name + " - " + ex.Message);
                 }
             }
+        }
+
+        public static void ResetOutdatedConfigs()
+        {
+            foreach (FileSpec file in Schema)
+            {
+                if (!file.Owned || !File.Exists(file.Path)) continue;
+                try
+                {
+                    int version = ReadConfigVersion(file.Path);
+                    if (version >= file.Version) continue;
+                    WriteAtomic(file.Path, new List<string> { "[MENU]", ConfigVersionKey + "=" + file.Version.ToString(CultureInfo.InvariantCulture) });
+                    ARS.Log(ARS.LogImportance.Info, "Settings repair: " + file.Name + " was nuked to defaults (config version " + (version < 0 ? "missing" : version.ToString(CultureInfo.InvariantCulture)) + " below " + file.Version + ").");
+                }
+                catch (Exception ex)
+                {
+                    ARS.Log(ARS.LogImportance.Error, "Settings repair: could not check the version of " + file.Name + " - " + ex.Message);
+                }
+            }
+        }
+
+        static int ReadConfigVersion(string path)
+        {
+            string section = null;
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string trimmed = line.Trim();
+                string opened = SectionNameOf(trimmed);
+                if (opened != null) { section = opened; continue; }
+                if (section == null || !string.Equals(section, "MENU", StringComparison.OrdinalIgnoreCase)) continue;
+                int separator = trimmed.IndexOf('=');
+                if (separator <= 0) continue;
+                if (!string.Equals(trimmed.Substring(0, separator).Trim(), ConfigVersionKey, StringComparison.OrdinalIgnoreCase)) continue;
+                int version;
+                return int.TryParse(trimmed.Substring(separator + 1).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out version) ? version : -1;
+            }
+            return -1;
         }
 
         public static void CompleteOwnedKeys(MenuSettings race, MenuSettings settings, MenuSettings debug, MenuSettings development)

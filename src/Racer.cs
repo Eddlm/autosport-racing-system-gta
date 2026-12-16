@@ -21,7 +21,6 @@ namespace ARS
         public static readonly bool OffTrackThrottle = true;
         public static readonly bool CrestGate = true;
         public static readonly bool StabilityCap = true;
-        public static readonly bool GsLaneFloor = true;
         public static readonly bool OverspeedCorrection = true;
         public static readonly bool SlopeGrip = true;
     }
@@ -228,12 +227,12 @@ namespace ARS
         float _thrDelta;
         float _thrTarget;
         float _thrActualMps;
-        float _thrFloor;
         bool _thrSlew;
         bool _brakePlanActive;
         SpeedTerm _thrTerm;
         float _speedCorner;
         float _speedCornerArrival;
+        float _speedCornerRadius = 999f;
         float _speedRoute;
         bool _rampdownWindowBound;   // the 3 s braking cap, not the corner-mode latch, set the offer
         float _routeSpeedOffsetMph;
@@ -250,8 +249,6 @@ namespace ARS
         public float ThrottleDelta { get { return _thrDelta; } }
         public float ThrottleTargetMps { get { return _thrTarget; } }
         public float ThrottleActualMps { get { return _thrActualMps; } }
-        public float ThrottleFloorLevel { get { return _thrFloor; } }
-        public bool ThrottleFloorActive { get { return _gsFloorActiveThisTick; } }
         public bool ThrottleSlewLimited { get { return _thrSlew; } }
         public SpeedTerm ThrottleTerm { get { return _thrTerm; } }
         public int SpeedSourceNode { get { return Brain.CurrentIntention.TermNode; } }
@@ -259,6 +256,8 @@ namespace ARS
         public float SpeedSourceRadius { get { return Brain.CurrentIntention.TermRadius; } }
         public float CornerTermMps { get { return _speedCorner; } }
         public float CornerArrivalMps { get { return _speedCornerArrival; } }
+        public float CornerArrivalRadius { get { return _speedCornerRadius; } }
+        public float CornerCoastRiseMps { get { return _cornerCoastRiseMps; } }
         public float RouteTermMps { get { return _speedRoute; } }
         public bool RampdownWindowBound { get { return _rampdownWindowBound; } }
         float _probeMaxInwardOffsetMetres;
@@ -302,10 +301,6 @@ namespace ARS
 
         int _divebombApexNode = -1;
         int _defendApexNode = -1;
-        const float GsLaneThrottleMaxFloor = 1f;
-        const float GsLaneOutsideFloor = 0f;
-
-        const float GsLaneFloorSpreadMeters = 2f;
         const float ProjectionLiftPerSecond = 2f;
         const float ProjectionMaxLift = 1f + 0.5f;
         const float OffTrackSpeedFloorMph = 0f;
@@ -360,10 +355,6 @@ namespace ARS
         int _projectionWidenSign;
         bool _projectionCutActive = false;
         bool _projectionArmed = false;
-        float _gsLaneFloorShare01;
-
-        float _gsFloorApplied;
-        bool _exitRoomArmed;
         float _projectionLift = 0f;
         float _projectionDropMph = 0f;
         // The projection cut's steer gate. No steer context counts as steering present: a zero written for want of a
@@ -373,8 +364,6 @@ namespace ARS
         bool ProjectionSteerGateOpen => !_steerContextHeld || Math.Abs(Control.SteerDegrees) >= ProjectionSteerGateDegrees;
 
         Color _projectionPathColor = Color.Blue;
-
-        bool _gsFloorActiveThisTick = false;
 
         int _projectionLogAtMs = 0;
         const float BrakeFactorMin = 0.33f;
@@ -492,6 +481,7 @@ namespace ARS
         // and re-enter on consecutive ticks. Refused until that apex is passed.
         int _cornerFallUnderRefusedNode = -1;
         float _cornerModeSpeed = 999f;
+        float _cornerCoastRiseMps;
         int _cornerModeApexPassedAt = -1;
         readonly HashSet<int> _cornerSpeedLocked = new HashSet<int>();
         int _laneAvoidAt;
@@ -826,6 +816,7 @@ namespace ARS
             _cornerModeNode = -1;
             _cornerFallUnderRefusedNode = -1;
             _cornerModeSpeed = 999f;
+            _cornerCoastRiseMps = 0f;
             _cornerModeApexPassedAt = -1;
             _cornerSpeedAuthority = false;
             _routeOffsetSeedMph = ARS.Clamp(ARS.RouteOffsetMph, -RouteSpeedLearnLimitMph, RouteSpeedLearnLimitMph);
@@ -1068,14 +1059,14 @@ namespace ARS
                         + " | brk " + _brkFinal.ToString("0.00") + " wanted " + _brkWanted.ToString("0.00")
                         + " (" + Control.BrakeReason + " cap " + Control.MaxBrake.ToString("0.00") + ")"
                         + " | reason " + ARS.ThrottleCause(Control.ThrottleReason, _thrDelta, _thrWanted,
-                            ThrottleSlewLimited, ThrottleFloorActive, _thrFloor, _thrTerm)
+                            ThrottleSlewLimited, _thrTerm)
                         + " | src " + ARS.SpeedSourceName(this)
                         + " | d " + _thrDelta.ToString("+0.00;-0.00") + " tgt " + _thrTarget.ToString("0.0")
                         + " corner " + (_speedCorner >= 900f ? "-" : _speedCorner.ToString("0.0"))
                         + (_rampdownWindowBound ? " capped" : "")
                         + " route " + (_speedRoute >= 900f ? "-" : _speedRoute.ToString("0.0"))
                         + " now " + _thrActualMps.ToString("0.0") + " (" + _thrTerm + ")"
-                        + " | floor " + _thrFloor.ToString("0.00") + (ThrottleSlewLimited ? " slew" : "")
+                        + (ThrottleSlewLimited ? " | slew" : "")
                         + " | tcs " + Control.MaxThrottleFromTCS.ToString("0.00")
                         + " stab " + Control.MaxThrottleFromStability.ToString("0.00")
                         + " over " + Control.MaxThrottleFromOverspeed.ToString("0.00")
@@ -1777,7 +1768,6 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (!WheelTrimUnderPower) return 1f;
 
             float ramp = ARS.Clamp((Control.Throttle - ExitTrimPedalStart) / (1f - ExitTrimPedalStart), 0f, 1f);
-            ramp *= _exitRoomArmed ? _gsLaneFloorShare01 : 0f;
             if (ramp <= 0f) return 1f;
 
             float baseShare = Math.Max(0.05f, AllowedSlipShare(fwdSpeed));
@@ -2044,52 +2034,11 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float TcsSmoothRate = 6f;
         const float StabSmoothRate = 6f;
 
-        Color ProjectionPathColour(float gsFloor, bool insideRegime)
+        Color ProjectionPathColour()
         {
-            if (insideRegime)
-            {
-                float share = ARS.Clamp(gsFloor / GsLaneThrottleMaxFloor, 0f, 1f);
-                int dim = (int)(255f * (1f - share));
-                return Color.FromArgb(255, dim, 255, dim);
-            }
             if (_projectionCutActive) return Color.Red;
             if (_projectionOutsideMeters > 0f) return Color.Yellow;
             return Color.Blue;
-        }
-
-        const float GsLaneFloorSlipLowShare = 0.5f;
-        const float GsLaneFloorSlipOverShare = 1.5f;
-
-        void UpdateExitRoom()
-        {
-            _exitRoomArmed = false;
-            _gsLaneFloorShare01 = 0f;
-            if (!ARS.GsLaneThrottleFloor && !WheelTrimUnderPower) return;
-
-            if (_projectionOutsideMeters > 0f || _carOutsideMeters > 0f) return;
-            float slipPeakDeg = LateralPeakAtSpeed(ARS.GetForwardSpeed(Car));
-            if (!(slipPeakDeg > 0f)) return;
-            float slipDeg = Math.Abs(VehicleData.SlideAngle);
-            if (slipDeg < GsLaneFloorSlipLowShare * slipPeakDeg || slipDeg > GsLaneFloorSlipOverShare * slipPeakDeg) return;
-
-            Vector3 projected = ProjectAhead(SteerPreviewSeconds);
-            int projectedWindow = (int)(Car.Velocity.Length() * SteerPreviewSeconds) + 10;
-            TrackPoint projectedNode = ARS.FindNearestTrackPoint(projected, CurrentTrackPoint.Node, 0, projectedWindow);
-            float carHalfWidth = VehicleData.ModelDimensions.X * 0.5f;
-            float laneHere = CurrentTrackPoint.LaneLineShare * (CurrentTrackPoint.TrackHalfWidth - carHalfWidth);
-            float laneAhead = projectedNode.LaneLineShare * (projectedNode.TrackHalfWidth - carHalfWidth);
-            float laneVsLane = laneAhead - laneHere;
-
-            float floor01 = ARS.Clamp((laneVsLane + GsLaneFloorSpreadMeters) / (2f * GsLaneFloorSpreadMeters), 0f, 1f);
-            _exitRoomArmed = floor01 > 0f;
-            _gsLaneFloorShare01 = floor01;
-        }
-
-        float GsLaneThrottleFloorValue(out bool insideRegime)
-        {
-            insideRegime = TrackSpeed.GsLaneFloor && ARS.GsLaneThrottleFloor && _exitRoomArmed;
-            if (!insideRegime) return 0f;
-            return GsLaneOutsideFloor + (GsLaneThrottleMaxFloor - GsLaneOutsideFloor) * _gsLaneFloorShare01;
         }
 
         void ConvertSpeedToPedals()
@@ -2124,10 +2073,6 @@ const float RequirementLookaheadSeconds = 3.95f;
             }
             bool countersteering = IsFullCountersteer();
 
-            UpdateExitRoom();
-            float gsFloor = GsLaneThrottleFloorValue(out bool gsInsideRegime);
-            if (countersteering) gsFloor = 0f;
-
             SplitCombinedInput(combinedInput, ref newThrottle, ref newBrake);
             if (countersteering)
             {
@@ -2135,7 +2080,7 @@ const float RequirementLookaheadSeconds = 3.95f;
                 newBrake = Math.Min(newBrake, CountersteerPedalCap);
             }
 
-            newThrottle = ComposeThrottleCap(newThrottle, countersteering, gsFloor);
+            newThrottle = ComposeThrottleCap(newThrottle, countersteering);
             _thrWanted = newThrottle;
 
             newBrake = ComposeBrakeCap(newBrake, countersteering);
@@ -2145,16 +2090,16 @@ const float RequirementLookaheadSeconds = 3.95f;
             Control.Brake += ARS.Clamp(newBrake - Control.Brake, -inputChange, inputChange);
             Control.Throttle += ARS.Clamp(newThrottle - Control.Throttle, -inputChange, inputChange);
 
-            _thrFloor = _gsFloorApplied;
             _thrFinal = Control.Throttle;
             _thrSmooth.Target = _thrFinal;
             _thrSmooth.Advance(TickScale);
             _brkFinal = Control.Brake;
             _brkSmooth.Target = _brkFinal;
             _brkSmooth.Advance(TickScale);
-            _projectionPathColor = ProjectionPathColour(_gsFloorApplied, gsInsideRegime);
+            _projectionPathColor = ProjectionPathColour();
 
             UpdateBrakeRampAnalysis();
+            AccumulateCornerCoastRise();
             UpdateCornerSpeedLearning();
             UpdateRouteSpeedLearning();
 
@@ -2384,6 +2329,33 @@ const float RequirementLookaheadSeconds = 3.95f;
             return -ARS.InsideSign(angle);
         }
 
+        const float CoastRiseMpsPerSecond = 1f;
+        const float CoastRiseMaxPedal = 0.1f;
+        const float CoastRiseMinSteerDegrees = 1f;
+        const bool CoastRiseNeedsInsideProjection = false;
+
+        void AccumulateCornerCoastRise()
+        {
+            if (!_cornerMode || _cornerModeNode < 0) return;
+            if (AppliedThrottle >= CoastRiseMaxPedal || AppliedBrake >= CoastRiseMaxPedal) return;
+            if (Math.Abs(Control.SteerDegrees) <= CoastRiseMinSteerDegrees) return;
+            if (CoastRiseNeedsInsideProjection)
+            {
+                if (!TryGetCornerContext(_cornerModeNode, out CornerContext context) || context.Point == null) return;
+                float insideSign = ARS.InsideSign(context.Point.Angle);
+                if (insideSign == 0f) return;
+                Vector3 projected = ProjectAhead(1f);
+                int projectedWindow = (int)(Car.Velocity.Length() * 1f) + 10;
+                TrackPoint projectedNode = ARS.FindNearestTrackPoint(projected, CurrentTrackPoint.Node, 0, projectedWindow);
+                float offset = ARS.SignedLaneOffset(projected, projectedNode.Position, projectedNode.Direction);
+                if (offset * insideSign <= 0f) return;
+                if (Math.Abs(offset) > projectedNode.TrackHalfWidth) return;
+            }
+            float rise = CoastRiseMpsPerSecond * TickScale;
+            _cornerCoastRiseMps += rise;
+            _cornerModeSpeed += rise;
+        }
+
         void UpdateCornerSpeedLearning()
         {
             if (!ARS.CornerSpeedLearning) return;
@@ -2604,6 +2576,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             _cornerSpeedAuthority = true;
             _cornerModeNode = apexNode;
             _cornerModeSpeed = heldSpeed;
+            _cornerCoastRiseMps = 0f;
             _cornerModeApexPassedAt = -1;
             _cornerModeDistanceNodes = 0;
             _cornerModeLastNode = CurrentTrackPoint.Node;
@@ -2631,6 +2604,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             ARS.Log(ARS.LogImportance.Info, "mode " + Name + ": EXIT to route (" + why + ")");
             _cornerModeNode = -1;
             _cornerModeSpeed = 999f;
+            _cornerCoastRiseMps = 0f;
             _cornerModeApexPassedAt = -1;
             _cornerModeDistanceNodes = 0;
             _cornerModeApexTargetNodes = 0;
@@ -2941,6 +2915,14 @@ const float RequirementLookaheadSeconds = 3.95f;
             _brakePlanActive = _cornerMode || (NextApexNode >= 0 && CornerRequiresBraking(NextApexNode));
             _speedCorner = cornerTerm;
             _speedCornerArrival = cornerArrivalTerm;
+            CornerPoint cornerRadiusSource = cornerSourceNode >= 0 ? ARS.Corners.Find(c => c.Node == cornerSourceNode) : null;
+            float cornerRadius = 999f;
+            if (cornerRadiusSource != null)
+            {
+                cornerRadius = cornerRadiusSource.DetectedRadius;
+                if (cornerRadius <= 0f) cornerRadius = cornerRadiusSource.GetPreciseRadius();
+            }
+            _speedCornerRadius = cornerRadius;
             _speedRoute = routeTerm;
             Brain.CurrentIntention.Speed = _cornerSpeedAuthority ? cornerTerm : routeTerm;
             if (_cornerSpeedAuthority)
@@ -3254,7 +3236,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             return Math.Max(AbsBrakeFloor, 1f - overKnee);
         }
 
-        float ComposeThrottleCap(float baseThrottle, bool countersteering, float floor)
+        float ComposeThrottleCap(float baseThrottle, bool countersteering)
         {
 
             bool kickRaises = _kickPlaying && baseThrottle < KickPedalLevel;
@@ -3270,10 +3252,6 @@ const float RequirementLookaheadSeconds = 3.95f;
             ceiling = Math.Min(ceiling, Control.MaxThrottleFromOffTrack);
             Control.MaxThrottle = ceiling;
 
-            float raised = Math.Min(floor, ceiling);
-            _gsFloorApplied = raised;
-            _gsFloorActiveThisTick = raised > baseThrottle;
-            if (_gsFloorActiveThisTick) baseThrottle = raised;
             Control.ThrottleDemand = baseThrottle;
 
             float binding = baseThrottle;

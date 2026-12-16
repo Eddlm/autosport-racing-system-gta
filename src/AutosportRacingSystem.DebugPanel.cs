@@ -10,12 +10,13 @@ namespace ARS
 {
     public partial class ARS
     {
-        const float DebugPanelLeft = 0.35f;
-        const float DebugPanelRight = 0.65f;
+        const float DebugPanelLeft = 0.3875f;
+        const float DebugPanelRight = 0.6125f;
         const float DebugPanelTop = 0f;
-        const float DebugPanelBottom = 0.3f;
-        const int BarsPerPedal = 3;
-        const float PanelBarGap = 0.004f;
+        const float DebugPanelBottom = 0.225f;
+        const int PedalBars = 2;
+        const int PanelColumns = 5;
+        const float PanelBarGap = 0.003f;
         // APEX/ROUT difference bars: target speed minus current speed, centred on the midline, saturating
         // at ±30 mph (13.4112 m/s) in both directions from that centre.
         const float SpeedDeltaFullSpanMps = 13.4112f;
@@ -25,14 +26,14 @@ namespace ARS
         static readonly Color SpeedMarginColour = Color.Orange;
         static readonly Color FollowedSpeedColour = Color.DodgerBlue;
         static readonly Color PanelLabelColour = Color.White;
-        const float PanelLabelY = 0.272f;
-        const float PanelLabelScale = 0.35f;
-        const float PanelIntendedY = 0.008f;
-        const float PanelIntendedScale = 0.30f;
-        const float PanelRadiusY = 0.032f;
-        const float PanelRadiusScale = 0.26f;
+        const float PanelLabelY = 0.204f;
+        const float PanelLabelScale = 0.2625f;
+        const float PanelIntendedY = 0.006f;
+        const float PanelIntendedScale = 0.225f;
+        const float PanelRadiusY = 0.024f;
+        const float PanelRadiusScale = 0.195f;
         const float SpeedSentinelMps = 998f;
-        static readonly string[] PanelLabels = { "THR", "STB", "FLR", "APEX", "ROUT", "BRAKE" };
+        static readonly string[] PanelLabels = { "THR", "STB", "APEX", "ROUT", "BRAKE" };
 
         public static void DrawScreenRect(float left, float top, float right, float bottom, Color colour)
         {
@@ -44,7 +45,7 @@ namespace ARS
         public static void DrawDebugPanel(Racer racer)
         {
             DrawScreenRect(DebugPanelLeft, DebugPanelTop, DebugPanelRight, DebugPanelBottom, Color.Black);
-            float barWidth = (DebugPanelRight - DebugPanelLeft - (2 * BarsPerPedal - 1) * PanelBarGap) / (2 * BarsPerPedal);
+            float barWidth = (DebugPanelRight - DebugPanelLeft - (PanelColumns - 1) * PanelBarGap) / PanelColumns;
             float speed = racer != null && CanWeUse(racer.Car) ? ARS.GetForwardSpeed(racer.Car) : 0f;
             DrawPanelBars(racer, barWidth, speed);
             DrawPanelLabels(racer, barWidth);
@@ -56,21 +57,20 @@ namespace ARS
             DrawBar(racer.ThrottleSmooth, ThrottleAppliedColour, barWidth, 0);
             DrawHangingBar(racer.TcsSmooth, ThrottleBoundColour, barWidth, 0);
             DrawBar(racer.StabSmooth, ThrottleBoundColour, barWidth, 1);
-            DrawBar(GsLaneThrottleFloor ? racer.ThrottleFloorLevel : 0f, ThrottleBoundColour, barWidth, 2);
             SpeedTerm followed = racer.ThrottleTerm;
             // A fine readable midline across the two speed columns: the zero of "target differs from speed".
-            // Drawn before the bars so a bar covers it where it runs; dim grey, because black on the black
+            // Drawn after the bars so it stays in front of them; dim grey, because black on the black
             // panel is invisible and a bright line would fight the bars it marks.
             float band = DebugPanelBottom - DebugPanelTop;
             float mid = (DebugPanelTop + DebugPanelBottom) * 0.5f;
-            float speedLeft = DebugPanelLeft + BarsPerPedal * (barWidth + PanelBarGap);
-            float speedRight = DebugPanelLeft + (BarsPerPedal + 2) * (barWidth + PanelBarGap) - PanelBarGap;
-            DrawScreenRect(speedLeft, mid - band * 0.015f, speedRight, mid + band * 0.015f, Color.FromArgb(60, 60, 60));
+            float speedLeft = DebugPanelLeft + PedalBars * (barWidth + PanelBarGap);
+            float speedRight = DebugPanelLeft + (PedalBars + 2) * (barWidth + PanelBarGap) - PanelBarGap;
             // No corner in range: cornerArrival sits at its 998 sentinel, and a delta against it pins the
             // bar to "wants much more" — the honest draw is no bar at all until a corner plan exists.
-            if (racer.CornerArrivalMps < 998f) DrawDeltaBar(racer.CornerArrivalMps - speed, followed == SpeedTerm.Corner ? FollowedSpeedColour : SpeedMarginColour, barWidth, BarsPerPedal);
-            DrawDeltaBar(racer.RouteTermMps - speed, followed == SpeedTerm.Route ? FollowedSpeedColour : SpeedMarginColour, barWidth, BarsPerPedal + 1);
-            DrawBar(racer.BrakeSmooth, BrakeBarColour, barWidth, BarsPerPedal + 2);
+            if (racer.CornerArrivalMps < 998f) DrawDeltaBar(racer.CornerArrivalMps - speed, followed == SpeedTerm.Corner ? FollowedSpeedColour : SpeedMarginColour, barWidth, PedalBars);
+            DrawDeltaBar(racer.RouteTermMps - speed, followed == SpeedTerm.Route ? FollowedSpeedColour : SpeedMarginColour, barWidth, PedalBars + 1);
+            DrawBar(racer.BrakeSmooth, BrakeBarColour, barWidth, PedalBars + 2);
+            DrawScreenRect(speedLeft, mid - band * 0.008f, speedRight, mid + band * 0.008f, Color.FromArgb(60, 60, 60));
         }
 
         static void DrawBar(float input, Color colour, float barWidth, int bar)
@@ -103,17 +103,18 @@ namespace ARS
             SpeedTerm followed = racer != null ? racer.ThrottleTerm : SpeedTerm.None;
             for (int i = 0; i < PanelLabels.Length; i++)
             {
-                bool followedHere = i == BarsPerPedal && followed == SpeedTerm.Corner
-                    || i == BarsPerPedal + 1 && followed == SpeedTerm.Route;
+                bool followedHere = i == PedalBars && followed == SpeedTerm.Corner
+                    || i == PedalBars + 1 && followed == SpeedTerm.Route;
                 Color colour = followedHere ? FollowedSpeedColour : PanelLabelColour;
                 float centreX = DebugPanelLeft + i * (barWidth + PanelBarGap) + barWidth * 0.5f;
                 DrawText(new Vector2(centreX, PanelLabelY), PanelLabels[i], colour, DrawTextFont.Standard, DrawTextAlign.Center, PanelLabelScale);
-                if (racer == null || i != BarsPerPedal && i != BarsPerPedal + 1) continue;
-                float intended = i == BarsPerPedal ? racer.CornerArrivalMps : racer.RouteTermMps;
-                string intendedMph = intended >= SpeedSentinelMps ? "-" : ARS.MpsToMph(intended).ToString("0", CultureInfo.InvariantCulture);
+                if (racer == null || i != PedalBars && i != PedalBars + 1) continue;
+                bool cornerColumn = i == PedalBars;
+                float intended = cornerColumn ? racer.CornerArrivalMps : racer.RouteTermMps;
+                string intendedMph = intended >= SpeedSentinelMps ? "-" : ARS.MpsToMph(intended).ToString("0", CultureInfo.InvariantCulture) + " MPH";
                 DrawText(new Vector2(centreX, PanelIntendedY), intendedMph, colour, DrawTextFont.Standard, DrawTextAlign.Center, PanelIntendedScale);
-                if (i != BarsPerPedal + 1) continue;
-                string radiusText = Math.Round(racer.LiveRouteRadius).ToString("0", CultureInfo.InvariantCulture) + "m";
+                float radius = cornerColumn ? racer.CornerArrivalRadius : racer.LiveRouteRadius;
+                string radiusText = radius >= SpeedSentinelMps || radius <= 0f ? "-" : Math.Round(radius).ToString("0", CultureInfo.InvariantCulture) + "r";
                 DrawText(new Vector2(centreX, PanelRadiusY), radiusText, colour, DrawTextFont.Standard, DrawTextAlign.Center, PanelRadiusScale);
             }
         }

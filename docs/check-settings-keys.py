@@ -68,7 +68,7 @@ def parse_specs():
     dynamic_decls = {}
     current = None
     for line in text.splitlines():
-        opened = re.search(r"FileSpec\s+(\w+)\s*=\s*Owned\(\"([^\"]+)\"\)", line)
+        opened = re.search(r"FileSpec\s+(\w+)\s*=\s*Owned\(\"([^\"]+)\"[^)]*\)", line)
         if opened:
             current = opened.group(2)
             per_file.setdefault(current, [])
