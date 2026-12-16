@@ -380,6 +380,9 @@ namespace ARS
         // A big miss moves the dial one notch at a time: without the cap, a deep overshoot swings the factor half a
         // notch at once and the next pass overcorrects. Binding begins at delta > 3.5 or < -1.5 m/s.
         const float BrakeFactorStepLimit = 0.25f;
+        // A car arriving under the aim rises the factor by this flat step whatever the size of the overslow: the
+        // rise only reopens a brake point that was too early, while the fall stays proportional to the miss.
+        const float BrakeFactorRiseStep = 0.1f;
         public const float BrakeRampIdealDeltaMps = 1f;
         const float BrakeGraceBandMps = 0.05f;
         const float BrakeRampErrorDivisor = 10f;
@@ -2263,9 +2266,11 @@ const float RequirementLookaheadSeconds = 3.95f;
             float delta = ARS.GetForwardSpeed(Car) - targetSpeed;
             CornerContext context = CornerContextForWrite(apex);
             float before = context.BrakeFactor;
-            float rawStep = Math.Abs(delta - BrakeRampIdealDeltaMps) <= BrakeGraceBandMps
-                ? 0f
-                : (BrakeRampIdealDeltaMps - delta) / BrakeRampErrorDivisor;
+            float rawStep = 0f;
+            if (delta > BrakeRampIdealDeltaMps + BrakeGraceBandMps)
+                rawStep = (BrakeRampIdealDeltaMps - delta) / BrakeRampErrorDivisor;
+            else if (delta < BrakeRampIdealDeltaMps - BrakeGraceBandMps)
+                rawStep = BrakeFactorRiseStep;
             float step = ARS.Clamp(rawStep, -BrakeFactorStepLimit, BrakeFactorStepLimit);
             string stepText = step != rawStep ? " · step capped" : string.Empty;
             float after = ARS.Clamp(before + step,

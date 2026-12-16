@@ -36,7 +36,7 @@ The difference shows in the preparation. On a tight corner a rival takes the lon
 
 ## And they learn it
 
-A map can tell a car where the corner is, but not how hard this car will brake for it. ARS gives each braking corner one learned factor: the car aims to cross the fixed ramp-end node 1 m/s over the corner’s commanded speed, and each pass moves that corner’s factor by a tenth of the miss, up to a quarter of a notch per pass, clamped to 0.33–1.30 — a pass arriving within 0.05 m/s of the aim holds. Too hot and it brakes earlier next pass; too gentle and it accepts a later, harder brake point.
+A map can tell a car where the corner is, but not how hard this car will brake for it. ARS gives each braking corner one learned factor: the car aims to cross the fixed ramp-end node 1 m/s over the corner’s commanded speed, and each pass moves that corner’s factor, clamped to 0.33–1.30 — a pass arriving within 0.05 m/s of the aim holds. Too hot and it brakes earlier next pass, by a tenth of the miss, up to a quarter of a notch; too gentle and it accepts a later, harder brake point, rising a flat tenth per pass.
 
 The correction is per corner, not per race — one corner can learn a deeper or shallower stop without changing the rest — and it never applies to corners the plan did not ask to brake. Turn Brake Ramp Analysis off and the factors stop moving where they are; they are not reset.
 
