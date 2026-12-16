@@ -167,13 +167,13 @@ namespace ARS
             return ARS.Clamp(speedMps * SteerPreviewSeconds, SteerLookaheadMinNodes, SteerLookaheadMaxNodes);
         }
 
-        float _avoidLeftWall = 0f;
-        float _avoidRightWall = 0f;
+        float _rivalLeftWall = 0f;
+        float _rivalRightWall = 0f;
         float _wallRoadWide = 0f;
         bool _leftWallHeld;
         bool _rightWallHeld;
         int _activeRivalWallCount = 0;
-        bool _avoidWallsInitialized = false;
+        bool _rivalWallsInitialized = false;
         bool _wallSlot;
         public bool WallsSlot => _wallSlot;
         const float WallClosingMps = 6f;    // m/s: the closing cap, and the exponential rate starts equal to it
@@ -181,8 +181,8 @@ namespace ARS
         readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
         readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
 
-        public float AvoidLeftWall => _avoidLeftWall;
-        public float AvoidRightWall => _avoidRightWall;
+        public float RivalLeftWall => _rivalLeftWall;
+        public float RivalRightWall => _rivalRightWall;
         public float WallRoadWide => _wallRoadWide;
         public bool LeftWallHeld => _leftWallHeld;
         public bool RightWallHeld => _rightWallHeld;
@@ -1577,13 +1577,13 @@ const float RequirementLookaheadSeconds = 3.95f;
             return true;
         }
 
-        float ClampLaneToWalls(float lane, float roadHalfWidthMetres, bool leftConstrained, bool rightConstrained)
+        float ClampLaneToWalls(float lane, float roadHalfWidthMetres, bool leftHeld, bool rightHeld)
         {
 
             float carHalfWidth = VehicleData.SlidingWidthMetres * 0.5f;
             float trackBound = roadHalfWidthMetres;
-            float clampLeft = leftConstrained ? Math.Max(_avoidLeftWall + carHalfWidth, -trackBound) : Math.Max(_avoidLeftWall, -trackBound);
-            float clampRight = rightConstrained ? Math.Min(_avoidRightWall - carHalfWidth, trackBound) : Math.Min(_avoidRightWall, trackBound);
+            float clampLeft = leftHeld ? Math.Max(_rivalLeftWall + carHalfWidth, -trackBound) : Math.Max(_rivalLeftWall, -trackBound);
+            float clampRight = rightHeld ? Math.Min(_rivalRightWall - carHalfWidth, trackBound) : Math.Min(_rivalRightWall, trackBound);
             if (clampLeft > clampRight)
             {
 
@@ -1598,19 +1598,19 @@ const float RequirementLookaheadSeconds = 3.95f;
 
             float trackBound = roadHalfWidthMetres;
 
-            if (!_avoidWallsInitialized)
+            if (!_rivalWallsInitialized)
             {
-                _avoidLeftWall = -trackBound;
-                _avoidRightWall = trackBound;
-                _leftWallSmooth.Value = _avoidLeftWall;
-                _rightWallSmooth.Value = _avoidRightWall;
-                _avoidWallsInitialized = true;
+                _rivalLeftWall = -trackBound;
+                _rivalRightWall = trackBound;
+                _leftWallSmooth.Value = _rivalLeftWall;
+                _rightWallSmooth.Value = _rivalRightWall;
+                _rivalWallsInitialized = true;
             }
 
             float targetLeftWall = -trackBound;
             float targetRightWall = trackBound;
-            bool leftConstrained = false;
-            bool rightConstrained = false;
+            bool leftHeld = false;
+            bool rightHeld = false;
             _wallSlot = false;
 
             foreach (Rival r in Brain.Rivals)
@@ -1648,12 +1648,12 @@ const float RequirementLookaheadSeconds = 3.95f;
                     if (wantLeft)
                     {
                         targetRightWall = Math.Min(targetRightWall, blockLeft);
-                        rightConstrained = true;
+                        rightHeld = true;
                     }
                     else
                     {
                         targetLeftWall = Math.Max(targetLeftWall, blockRight);
-                        leftConstrained = true;
+                        leftHeld = true;
                     }
                     continue;
                 }
@@ -1675,8 +1675,8 @@ const float RequirementLookaheadSeconds = 3.95f;
                     targetLeftWall = Math.Max(targetLeftWall, slotFlank - WallSlotWidth);
                     targetRightWall = Math.Min(targetRightWall, slotFlank);
                 }
-                leftConstrained = true;
-                rightConstrained = true;
+                leftHeld = true;
+                rightHeld = true;
                 LogRivalWall(r, blockLeft, blockRight, trackBound, "no room — slot on the rival's far (" + (carLeft ? "right" : "left") + ") flank");
             }
 
@@ -1691,14 +1691,14 @@ const float RequirementLookaheadSeconds = 3.95f;
                 targetRightWall = mid + corridorHalf;
             }
 
-            _leftWallHeld = leftConstrained;
-            _rightWallHeld = rightConstrained;
+            _leftWallHeld = leftHeld;
+            _rightWallHeld = rightHeld;
             _wallRoadWide = roadHalfWidthMetres;
 
-            _avoidLeftWall = Math.Min(_avoidLeftWall, trackBound);
-            _avoidRightWall = Math.Max(_avoidRightWall, -trackBound);
-            float leftTarget = leftConstrained ? targetLeftWall : -trackBound;
-            float rightTarget = rightConstrained ? targetRightWall : trackBound;
+            _rivalLeftWall = Math.Min(_rivalLeftWall, trackBound);
+            _rivalRightWall = Math.Max(_rivalRightWall, -trackBound);
+            float leftTarget = leftHeld ? targetLeftWall : -trackBound;
+            float rightTarget = rightHeld ? targetRightWall : trackBound;
 
             // Each bound is a SmoothFloat like the pedals: closing uses the close rate and cap, opening the
             // open rate and cap, the cap replacing the old snap jump — a far gap closes at cap speed.
@@ -1712,11 +1712,11 @@ const float RequirementLookaheadSeconds = 3.95f;
             _rightWallSmooth.RatePerSecond = rightClosing ? WallClosingMps : WallOpeningMps;
             _rightWallSmooth.CapPerSecond = rightClosing ? WallClosingMps : WallOpeningMps;
             _rightWallSmooth.Advance(TickScale);
-            _avoidLeftWall = _leftWallSmooth.Value;
-            _avoidRightWall = _rightWallSmooth.Value;
-            _activeRivalWallCount = (_avoidLeftWall > -trackBound ? 1 : 0) + (_avoidRightWall < trackBound ? 1 : 0);
+            _rivalLeftWall = _leftWallSmooth.Value;
+            _rivalRightWall = _rightWallSmooth.Value;
+            _activeRivalWallCount = (_rivalLeftWall > -trackBound ? 1 : 0) + (_rivalRightWall < trackBound ? 1 : 0);
 
-            return ClampLaneToWalls(requestLane, roadHalfWidthMetres, leftConstrained, rightConstrained);
+            return ClampLaneToWalls(requestLane, roadHalfWidthMetres, leftHeld, rightHeld);
         }
         const float SlidingFraction = 0.3f;
 

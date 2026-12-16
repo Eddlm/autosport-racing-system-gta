@@ -2498,12 +2498,12 @@ namespace ARS
                     Vector3 endRight = Vector3.Cross(ARS.TrackPoints[endNode].Direction, Vector3.WorldUp).Normalized;
                     Vector3 lift = new Vector3(0, 0, LaneHeightWalls);
 
-                    DrawLine(startPos + startRight * racer.AvoidLeftWall + lift, endPos + endRight * racer.AvoidLeftWall + lift, leftColor);
-                    DrawLine(startPos + startRight * racer.AvoidRightWall + lift, endPos + endRight * racer.AvoidRightWall + lift, rightColor);
+                    DrawLine(startPos + startRight * racer.RivalLeftWall + lift, endPos + endRight * racer.RivalLeftWall + lift, leftColor);
+                    DrawLine(startPos + startRight * racer.RivalRightWall + lift, endPos + endRight * racer.RivalRightWall + lift, rightColor);
 
                     Vector3 carPos = racer.Car.Position + lift;
-                    DrawLine(carPos, endPos + endRight * racer.AvoidLeftWall + lift, leftColor);
-                    DrawLine(carPos, endPos + endRight * racer.AvoidRightWall + lift, rightColor);
+                    DrawLine(carPos, endPos + endRight * racer.RivalLeftWall + lift, leftColor);
+                    DrawLine(carPos, endPos + endRight * racer.RivalRightWall + lift, rightColor);
                 }
 
                 if (NitrousEnabled && PlayerRacer != null
