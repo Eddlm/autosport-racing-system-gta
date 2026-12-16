@@ -378,14 +378,14 @@ namespace ARS
         const float BrakeBufferMinNodes = 1f;
         const float BrakeBufferMaxNodes = 30f;
         // A big miss moves the dial one notch at a time: without the cap, a deep overshoot swings the factor half a
-        // notch at once and the next pass overcorrects. Binding begins at delta > 3.5 or < -1.5 m/s.
+        // notch at once and the next pass overcorrects. Binding begins at delta > 6 or < -4 m/s.
         const float BrakeFactorStepLimit = 0.25f;
         // A car arriving under the aim rises the factor by this flat step whatever the size of the overslow: the
         // rise only reopens a brake point that was too early, while the fall stays proportional to the miss.
         const float BrakeFactorRiseStep = 0.1f;
         public const float BrakeRampIdealDeltaMps = 1f;
         const float BrakeGraceBandMps = 0.05f;
-        const float BrakeRampErrorDivisor = 10f;
+        const float BrakeRampErrorDivisor = 20f;
         const float CornerTightRadiusMetres = 50f;
         const float RequirementExtrapolationScale = 0.9f;
         const float TightCornerArmExcessMph = 10f;
