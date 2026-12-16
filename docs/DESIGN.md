@@ -758,7 +758,9 @@ the side is read from the corner doing the judging, never from the curvature und
 flips it between the apex and the sample. One pass may only move it so far — a step limit, not the stored
 clamp — because a wide track hands a single pass enough clearance to swing the corner by a dozen metres a second
 at once. Two things void what a pass measured, with one exception behind them: a hit, read as a three-g step in the horizontal acceleration inside
-one sample, voids the whole pass for four quiet seconds after it and leaves the corner to the next one; a slide past twenty degrees voids only the
+one sample, voids the whole pass for four quiet seconds after it and leaves the corner to the next one — except on
+motorcycles and bicycles, where a hit does not void the verdict (his ruling, 2026-12-16): two-wheelers drop and scrape
+on physics this law was not written for; a slide past twenty degrees voids only the
 deduction, because a wide line under a spin says nothing about where the corner's limit is; and a hit that landed
 off the road is the corner being too fast rather than bad data, so it pays the step limit instead of being
 discarded.

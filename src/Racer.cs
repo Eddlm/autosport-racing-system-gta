@@ -2479,7 +2479,10 @@ const float RequirementLookaheadSeconds = 3.95f;
                 return;
             }
 
-            if (MsSinceContact() < CornerSpeedLearnQuietContactMs)
+            // A bike's contact is not a car's: two-wheelers drop, scrape and get back up on physics the
+            // corner-speed law was not written for, so a hit does not void their verdict (his ruling, 2026-12-16).
+            bool twoWheeler = Car.Model.IsBike || Car.Model.IsBicycle;
+            if (!twoWheeler && MsSinceContact() < CornerSpeedLearnQuietContactMs)
             {
                 AnnounceCornerSpeedAdjustment(CornerId(apexNode) + " · voided, contact " + MsSinceContact() + " ms ago",
                     "hit - no change");
