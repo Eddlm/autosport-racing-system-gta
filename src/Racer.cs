@@ -1449,6 +1449,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float SameSectionMaxGapMeters = 30f;
         const float WallApproachSeconds = 5f;
         const float WallSlotWidth = 1f;
+        const float WallBufferExtraMetres = 2f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
         const float AvoidHoldBehindMeters = 14f;
@@ -1618,7 +1619,7 @@ const float RequirementLookaheadSeconds = 3.95f;
                 float aggroBuffer = ARS.Remap(Aggression, 100f, 0f, 0.2f, 1.2f, true);
 
                 float rivalHalf = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f;
-                float rivalBuffer = rivalHalf + aggroBuffer;
+                float rivalBuffer = rivalHalf + aggroBuffer + WallBufferExtraMetres;
 
                 // The rival is an occupied interval across the track, inflated by the clearance buffer:
                 // [lo, hi]. Free road on each side is the track edge to that flank, and the car fits where
@@ -1655,7 +1656,8 @@ const float RequirementLookaheadSeconds = 3.95f;
                 // slot hugging its exact flank (no buffer), drawn black. ClampLaneToWalls centres the car on
                 // the slot; the body overhangs it, so this state trades contact margin for the pass.
                 _wallSlot = true;
-                float flank = wantLeft ? r.NodeOffset + rivalHalf : r.NodeOffset - rivalHalf;
+                float slotHalf = rivalHalf + WallBufferExtraMetres;
+                float flank = wantLeft ? r.NodeOffset + slotHalf : r.NodeOffset - slotHalf;
                 if (wantLeft)
                 {
                     targetLeftWall = Math.Max(targetLeftWall, flank);
