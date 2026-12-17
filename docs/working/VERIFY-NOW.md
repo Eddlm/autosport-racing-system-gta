@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2425** (`e9d3ac2f688653a7`; walls threat model + overlap pin, see BE — was b9dd3f99888f72e0 at 2402). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2426** (`11a47abd8bf10e5c`; uniform side-margin gate on the walls threat band, see BE — was e9d3ac2f688653a7 at 2425). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -10,7 +10,7 @@ stays in `docs/audit/410-hunt-2026-10-30.md`.
 
 ---
 
-## BE · 2026-12-17 (2403–2425) — walls by threat: time to bumper, per-side top three, overlap pins the wall
+## BE · 2026-12-17 (2403–2426) — walls by threat: time to bumper, per-side top three, overlap pins the wall
 
 Direct avoidance (2403) is gated to overlapping cars only (`IsOverlappingMe`: body overlap along our own forward,
 2 m height gate), its summed angle halved (`ContactPushAngleShare`) and capped by the lateral-to-route steer cap
@@ -18,8 +18,9 @@ Direct avoidance (2403) is gated to overlapping cars only (`IsOverlappingMe`: bo
 interval/`fits` four-leaf tree went, and each rival in the heading frame asks for one wall with a **threat** =
 seconds until our nose reaches his bumper (`along / closing`, 0 when touching, culled past
 `ThreatTimeMaxSeconds`). Each side keeps its own top `ThreatTopCount` (nearest flank breaks a tie); the fastest
-takes that wall. The band: ahead within `ThreatSideMarginMeters`, overlapping at any lateral clearance,
-tailgating within `ThreatBehindMeters` of our tail. An overlapping or tailgating rival always asks for the wall
+takes that wall. The band (uniform side gate since 2426): flank clearance within `ThreatSideMarginMeters` — ahead,
+alongside or behind, overlap included since overlap has a negative gap — and not more than `ThreatBehindMeters`
+behind our tail. An overlapping or tailgating rival always asks for the wall
 on the car's own side, whatever the request (the `overlapperInTheWay` clause, landed 2424). Consequences kept:
 squeeze → slot on the far flank, crossed targets → `WallSlotWidth` corridor at their midpoint. Smoothing:
 `WallClosingMps` 36 / `WallOpeningMps` 9, no speed cap. Dead wall surface (pusher/held/slot fields and their
@@ -28,6 +29,9 @@ readers) deleted; the debug view draws both walls always in red as car-length li
 Pass condition: a car beside us pins that wall on our side of him whatever the lane request asks (it used to
 push through him when the request was beyond his range); two cars alongside at the same speed with a gap of
 more than one bumper hold no wall until one closes; a car within 3 m behind ranks as an overlap.
+✅ Verified in game on 2425 (Edd, 2026-12-17): «the simplest logic ever worked well. The walls stretch out as much
+as possible — while overlapping, they stay near the offender and thus our car is always ready. Cars stay off each
+other and form compact but organised groups. That feature works well.»
 
 ## BD · 2026-12-17 (2392–2402) — the rival walls rewritten: one wall per rival, fixes after the fold
 

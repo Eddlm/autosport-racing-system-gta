@@ -54,8 +54,9 @@ on each side by half his sliding width plus `Buffer` — and the room on a side 
 that padded flank; the car fits where the room holds `myCarWidth + Buffer`. Whether a rival is a threat is read
 in the car's own heading frame (`RivalInThreatBand`): dot products against the horizontal forward and right
 vectors, the model lengths and widths, and a height gate so a car on a bridge counts nothing. He is in the band
-when ahead of our nose within `ThreatSideMarginMeters` of flank clearance, when his body overlaps ours along the
-heading at any lateral clearance, or when he tailgates within `ThreatBehindMeters` of our tail. His **threat**
+when his flank clearance is within `ThreatSideMarginMeters` — the gate is uniform, ahead, alongside or behind;
+a body that overlaps ours always clears it, because overlap means a negative gap — and he is not more than
+`ThreatBehindMeters` behind our tail. His **threat**
 is the seconds until our nose reaches his bumper at the current closing speed (`along / closing`), zero when
 his body already reaches our nose, culled past `ThreatTimeMaxSeconds` or when not closing. Each side keeps its
 own top `ThreatTopCount` by time — nearest flank breaks a tie — and the fastest takes that wall. `wantLeft`

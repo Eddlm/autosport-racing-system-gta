@@ -1512,8 +1512,8 @@ namespace ARS
             float tailGap = -centreAhead - halfLengthSum;
             if (tailGap > ThreatBehindMeters) return false;
             float gap = Math.Abs(Vector3.Dot(delta, right)) - halfWidthSum;
-            /* A body overlapping ours is always in the band; ahead of the nose only within the side margin */
-            if (centreAhead > halfLengthSum && gap >= ThreatSideMarginMeters) return false;
+            /* Overlap always passes; anything with flank air past the margin is out, ahead or behind */
+            if (gap >= ThreatSideMarginMeters) return false;
             forward = dir;
             along = centreAhead - halfLengthSum;
             sideGap = gap;
