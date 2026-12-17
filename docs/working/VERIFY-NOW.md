@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2278** (`07eb4b3d11f107ce`; projection guard gains the 2° steer gate — was 0ef89686c68797c7 at 2277). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2402** (`b9dd3f99888f72e0`; rival walls rewritten, see BD — was 07eb4b3d11f107ce at 2278). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -9,6 +9,24 @@ Everything answered or disposed of sits in **Answered** at the bottom, out of th
 stays in `docs/audit/410-hunt-2026-10-30.md`.
 
 ---
+
+## BD · 2026-12-17 (2392–2402) — the rival walls rewritten: one wall per rival, fixes after the fold
+
+His verdict on 2401: «The original bug is fixed, cars being unable to switch away from a stuck car. Good job.»
+The original symptom — cars trying to switch sides when they were not squeezed — traced to three defects:
+`fitsLeft`'s negated bracket (spurious slots on one side, refused passes on the other), a side pick that read
+a request landing on the rival instead of the car's own side, and the black slot flank keyed off the wanted
+side instead of the car's applied lane.
+
+The final law: rival in reach = a blocker interval padded by `Buffer` (`0.75`), each rival writes **one** wall
+at his padded flank (the two sides independent); after the fold a squeezed rival switches the `WallSlotWidth`
+slot to his far flank, then crossed targets become a `WallSlotWidth` corridor at their midpoint (`±0.5`) —
+no hold path and no centre-validity check. The direct contact-avoidance push was parked during the test
+(a local flag) and restored before this build; the lane avoidance was never left off. The method's comments
+are concept titles (`/* … */`) — his standing comment style from this sitting.
+
+Pass condition: no `rival wall … no room — slot` lines where a rival has room; a car passes a stuck rival on
+the open side; a blocked seam holds the car behind rather than threading it.
 
 ## BC · 2026-12-13 (2281–2290) — the pedals are smoothed, and nitrous fires alone
 

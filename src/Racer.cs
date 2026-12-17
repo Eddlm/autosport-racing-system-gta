@@ -12,7 +12,7 @@ using System.Windows.Forms;
 namespace ARS
 {
 
-        // Every track-derived speed law has a bench switch: off leaves the code, removes the effect.
+    // Every track-derived speed law has a bench switch: off leaves the code, removes the effect.
     internal static class TrackSpeed
     {
         public static readonly bool CornerPlan = true;
@@ -176,6 +176,7 @@ namespace ARS
         bool _rivalWallsInitialized = false;
         bool _wallSlot;
         public bool WallsSlot => _wallSlot;
+        readonly List<Rival> _squeezedRivals = new List<Rival>();
         const float WallClosingMps = 6f;    // m/s: the closing cap, and the exponential rate starts equal to it
         const float WallOpeningMps = 3f;    // m/s: the opening cap, likewise (closing : opening = 2 : 1)
         readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
@@ -428,7 +429,7 @@ namespace ARS
         const float RouteSpeedLearnFallShareOfRate = 0.5f;
         const float RouteSpeedLearnLimitMph = 20f;
         static readonly bool RouteSpeedLearningEnabled = false; // parked while the trim is dialled: the offset then sits on its row
-                const float RouteSpeedLearnMinStabilityCap = 0.999f;
+        const float RouteSpeedLearnMinStabilityCap = 0.999f;
         int _cornerSpeedApexNode = -1;
         int _cornerSpeedLastSampleMs = -1;
         float _cornerSpeedMinOutsideClearanceMetres = float.MaxValue;
@@ -739,7 +740,7 @@ namespace ARS
                         Car.CurrentBlip.Name = Name;
                     }
                 }
-                catch (Exception) {  }
+                catch (Exception) { }
             }
 
             if (!Driver.IsPlayer)
@@ -1325,11 +1326,11 @@ namespace ARS
         static readonly string[] LineVerdictNames = { "taken", "no apex", "apex passed", "radius 50 m or wider", "not fast enough", "beyond the window", "past the entrance", "aligned out", "inside the gate" };
         static readonly string[] LeanVerdictNames = { "lean in", "lean out", "lean off" };
 
-const float LaneOverrideHoldMeters = 0.1f;
+        const float LaneOverrideHoldMeters = 0.1f;
 
         public const float LaneTaperNearMeters = 2.5f;
 
-const float RequirementLookaheadSeconds = 3.95f;
+        const float RequirementLookaheadSeconds = 3.95f;
         const float EdgeEmptySpaceMeters = 0.5f;
         const float IdealLineBlendWidthFactor = 6f;
         const float IdealLineBlendMinMeters = 20f;
@@ -1453,7 +1454,7 @@ const float RequirementLookaheadSeconds = 3.95f;
         const float SameSectionMaxGapMeters = 30f;
         const float WallApproachSeconds = 5f;
         const float WallSlotWidth = 1f;
-        const float WallFakeWidthPerSideMetres = 0.5f;
+        const float Buffer = 0.75f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
         const float AvoidHoldBehindMeters = 14f;
@@ -1593,10 +1594,10 @@ const float RequirementLookaheadSeconds = 3.95f;
             return ARS.Clamp(lane, clampLeft, clampRight);
         }
 
-        float ApplyRivalWalls(float requestLane, float trackWidth)
+        float ApplyRivalWalls(float requestedLane, float trackWidth)
         {
 
-
+            /* First call: walls start at the road edges */
             if (!_rivalWallsInitialized)
             {
                 _rivalLeftWall = -trackWidth;
@@ -1606,60 +1607,75 @@ const float RequirementLookaheadSeconds = 3.95f;
                 _rivalWallsInitialized = true;
             }
 
+            /* Fresh targets for this tick */
             float targetLeftWall = -trackWidth;
             float targetRightWall = trackWidth;
-            bool leftHeld = false;
-            bool rightHeld = false;
+            bool isHoldingLeft = false;
+            bool isHoldingRight = false;
             _wallSlot = false;
+            _squeezedRivals.Clear();
 
+            /* Step 1: every rival in reach asks for one wall — the one between him and us */
             foreach (Rival r in Brain.Rivals)
             {
                 if (r.RivalRacer == null) continue;
 
+                /* In reach: overlapping now, or closing in inside the approach window */
                 bool isOverlapping = Math.Abs(r.RouteGapAhead) < r.CombinedSize.Y;
-
                 bool isApproaching = r.TimeToReachSeconds < WallApproachSeconds;
                 if (!isOverlapping && !isApproaching) continue;
 
-                float rivalWidth = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + WallFakeWidthPerSideMetres;
 
-                float carWidth = VehicleData.SlidingWidthMetres;
-                float neededRoom = carWidth + WallFakeWidthPerSideMetres;
-                bool fitsLeft = trackWidth - (r.NodeOffset - rivalWidth) >= neededRoom;
+                /* The rival as a blocker interval, and the room left on each side */
+                float rivalWidth = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + Buffer;
+
+                float myCarWidth = VehicleData.SlidingWidthMetres;
+                float neededRoom = myCarWidth + Buffer;
+                bool fitsLeft = trackWidth + (r.NodeOffset - rivalWidth) >= neededRoom;
                 bool fitsRight = trackWidth - (r.NodeOffset + rivalWidth) >= neededRoom;
 
 
-                float blockLeft = r.NodeOffset - rivalWidth;
-                float blockRight = r.NodeOffset + rivalWidth;
+                float leftBlocker = r.NodeOffset - rivalWidth;
+                float rightBlocker = r.NodeOffset + rivalWidth;
 
+                /* Which side does the request ask for? */
+                bool requestedLaneInsideRival = requestedLane > leftBlocker && requestedLane < rightBlocker;
                 bool wantLeft;
-                if (requestLane <= blockLeft) wantLeft = true;
-                else if (requestLane >= blockRight) wantLeft = false;
-                else wantLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
 
-                if (wantLeft ? fitsLeft : fitsRight)
+                
+                if (requestedLaneInsideRival) wantLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
+                else wantLeft = requestedLane <= leftBlocker;
+
+                /* Wanted side has room: write its wall — otherwise remember the rival for the switch */
+                if (wantLeft)
                 {
-                    if (wantLeft)
-                    {
-                        targetRightWall = Math.Min(targetRightWall, blockLeft);
-                        rightHeld = true;
-                    }
-                    else
-                    {
-                        targetLeftWall = Math.Max(targetLeftWall, blockRight);
-                        leftHeld = true;
-                    }
-                    continue;
+                    targetRightWall = Math.Min(targetRightWall, leftBlocker);
+                    isHoldingRight = true;
+                    if (!fitsLeft) _squeezedRivals.Add(r);
                 }
+                else
+                {
+                    targetLeftWall = Math.Max(targetLeftWall, rightBlocker);
+                    isHoldingLeft = true;
+                    if (!fitsRight) _squeezedRivals.Add(r);
+                }
+            }
 
-                // No room on the wanted side: BOTH walls move to the rival's FAR side — the side away from
-                // us (our lane against the rival's lane gives the relative sign). A squeeze is a wall on one
-                // side and a car on the other, so the slot is the corridor between the rival and the road
-                // edge beyond it: our side is left free, the far side is the channel WallSlotWidth wide.
+            targetLeftWall = Math.Min(targetLeftWall, trackWidth);
+            targetRightWall = Math.Max(targetRightWall, -trackWidth);
+
+            /* Step 2: squeezed between a rival and the road limit — switch the slot to his far flank */
+            foreach (Rival r in _squeezedRivals)
+            {
+                float rivalWidth = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + Buffer;
+                float leftBlocker = r.NodeOffset - rivalWidth;
+                float rightBlocker = r.NodeOffset + rivalWidth;
+                bool carIsLeftOfRival = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
+                float slotFlank = carIsLeftOfRival ? rightBlocker : leftBlocker;
                 _wallSlot = true;
-                bool carLeft = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
-                float slotFlank = carLeft ? r.NodeOffset + rivalWidth : r.NodeOffset - rivalWidth;
-                if (carLeft)
+                isHoldingLeft = true;
+                isHoldingRight = true;
+                if (carIsLeftOfRival)
                 {
                     targetLeftWall = Math.Max(targetLeftWall, slotFlank);
                     targetRightWall = Math.Min(targetRightWall, slotFlank + WallSlotWidth);
@@ -1669,48 +1685,51 @@ const float RequirementLookaheadSeconds = 3.95f;
                     targetLeftWall = Math.Max(targetLeftWall, slotFlank - WallSlotWidth);
                     targetRightWall = Math.Min(targetRightWall, slotFlank);
                 }
-                leftHeld = true;
-                rightHeld = true;
-                LogRivalWall(r, blockLeft, blockRight, trackWidth, "no room — slot on the rival's far (" + (carLeft ? "right" : "left") + ") flank");
+                LogRivalWall(r, leftBlocker, rightBlocker, trackWidth, "no room — slot on the rival's far (" + (carIsLeftOfRival ? "right" : "left") + ") flank");
             }
 
-            targetLeftWall = Math.Min(targetLeftWall, trackWidth);
-            targetRightWall = Math.Max(targetRightWall, -trackWidth);
-
+            /* Crossed walls simply mean there is no space: the wall to respect is the midpoint between
+               them, a WallSlotWidth window so the car does not follow an exact line */
             if (targetLeftWall > targetRightWall)
             {
-                float corridorHalf = Math.Min(1f, trackWidth);
-                float mid = ARS.Clamp((targetLeftWall + targetRightWall) * 0.5f, -trackWidth + corridorHalf, trackWidth - corridorHalf);
-                targetLeftWall = mid - corridorHalf;
-                targetRightWall = mid + corridorHalf;
+                float corridorHalfWidth = Math.Min(WallSlotWidth * 0.5f, trackWidth);
+                float corridorCentre = ARS.Clamp((targetLeftWall + targetRightWall) * 0.5f, -trackWidth + corridorHalfWidth, trackWidth - corridorHalfWidth);
+                targetLeftWall = corridorCentre - corridorHalfWidth;
+                targetRightWall = corridorCentre + corridorHalfWidth;
             }
 
-            _leftWallHeld = leftHeld;
-            _rightWallHeld = rightHeld;
+            float roadLeftEdge = -trackWidth;
+            float roadRightEdge = trackWidth;
+
+            /* Publish this tick's targets; a released wall falls back to its road edge */
+            _leftWallHeld = isHoldingLeft;
+            _rightWallHeld = isHoldingRight;
             _wallRoadWide = trackWidth;
 
-            _rivalLeftWall = Math.Min(_rivalLeftWall, trackWidth);
-            _rivalRightWall = Math.Max(_rivalRightWall, -trackWidth);
-            float leftTarget = leftHeld ? targetLeftWall : -trackWidth;
-            float rightTarget = rightHeld ? targetRightWall : trackWidth;
+            _rivalLeftWall = Math.Min(_rivalLeftWall, roadRightEdge);
+            _rivalRightWall = Math.Max(_rivalRightWall, roadLeftEdge);
+            float leftTarget = isHoldingLeft ? targetLeftWall : roadLeftEdge;
+            float rightTarget = isHoldingRight ? targetRightWall : roadRightEdge;
 
-            // Each bound is a SmoothFloat like the pedals: closing uses the close rate and cap, opening the
-            // open rate and cap, the cap replacing the old snap jump — a far gap closes at cap speed.
-            _leftWallSmooth.Target = leftTarget;
-            bool leftClosing = leftTarget > _leftWallSmooth.Value;
-            _leftWallSmooth.RatePerSecond = leftClosing ? WallClosingMps : WallOpeningMps;
-            _leftWallSmooth.CapPerSecond = leftClosing ? WallClosingMps : WallOpeningMps;
-            _leftWallSmooth.Advance(TickScale);
-            _rightWallSmooth.Target = rightTarget;
-            bool rightClosing = rightTarget < _rightWallSmooth.Value;
-            _rightWallSmooth.RatePerSecond = rightClosing ? WallClosingMps : WallOpeningMps;
-            _rightWallSmooth.CapPerSecond = rightClosing ? WallClosingMps : WallOpeningMps;
-            _rightWallSmooth.Advance(TickScale);
+            /* Step each wall toward its target */
+            StepWallToward(_leftWallSmooth, leftTarget, closing: leftTarget > _leftWallSmooth.Value);
+            StepWallToward(_rightWallSmooth, rightTarget, closing: rightTarget < _rightWallSmooth.Value);
             _rivalLeftWall = _leftWallSmooth.Value;
             _rivalRightWall = _rightWallSmooth.Value;
-            _activeRivalWallCount = (_rivalLeftWall > -trackWidth ? 1 : 0) + (_rivalRightWall < trackWidth ? 1 : 0);
+            _activeRivalWallCount = (_rivalLeftWall > roadLeftEdge ? 1 : 0) + (_rivalRightWall < roadRightEdge ? 1 : 0);
 
-            return ClampLaneToWalls(requestLane, trackWidth, leftHeld, rightHeld);
+            /* Clamp the lane request between the walls */
+            return ClampLaneToWalls(requestedLane, trackWidth, isHoldingLeft, isHoldingRight);
+        }
+
+        void StepWallToward(SmoothFloat wall, float target, bool closing)
+        {
+            /* Each bound is a SmoothFloat like the pedals: closing uses the close rate and cap, opening the
+               open rate and cap, the cap replacing the old snap jump — a far gap closes at cap speed. */
+            wall.Target = target;
+            wall.RatePerSecond = closing ? WallClosingMps : WallOpeningMps;
+            wall.CapPerSecond = closing ? WallClosingMps : WallOpeningMps;
+            wall.Advance(TickScale);
         }
         const float SlidingFraction = 0.3f;
 
@@ -4077,7 +4096,7 @@ const float RequirementLookaheadSeconds = 3.95f;
             if (ARS.DebugToggles[Options.ShowInputs] && !ControlledByPlayer && ARS.DebugFocusRacer == this) SampleInputTrail();
             DrawDebug();
 
-            _appliedThrottleLastFrame = VehicleMemory.GetThrottle(Car);            if (!ControlledByPlayer)
+            _appliedThrottleLastFrame = VehicleMemory.GetThrottle(Car); if (!ControlledByPlayer)
             {
                 ApplyInputs();
             }

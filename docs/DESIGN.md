@@ -48,23 +48,29 @@ get there.
    writer above can escape them. That ordering is the reason a new term cannot quietly exceed the
    tyre: it has to be above the limiters, and everything above them is bounded.
 
-**The rival walls — an interval, not a side.** Each rival in reach — overlapping along the route, or
-approaching inside `WallApproachSeconds` — is an occupied interval across the track, padded on each side by
-its half sliding width and `WallFakeWidthPerSideMetres` (the fake width: one margin only, the aggression buffer
-is gone). `ApplyRivalWalls` takes the track's half width (`trackWidth`); the padded half extent is the rival's
-half plus the fake width, and the room on a side is the track's half width minus the padded flank — the car
-fits where that room holds `carWidth + WallFakeWidthPerSideMetres`. The request picks its side by the
-interval (`NodeOffset` against `requestLane`, never a deadband; a request inside the interval takes the side
-the car is on): a fitting side gets one wall at the rival's padded flank. When the wanted side does not fit,
-BOTH walls move to the rival's **far** side — the side away from our car, given by the relative lane sign —
-as a `WallSlotWidth` slot hugging that flank: a squeeze is a wall on one side and a car on the other, so the
-slot is the corridor between the rival and the road edge beyond it, drawn black for those moments (a normal
-wall is blue at the edge, red when it holds the request). Both bounds then follow their targets through a
-`SmoothFloat` each — closing at `WallClosingMps`, opening at `WallOpeningMps` (closing : opening = 2 : 1), the
-cap replacing any snap — and `ClampLaneToWalls` bounds whatever the chain above produced (the collapse
-fallback centres a corridor turned inside out, e.g. the 1 m slot against a wider car).
-`LogRivalWall` writes `rival wall … no room — slot on the rival's far (left|right) flank` when a slot is
-chosen.
+**The rival walls — one wall per rival, consequences fixed after the fold.** Each rival in reach — overlapping
+along the route, or approaching inside `WallApproachSeconds` — is an occupied interval across the track,
+padded on each side by its half sliding width plus `Buffer`. `ApplyRivalWalls` takes the track's half width
+(`trackWidth`); the padded half extent is the rival's half plus `Buffer`, and the room on a side is the
+track's half width minus the padded flank — the car fits where that room holds `myCarWidth + Buffer`. Each
+rival asks for **one** wall, the one between him and us: the request picks its side by the interval
+(`NodeOffset` against `requestedLane`, never a deadband; a request inside the interval takes the side the car
+is on), and the wanted side writes its wall at the rival's padded flank. The two walls accumulate
+independently (Max on the left, Min on the right, a held flag each), so a side no rival constrains stays at
+the road edge.
+
+After the walls have their targets, the consequences are fixed in order. A rival whose wanted side does not
+fit has the car squeezed between him and the road limit — the switch: both walls go to a `WallSlotWidth` slot
+hugging his **far** flank (the side away from our car, from the relative lane sign), drawn black for those
+moments (a normal wall is blue at the edge, red when it holds the request); every squeezed rival is switched
+at once and the slot bounds fold with the same Max/Min. Then, if the targets still cross
+(`targetLeftWall > targetRightWall`), there is no space: the wall to respect is the midpoint between them, a
+`WallSlotWidth` window clamped inside the road so the car does not follow an exact line. The wall layer is a
+no-thrash guarantee; a truly blocked seam is the rival throttle cap's to stop. Both bounds then follow their
+targets through a `SmoothFloat` each — closing at `WallClosingMps`, opening at `WallOpeningMps` (closing :
+opening = 2 : 1), the cap replacing any snap — and `ClampLaneToWalls` bounds whatever the chain above produced
+(the collapse fallback centres a corridor turned inside out). `LogRivalWall` writes `rival wall … no room —
+slot on the rival's far (left|right) flank` when a slot is chosen.
 
 ## Corners — the future the car plans against
 
