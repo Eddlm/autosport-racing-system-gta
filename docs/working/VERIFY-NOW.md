@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2426** (`11a47abd8bf10e5c`; uniform side-margin gate on the walls threat band, see BE — was e9d3ac2f688653a7 at 2425). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2427** (`85a1b71d11342125`; direct contact-avoidance push switched off again, see BE — was 11a47abd8bf10e5c at 2426). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -14,7 +14,9 @@ stays in `docs/audit/410-hunt-2026-10-30.md`.
 
 Direct avoidance (2403) is gated to overlapping cars only (`IsOverlappingMe`: body overlap along our own forward,
 2 m height gate), its summed angle halved (`ContactPushAngleShare`) and capped by the lateral-to-route steer cap
-(`RouteSteerAngleCapDegrees`, the same schedule the pursuit uses). The walls' selection was rebuilt: the
+(`RouteSteerAngleCapDegrees`, the same schedule the pursuit uses) — **switched off again in 2427**
+(`directAvoidanceEnabled = false` in `ComputeSteering`; the rival walls are the only lateral authority for this
+drive). The walls' selection was rebuilt: the
 interval/`fits` four-leaf tree went, and each rival in the heading frame asks for one wall with a **threat** =
 seconds until our nose reaches his bumper (`along / closing`, 0 when touching, culled past
 `ThreatTimeMaxSeconds`). Each side keeps its own top `ThreatTopCount` (nearest flank breaks a tie); the fastest

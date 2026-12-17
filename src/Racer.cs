@@ -1097,6 +1097,8 @@ namespace ARS
             float sideBySideSteerDeg = ComputeSideBySideSteerCorrection(courseDir);
             if (Math.Abs(sideBySideSteerDeg) > 0.001f) _sideBySideSteerAt = Game.GameTime;
 
+            /* Direct avoidance is switched off for a drive — the rival walls are the only lateral authority */
+            const bool directAvoidanceEnabled = false;
             const float ContactPushOuterGapMeters = 5f;
             const float ContactPushAngleShare = 0.5f;
             const float ContactPushMinSpeedMps = 1f;
@@ -1106,6 +1108,7 @@ namespace ARS
             Vector3 velRight = Vector3.Cross(velDir, Vector3.WorldUp).Normalized;
             Vector3 myHoriz = new Vector3(Car.Velocity.X, Car.Velocity.Y, 0f);
             bool myDirectionKnown = myHoriz.Length() >= ContactPushMinSpeedMps;
+            if (directAvoidanceEnabled)
             foreach (Rival r in Brain.Rivals)
             {
                 if (r.RivalRacer == null || !r.RivalRacer.Car.Exists()) continue;

@@ -43,7 +43,7 @@ get there.
 2. The **aim point** is that lane offset applied to a lookahead point ahead of the car.
 3. The **pursuit** turns the bearing to that point into a wheel angle.
 4. The **assembly** adds what the pursuit cannot express: the yaw damper, the side-by-side heading
-   match, the slide blend and its countersteer, the direct contact-avoidance push.
+   match, the slide blend and its countersteer, the direct contact-avoidance push (switched off since 2427).
 5. The **limiters** close the steering *after* the sum — the tyre's ceiling, then the slew — so no
    writer above can escape them. That ordering is the reason a new term cannot quietly exceed the
    tyre: it has to be above the limiters, and everything above them is bounded.
