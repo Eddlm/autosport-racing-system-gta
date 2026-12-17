@@ -2472,38 +2472,27 @@ namespace ARS
                 if (DebugToggles[Options.ShowRivalry] && DebugFocusRacer != null && DebugFocusRacer.WallRoadWide > 0.01f)
                 {
                     Racer racer = DebugFocusRacer;
-                    int wallCount = ARS.TrackPoints.Count;
-                    int wallNode = racer.CurrentTrackPoint.Node % wallCount;
-                    Color leftColor = racer.WallsSlot ? Color.Black : (racer.LeftWallHeld ? Color.Red : Color.DodgerBlue);
-                    Color rightColor = racer.WallsSlot ? Color.Black : (racer.RightWallHeld ? Color.Red : Color.DodgerBlue);
-
-                    float lookAheadMeters = racer.Car.Velocity.Length();
-                    int endNode = wallNode;
-                    float walked = 0f;
-                    int steps = 0;
-                    while (walked < lookAheadMeters && steps < 400)
-                    {
-                        int next = ARS.IsPointToPoint ? endNode + 1 : (endNode + 1) % wallCount;
-                        if (next >= wallCount) break;
-                        float step = ARS.TrackPoints[next].CumulativeDistance - ARS.TrackPoints[endNode].CumulativeDistance;
-                        if (step <= 0f) break;
-                        walked += step;
-                        endNode = next;
-                        steps++;
-                    }
-
-                    Vector3 startPos = ARS.TrackPoints[wallNode].Position;
-                    Vector3 startRight = Vector3.Cross(ARS.TrackPoints[wallNode].Direction, Vector3.WorldUp).Normalized;
-                    Vector3 endPos = ARS.TrackPoints[endNode].Position;
-                    Vector3 endRight = Vector3.Cross(ARS.TrackPoints[endNode].Direction, Vector3.WorldUp).Normalized;
                     Vector3 lift = new Vector3(0, 0, LaneHeightWalls);
-
-                    DrawLine(startPos + startRight * racer.RivalLeftWall + lift, endPos + endRight * racer.RivalLeftWall + lift, leftColor);
-                    DrawLine(startPos + startRight * racer.RivalRightWall + lift, endPos + endRight * racer.RivalRightWall + lift, rightColor);
-
                     Vector3 carPos = racer.Car.Position + lift;
-                    DrawLine(carPos, endPos + endRight * racer.RivalLeftWall + lift, leftColor);
-                    DrawLine(carPos, endPos + endRight * racer.RivalRightWall + lift, rightColor);
+                    Vector3 trackDir = racer.CurrentTrackPoint.Direction;
+                    trackDir.Z = 0f;
+                    if (trackDir.LengthSquared() > 0.0001f)
+                    {
+                        trackDir = trackDir.Normalized;
+                        Vector3 trackRight = Vector3.Cross(trackDir, Vector3.WorldUp).Normalized;
+                        float carLane = racer.Brain.CurrentPerception.CurrentLaneOffsetMetres;
+                        float halfCarLength = racer.VehicleData.ModelDimensions.Y * 0.5f;
+
+                        /* A wall is a line back-to-front beside the car: aligned to the track, anchored on the car */
+                        void DrawWall(float wallOffset, Color color)
+                        {
+                            float lateral = wallOffset - carLane;
+                            DrawLine(carPos - trackDir * halfCarLength + trackRight * lateral, carPos + trackDir * halfCarLength + trackRight * lateral, color);
+                        }
+
+                        DrawWall(racer.RivalLeftWall, Color.Red);
+                        DrawWall(racer.RivalRightWall, Color.Red);
+                    }
                 }
 
                 if (NitrousEnabled && PlayerRacer != null

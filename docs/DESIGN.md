@@ -48,29 +48,35 @@ get there.
    writer above can escape them. That ordering is the reason a new term cannot quietly exceed the
    tyre: it has to be above the limiters, and everything above them is bounded.
 
-**The rival walls — one wall per rival, consequences fixed after the fold.** Each rival in reach — overlapping
-along the route, or approaching inside `WallApproachSeconds` — is an occupied interval across the track,
-padded on each side by its half sliding width plus `Buffer`. `ApplyRivalWalls` takes the track's half width
-(`trackWidth`); the padded half extent is the rival's half plus `Buffer`, and the room on a side is the
-track's half width minus the padded flank — the car fits where that room holds `myCarWidth + Buffer`. Each
-rival asks for **one** wall, the one between him and us: the request picks its side by the interval
-(`NodeOffset` against `requestedLane`, never a deadband; a request inside the interval takes the side the car
-is on), and the wanted side writes its wall at the rival's padded flank. The two walls accumulate
-independently (Max on the left, Min on the right, a held flag each), so a side no rival constrains stays at
-the road edge.
+**The rival walls — one wall per rival, chosen by time to bumper.** `ApplyRivalWalls` takes the track's half
+width (`trackWidth`; edges at ±trackWidth). A rival is a blocker interval — his lane offset `NodeOffset` padded
+on each side by half his sliding width plus `Buffer` — and the room on a side is the track's half width minus
+that padded flank; the car fits where the room holds `myCarWidth + Buffer`. Whether a rival is a threat is read
+in the car's own heading frame (`RivalInThreatBand`): dot products against the horizontal forward and right
+vectors, the model lengths and widths, and a height gate so a car on a bridge counts nothing. He is in the band
+when ahead of our nose within `ThreatSideMarginMeters` of flank clearance, when his body overlaps ours along the
+heading at any lateral clearance, or when he tailgates within `ThreatBehindMeters` of our tail. His **threat**
+is the seconds until our nose reaches his bumper at the current closing speed (`along / closing`), zero when
+his body already reaches our nose, culled past `ThreatTimeMaxSeconds` or when not closing. Each side keeps its
+own top `ThreatTopCount` by time — nearest flank breaks a tie — and the fastest takes that wall. `wantLeft`
+decides which wall a rival asks for (route frame: `requestedLane` against his blocker interval): a request
+inside the interval, and any rival whose body overlaps ours or tailgates (the car is beside him), put the wall
+on the side the car is on; otherwise the request's side. A side no rival takes stays at the road edge. The
+consequence: ahead at equal speed with a gap the threat is infinite — side by side in a stalemate nothing is
+held; the walls are a time cull, not a body-to-body rule, and true overlap is always threat zero.
 
-After the walls have their targets, the consequences are fixed in order. A rival whose wanted side does not
-fit has the car squeezed between him and the road limit — the switch: both walls go to a `WallSlotWidth` slot
-hugging his **far** flank (the side away from our car, from the relative lane sign), drawn black for those
-moments (a normal wall is blue at the edge, red when it holds the request); every squeezed rival is switched
-at once and the slot bounds fold with the same Max/Min. Then, if the targets still cross
+After the winners set the targets, the consequences are fixed in order. A winner whose wanted side does not fit
+has the car squeezed between him and the road limit — the switch: both walls go to a `WallSlotWidth` slot
+hugging his **far** flank (the side away from our car, from the relative lane sign); every squeezed rival is
+switched at once and the slot bounds fold with the same Max/Min. Then, if the targets still cross
 (`targetLeftWall > targetRightWall`), there is no space: the wall to respect is the midpoint between them, a
 `WallSlotWidth` window clamped inside the road so the car does not follow an exact line. The wall layer is a
 no-thrash guarantee; a truly blocked seam is the rival throttle cap's to stop. Both bounds then follow their
-targets through a `SmoothFloat` each — closing at `WallClosingMps`, opening at `WallOpeningMps` (closing :
-opening = 2 : 1), the cap replacing any snap — and `ClampLaneToWalls` bounds whatever the chain above produced
-(the collapse fallback centres a corridor turned inside out). `LogRivalWall` writes `rival wall … no room —
-slot on the rival's far (left|right) flank` when a slot is chosen.
+targets through a `SmoothFloat` each — closing at the `WallClosingMps` rate, opening at `WallOpeningMps`, no
+speed cap (the exponential is the shaping) — and `ClampLaneToWalls` bounds whatever the chain above produced
+(the collapse fallback centres a corridor turned inside out). `LogRivalWall` writes `rival wall … no room — slot
+on the rival's far (left|right) flank` when a slot is chosen. The wall debug view draws both walls as
+car-length lines beside the car — aligned to the track, anchored on the car — in red.
 
 ## Corners — the future the car plans against
 
