@@ -3243,7 +3243,7 @@ namespace ARS
         float ApplyMarkCrest(RouteSpeedPoint mark, float lawSpeed)
         {
             if (!TrackSpeed.CrestGate || mark.CrestDipRadius <= 0f || mark.CrestBlend <= 0f) return lawSpeed;
-            float ceiling = (float)Math.Sqrt(ARS.MaxCrestLift * Handling.Gravity * mark.CrestDipRadius);
+            float ceiling = ARS.CrestCeilingFor(mark.CrestDipRadius, Handling.Gravity);
             if (ceiling >= lawSpeed) return lawSpeed;
             return lawSpeed - (lawSpeed - ceiling) * mark.CrestBlend;
         }
@@ -5416,7 +5416,7 @@ namespace ARS
             {
                 _routeCrestLogNode = bind.Node;
                 _routeCrestLogAtMs = Game.GameTime;
-                float ceiling = (float)Math.Sqrt(ARS.MaxCrestLift * Handling.Gravity * bind.CrestDipRadius);
+                float ceiling = ARS.CrestCeilingFor(bind.CrestDipRadius, Handling.Gravity);
                 ARS.Log(ARS.LogImportance.Info, "route crest " + Name + ": mark node " + bind.Node + " crest node " + bind.CrestPeakNode
                     + " R=" + bind.CrestDipRadius.ToString("0") + " m, ceiling " + ARS.MpsToMph(ceiling).ToString("0") + " mph, blend "
                     + bind.CrestBlend.ToString("0.00") + ", route " + ARS.MpsToMph(routeSpeed).ToString("0") + " -> "
@@ -5479,7 +5479,7 @@ namespace ARS
             string crestText = "no crest";
             if (mark != null && mark.CrestDipRadius > 0f)
             {
-                float ceiling = (float)Math.Sqrt(ARS.MaxCrestLift * Handling.Gravity * mark.CrestDipRadius);
+                float ceiling = ARS.CrestCeilingFor(mark.CrestDipRadius, Handling.Gravity);
                 crestText = "crest node " + mark.CrestPeakNode + " R=" + mark.CrestDipRadius.ToString("0") + " m, ceiling "
                     + ARS.MpsToMph(ceiling).ToString("0") + " mph, blend " + mark.CrestBlend.ToString("0.00");
             }

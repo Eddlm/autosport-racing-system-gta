@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2453** (`9ed2632cbcb06083`; 2452's was f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0; 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2454** (`d95d5769b80013e5`; 2453's was 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0; 2450's was 17b93eef02a36015; 2452's was f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0; 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -41,6 +41,14 @@ Deleted, all with zero readers verified by grep: `TrackPoint.ExactRadius` and `G
 The scan that takes a detected region's tightest `SweepCurveRadius` (the value that becomes `DetectedRadius`) now calls `TrackLoader.TightestSweepWindow` over the region's node span instead of its own loop — the third body collapsed into the C1 helper. Behaviour 1:1 on every reachable path (adversarial post-hook verdict sound): the region's first node is always a corner-signal node (`radius < CornerCeilingMeters` 150 — set at the scan's entry and direction-flip sites and passed unchanged at every close), so the min is set at the first step in both bodies and the seed change (`float.MaxValue` → 999f) never binds; the positional walk over `scanNodes` is identical on point-to-point and circuits, seam-crossing included. `IsWorthAnApex`'s gap walk stays its own body — it is an existence predicate (any node over the ceiling between the apexes), not a tightest-value scan; that exclusion is a recorded decision (plan C2), not an oversight.
 
 ⬜ Compile-only at 2453. Pass condition: corner detection/merge logs (`Corner open`, apex table, reject lines) read identically and apex speeds are unchanged — a drive is the regression check, not a requirement for the pass to have landed.
+
+---
+
+## BU · 2026-12-18 (2454) — the crest ceiling is one formula (compile-only)
+
+`ARS.CrestCeilingFor(crestRadius, gravity)` now computes the crest ceiling `sqrt(MaxCrestLift · gravity · radius)` — the corner cap (`CornerCrestCeiling`), the mark crest (`ApplyMarkCrest`) and both crest log lines call it instead of carrying four copies of the expression. Pure extraction (adversarial post-hook verdict sound): identical operands, order and gates at all four sites, so results are bit-identical; `MaxCrestLift` stays a fresh per-call read (menu changes stay live). The two crest scans stay separate by recorded decision — the corner's lazy ±30 window over per-node `CrestDipRadius` (gated on sweep ≤ 500 m) and the marks' build-time linked-region radius select over different node sets with different lifetimes, so unifying them would change values, not just code (plan D1).
+
+⬜ Compile-only at 2454. Pass condition: the `route crest` and `speedpoint term` log ceilings read identically to 2453 on a cresty track — a drive is the regression check, not a requirement for the pass to have landed.
 
 ---
 

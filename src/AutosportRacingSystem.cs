@@ -3357,12 +3357,18 @@ namespace ARS
             return worst;
         }
 
+        /* Crest ceiling: the speed at which the crest unloads the car by MaxCrestLift g's. */
+        public static float CrestCeilingFor(float crestRadius, float gravity)
+        {
+            return (float)Math.Sqrt(MaxCrestLift * gravity * crestRadius);
+        }
+
         public static float CornerCrestCeiling(CornerPoint corner, Racer r)
         {
             if (!TrackSpeed.CrestGate) return 999f;
             float worst = CornerWorstCrestRadius(corner);
             if (worst <= 0f) return 999f;
-            return (float)Math.Sqrt(MaxCrestLift * r.Handling.Gravity * worst);
+            return CrestCeilingFor(worst, r.Handling.Gravity);
         }
 
         public const float TireDerateStartMps = 25f;
