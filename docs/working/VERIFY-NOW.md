@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2450** (`17b93eef02a36015`; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2452** (`f2c97c5e0b4b0608`; 2451's was d8a02d4b6c0ed0f0; 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -25,6 +25,14 @@ Pass condition: a corner whose tightest node lies outside the apex's ±20 nodes 
 Deleted, all with zero readers verified by grep: `TrackPoint.ExactRadius` and `GeneralCurveRadius` (with `CornerPoint.GetRadius()`), `CornerPoint.WidestRadius` with `WidestArcRadius`/`StraightRunBeforeMetres` (written twice, read by nothing — the pre-hook caught this; DESIGN.md and this ledger named it as a live reader, both corrected), `CornerPoint.SlopeSineTimes90` (never written), `CornerPoint.SupposedRadius` (identical to `DetectedRadius` on every corner in the apex table; the one synthesised fallback kept the 999 default and nothing read it there), and `RouteSpeedPoint.RawRadius` (written once, read never). De-copied: `CornerPoint.Angle` now forwards to the live `TrackPoints[Node].Angle` behind a bounds guard, and `CornerPoint.Speed` is a computed property over `DetectedRadius`. Both stale comments fixed (`GovernsRadius` interval prose; the `RawRadius` display claim). The corner signature drops its `/<supposed>` segment — both sides of every comparison are same-build, so equality semantics hold; 2445 signature lines cannot be diffed against 2444's. No speed, lane or crest law moved. Hardening at 2447 (owner's call «Yeah 1»): the span readers that index a corner's nodes now bounds-check first (`CornerOutsideSign`, `TrackTurnSign` returning its fallback, the lane-field apex stamp, `GetPreciseRadius` returning the 999 sentinel), and `SyncCornerContexts` re-points every retained context at the rebuilt table's corner object on revision change — learned offsets stay with the node, geometry always comes from the current build, so a same-length swap can no longer pair old radii with a refreshed angle. The adversarial re-review of the hardening (verdict sound) added at 2449–2450: the first lane-field loop took the same apex guard as its stamp loop, and the lane ask's entrance/shape samples branch on in-range names, so no corner node reaches the lattice unguarded; guards are no-ops in range.
 
 ✅ Verified in game at 2450 (Edd, 2026-12-18): «Ingame behavior seems the same, which is good news» — the whole batch (deletions, Angle forwarding + hardening, corner guards) reads as before.
+
+---
+
+## BS · 2026-12-18 (2452) — the marks and the apex window read one tightest-sweep helper (compile-only)
+
+`TrackLoader.TightestSweepWindow(centre, back, forward, count)` now computes both the speedpoint marks' `GovernsRadius` (the ±20 window) and a corner's `ApexWindowRadius` (the region-clamped window) — the two scan bodies collapsed into one; `ApexWindowRadiusAt` deleted. Behaviour 1:1 on every reachable path (adversarial post-hook verdict sound): on point-to-point the helper skips out-of-range steps where the deleted body indexed them unguarded, but both apex callers clamp the window inside the detected region / survivor span, so the skip never fires; on circuits it is a pure extraction. Contract: `count` must be `TrackPoints.Count` (pinned in the helper's comment).
+
+⬜ Compile-only at 2452. Pass condition: marks' TERM draws and corner detection/merge logs read as before; apex speeds unchanged — a drive is the regression check, not a requirement for the pass to have landed.
 
 ---
 

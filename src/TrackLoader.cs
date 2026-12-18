@@ -1613,7 +1613,7 @@ namespace ARS
             }
             int apexWindowBack = Math.Min(ARS.SpeedPointHalfWindowNodes, apexPosition - regionStart);
             int apexWindowForward = Math.Min(ARS.SpeedPointHalfWindowNodes, regionEnd - apexPosition);
-            float apexWindowRadius = ApexWindowRadiusAt(apexNode, apexWindowBack, apexWindowForward, count);
+            float apexWindowRadius = TightestSweepWindow(apexNode, apexWindowBack, apexWindowForward, count);
             /* The corner record: identity and span over the region, radii from the scan (Angle/Speed derive live). */
             CornerPoint corner = new CornerPoint
             {
@@ -1742,17 +1742,26 @@ namespace ARS
             survivor.SurfaceGrip = CornerSurfaceGrip(survivor.StartNode, survivor.EndNode, count);
             survivor.EntranceNodes = entranceDistance;
             survivor.ExitNodes = exitDistance;
-            survivor.ApexWindowRadius = ApexWindowRadiusAt(survivor.Node, Math.Min(ARS.SpeedPointHalfWindowNodes, entranceDistance), Math.Min(ARS.SpeedPointHalfWindowNodes, exitDistance), count);
+            survivor.ApexWindowRadius = TightestSweepWindow(survivor.Node, Math.Min(ARS.SpeedPointHalfWindowNodes, entranceDistance), Math.Min(ARS.SpeedPointHalfWindowNodes, exitDistance), count);
         }
 
-        static float ApexWindowRadiusAt(int apexNode, int backNodes, int forwardNodes, int count)
+        internal static float TightestSweepWindow(int centreNode, int backNodes, int forwardNodes, int count)
         {
+            /* Tightest sweep window: the smallest SweepCurveRadius over the window centred on the node.
+               Contract: count must be TrackPoints.Count. P2p clamp equivalence relies on scanStart == 0
+               (positions == indices); re-derive if a future cycle makes the scan apex-relative. */
             float tightest = 999f;
-            for (int step = -backNodes; step <= forwardNodes; step++)
+            bool latticeIsEmpty = count <= 0;
+            if (!latticeIsEmpty)
             {
-                int node = ARS.IsPointToPoint ? apexNode + step : Wrap(apexNode + step, count);
-                float radius = ARS.TrackPoints[node].SweepCurveRadius;
-                if (radius < tightest) tightest = radius;
+                for (int step = -backNodes; step <= forwardNodes; step++)
+                {
+                    int stepNode = ARS.IsPointToPoint ? centreNode + step : Wrap(centreNode + step, count);
+                    bool stepIsLive = stepNode >= 0 && stepNode < count;
+                    if (!stepIsLive) continue;
+                    float radius = ARS.TrackPoints[stepNode].SweepCurveRadius;
+                    if (radius < tightest) tightest = radius;
+                }
             }
             return tightest;
         }

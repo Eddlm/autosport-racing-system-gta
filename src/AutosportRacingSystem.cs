@@ -71,25 +71,13 @@ namespace ARS
             SpeedPointMarks.Clear();
             for (int node = 0; node + SpeedPointPitchNodes <= count; node += SpeedPointPitchNodes)
             {
-                // Each mark reports the tightest radius in the window centred on it. The index is wrapped
-                // into a local — the loop counter itself must not mutate, or a warped `n` skips the real
-                // scan (that was the 2299 mark-0 defect DeepSeek measured: one stray node, not the window).
-                float worst = 999f;
-                for (int off = -SpeedPointHalfWindowNodes; off <= SpeedPointHalfWindowNodes; off++)
-                {
-                    int n = node + off;
-                    if (n < 0 || n >= count)
-                    {
-                        if (IsPointToPoint) continue;
-                        n = ((n % count) + count) % count;
-                    }
-                    float r = TrackPoints[n].SweepCurveRadius;
-                    if (r < worst) worst = r;
-                }
+                // Each mark reports the tightest radius in the window centred on it (the helper's loop
+                // never mutates its centre argument — that was the 2299 mark-0 defect: a warped index
+                // member skipped the real scan, one stray node, not the window).
                 SpeedPointMarks.Add(new RouteSpeedPoint
                 {
                     Node = node,
-                    GovernsRadius = worst
+                    GovernsRadius = TrackLoader.TightestSweepWindow(node, SpeedPointHalfWindowNodes, SpeedPointHalfWindowNodes, count)
                 });
             }
             LinkCrestsToMarks(count);
