@@ -77,7 +77,8 @@ namespace ARS
                 SpeedPointMarks.Add(new RouteSpeedPoint
                 {
                     Node = node,
-                    GovernsRadius = TrackLoader.TightestSweepWindow(node, SpeedPointHalfWindowNodes, SpeedPointHalfWindowNodes, count)
+                    GovernsRadius = TrackLoader.TightestSweepWindow(node, SpeedPointHalfWindowNodes, SpeedPointHalfWindowNodes, count),
+                    SurfaceGrip = TrackLoader.LowestGripWindow(node, SpeedPointHalfWindowNodes, SpeedPointHalfWindowNodes, count)
                 });
             }
             LinkCrestsToMarks(count);

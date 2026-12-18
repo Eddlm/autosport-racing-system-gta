@@ -3030,7 +3030,7 @@ namespace ARS
             // latches lower below, so "not on cornering" is where this actually decides.
             if (ARS.RouteSpeedPoints && TrackSpeed.RouteCurvature)
             {
-                float pointSpd = RouteSpeedPointSpeed(Car.Velocity.Length(), LiveRouteDownhill, RouteSurfaceGrip(), slopeGripFactor, out int bindNode, out int crestNode, out float pointLaw);
+                float pointSpd = RouteSpeedPointSpeed(Car.Velocity.Length(), LiveRouteDownhill, slopeGripFactor, out int bindNode, out int crestNode, out float pointLaw);
                 if (!float.IsNaN(pointSpd))
                 {
                     LiveRouteCrestNode = crestNode;
@@ -4014,7 +4014,7 @@ namespace ARS
                 float slopeFactor = ARS.HillGripFactorFromPitchAngle(pitchDeg);
                 float wanted = RouteIdealSpeedForRadius(speedPoint.GovernsRadius)
                     * downhill
-                    * (float)Math.Sqrt(mark.SurfaceGrip)
+                    * (float)Math.Sqrt(speedPoint.SurfaceGrip)
                     * (float)Math.Sqrt(slopeFactor);
                 wanted = ApplyMarkCrest(speedPoint, wanted);
                 if (wanted < liftThreshold)
@@ -5424,9 +5424,10 @@ namespace ARS
 
         // The speedpoint term's speed: every lattice mark between one and two seconds ahead, its law speed
         // through the route chain and its own linked crest, the lowest wins. crestNode reports the binding
-        // mark's crest peak (or -1), for the debug draw; surfaceGrip and slopeGripFactor are the route's
-        // live ones, passed in so the chain stays in one place.
-        public float RouteSpeedPointSpeed(float speed, float downhill, float surfaceGrip, float slopeGripFactor, out int bindNode, out int crestNode, out float lawMps)
+        // mark's crest peak (or -1), for the debug draw. Downhill and slopeGripFactor are the route's live
+        // ones, passed in so the chain stays in one place; each mark's surface grip is its own stored
+        // window-min, read off the mark.
+        public float RouteSpeedPointSpeed(float speed, float downhill, float slopeGripFactor, out int bindNode, out int crestNode, out float lawMps)
         {
             bindNode = -1;
             crestNode = -1;
@@ -5434,14 +5435,13 @@ namespace ARS
             ARS.EnsureSpeedPointMarks();
             float best = float.PositiveInfinity;
             float bestLaw = 0f;
-            float surfaceRoot = (float)Math.Sqrt(surfaceGrip);
             float slopeRoot = (float)Math.Sqrt(slopeGripFactor);
             for (int i = 0; i < ARS.SpeedPointMarks.Count; i++)
             {
                 RouteSpeedPoint mark = ARS.SpeedPointMarks[i];
                 float dist = SignedMetresToNode(mark.Node);
                 if (dist <= speed || dist > speed * 2f) continue;
-                float markLaw = RouteIdealSpeedForRadius(mark.GovernsRadius) * downhill * surfaceRoot * slopeRoot;
+                float markLaw = RouteIdealSpeedForRadius(mark.GovernsRadius) * downhill * (float)Math.Sqrt(mark.SurfaceGrip) * slopeRoot;
                 float markSpd = ApplyMarkCrest(mark, markLaw);
                 if (markSpd < best)
                 {

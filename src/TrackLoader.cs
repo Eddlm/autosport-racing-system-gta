@@ -1762,6 +1762,27 @@ namespace ARS
             return tightest;
         }
 
+        internal static float LowestGripWindow(int centreNode, int backNodes, int forwardNodes, int count)
+        {
+            /* Lowest grip window: the smallest SurfaceGrip over the window centred on the node.
+               Contract: count must be TrackPoints.Count. The 1f seed never binds: grips are binary at or
+               below 1f and every window here contains its live centre. */
+            float lowest = 1f;
+            bool latticeIsEmpty = count <= 0;
+            if (!latticeIsEmpty)
+            {
+                for (int step = -backNodes; step <= forwardNodes; step++)
+                {
+                    int stepNode = ARS.IsPointToPoint ? centreNode + step : Wrap(centreNode + step, count);
+                    bool stepIsLive = stepNode >= 0 && stepNode < count;
+                    if (!stepIsLive) continue;
+                    float grip = ARS.TrackPoints[stepNode].SurfaceGrip;
+                    if (grip < lowest) lowest = grip;
+                }
+            }
+            return lowest;
+        }
+
         static float SweptRadius(int node, int count)
         {
             int left = SweepEnd(node, count, -1);

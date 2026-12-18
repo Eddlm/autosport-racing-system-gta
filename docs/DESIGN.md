@@ -175,7 +175,9 @@ pedals answer the moment.
 
 **Route is the default; a corner takes over when its ramp demands a lift.** The route term answers the road under and ahead: a grip
 circle read from the curvature at the follow point, then scaled by the surface under the window it is sampled
-over and by any crest ahead. On its own it decides the speed, and each term carries an error margin of its own
+over and by any crest ahead. The speedpoint lattice lowers that base law mark by mark, and each lattice mark
+now carries the lowest surface grip in the same ±20-node window as its governing radius, so a mark is judged by
+the surface of its own road rather than by the grip under the car. On its own it decides the speed, and each term carries an error margin of its own
 as a menu offset — which is how a driver buys caution or commitment without touching either law.
 
 **A corner takes the car when its own ramp asks for a lift, and owns the speed only to its apex.** The corner term is worked
@@ -217,9 +219,11 @@ car could ride an arc wider than the corner, and it overshot on every corner tes
 exactly the arc the car is judged on. The widest arc is still computed at load and carries no consumer: it is
 kept only as reference data, not used anywhere.
 
-**Both terms read the surface.** The corner term always has — a loose corner asks for less. The route term
-now scales by the grip under the window its radius is sampled over, and a node with no sample inherits the
-surface the car is on rather than assuming tarmac.
+**Both terms read the surface.** The corner term always has — a loose corner asks for less. The route term's
+base law still scales by the live grip under the window its radius is sampled over, and a node with no sample
+inherits the surface the car is on rather than assuming tarmac. The speedpoint lattice, however, now carries
+each mark's own stored window-minimum grip: a mark whose ±20-node window contains off-road surface slows for
+that surface, while an all-road mark no longer inherits a loose patch under the car.
 
 **Where the plan has no number, the queue head gets one — but never a corner past this lap's last one.**
 The plan builds ramps only for the corners it decided to brake for; where it produces nothing — and there is

@@ -358,6 +358,7 @@ namespace ARS
     {
         public int Node;
         public float GovernsRadius;    // the tightest SweepCurveRadius in the SpeedPointHalfWindowNodes window centred on this mark, for the term
+        public float SurfaceGrip = 1f; // the lowest surface grip in the same window, for the term
         public int CrestPeakNode = -1;     // the crest region linked to this mark (its nearest mark), -1 = none
         public float CrestDipRadius = 0f;  // that crest's tightest vertical radius
         public float CrestBlend = 0f;      // the crest's bite at this mark's opening: 1 at 400 m, 0 at 800 m and wider
