@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2456** (`b8cd86c6cfae6609`; 2455's was 4b059b306d8d8746, 2454's d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2457** (`d174b55fef8375f7`; 2456's was b8cd86c6cfae6609, 2455's 4b059b306d8d8746, 2454's d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -65,6 +65,14 @@ The scan that takes a detected region's tightest `SweepCurveRadius` (the value t
 `GetHillGripMultiplierAtCurrentTrackPoint` now computes its ahead node with `TrackLoader.Wrap(node + forwardOffset, TrackPoints.Count)` instead of a single conditional subtraction — the last under-fixed wrap in `src/` (plan H1). Behaviour 1:1 wherever the old code produced a value (adversarial post-hook verdict sound): the two spellings agree on every in-range input, and the only divergence is the old throw set — which is unreachable by construction today (the loader refuses circuits under 50 nodes and point-to-point under 151, and `TrackPoints` is built 1:1 from `RouteNodes`, so the offset can never need a second subtraction). The method is registered dead code (audit 32 F14, zero callers at every commit); the fix is deduplication onto the one Wrap law plus hardening for any future caller, notably in-editor creator drafts which can legitimately hold fewer than 50 nodes. Deleting the F14 family is the owner's call — no ruling recorded, not taken here. The p2p wrap-to-start read is preserved for 1:1 and flagged in the plan as diverging from the live clamp/stop ahead laws for any future caller to re-decide.
 
 ⬜ Compile-only at 2456. Pass condition: none observable — the method is uncalled, so the arithmetic equivalence IS the regression check; no drive can distinguish it.
+
+---
+
+## BX · 2026-12-18 (2457) — the crest scan reads the one Wrap (compile-only)
+
+`CornerWorstCrestRadius` computes each window index with `TrackLoader.Wrap(corner.Node + offset, count)` instead of a hand-rolled `%` plus negative fix-up — the registration W1 deferred and its post-hook flagged as inconsistent with its twin conversion (plan W2). Behaviour 1:1 on every reachable path (adversarial post-hook verdict sound; equivalence execution-proven over 326,457 pairs including the scan's exact domain and every boundary): `Wrap` is the same formula (`%` then the same conditional fix-up), the negative path near the seam is preserved intact, and the `:3344` count>0 guard covers the divisor exactly as before. One census correction from the W2 pre-hook, verified in source: `HasPassedApex` (`Racer.cs:5312-5313`) carries the same construction and is live — it is registered as the W3 join, NOT folded in here (one task per cycle). The two crest scans themselves stay separate by the D1 decision; this pass only unifies the index spelling inside one of them.
+
+⬜ Compile-only at 2457. Pass condition: crest-ceiling behaviour unchanged — the `route crest` / `speedpoint term` ceilings read as before; a drive across a lap seam with crest debug on is the direct probe, not a requirement for the pass to have landed.
 
 ---
 

@@ -3345,8 +3345,7 @@ namespace ARS
             {
                 for (int offset = -CornerCrestWindowNodes; offset <= CornerCrestWindowNodes; offset++)
                 {
-                    int index = (corner.Node + offset) % count;
-                    if (index < 0) index += count;
+                    int index = TrackLoader.Wrap(corner.Node + offset, count);
                     if (TrackPoints[index].SweepCurveRadius > CrestNodeRouteRadiusMaxMeters) continue;
                     float radius = TrackPoints[index].CrestDipRadius;
                     if (radius > 0f && (worst == 0f || radius < worst)) worst = radius;
