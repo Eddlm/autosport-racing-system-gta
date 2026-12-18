@@ -106,6 +106,14 @@ is the *smoothed* radius the systems key on, and the tight one survives as the r
 speed rather than as a number anything drives to. Reading the wrong rung is the kind of defect this file
 exists to catch, and the audit of that whole family is filed rather than settled.
 
+**The apex radius is read through the speedpoints' own window (build 2444).** The region's `DetectedRadius` stays
+the record's radius — the span steps, `WidestRadius`, the merge gate and the picker gates read it. The apex-speed
+path reads `ApexWindowRadius` instead: the tightest `SweepCurveRadius` over the apex's ±`SpeedPointHalfWindowNodes`
+window, clamped to the detected region — the same static check the route's speedpoint marks run, centred on the
+apex rather than on a lattice mark. An unmerged corner's window value sits between `DetectedRadius` and the
+apex-pick tolerance above it; a merged corner may carry a tighter value from its partner's sweep. A synthesised
+corner point with no window value falls back to `DetectedRadius`.
+
 **What hangs off one record.** The speed plan takes the apex speed, computed with the car's own downforce,
 and brakes for it from a target node a fixed lead before the turn-in. The lane takes the corner's line,
 and it *outranks* the ordinary lane while the corner owns the stretch — though not an avoidance lane or a

@@ -1,12 +1,22 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2443** (`e1a08502479286d8`; the route coast rise now decays on any closed gate and rises only while all its gates hold, see BP — was 1dc0abf98cbc463f at 2442). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2444** (`704ef9486d375862`; the corner apex radius is now the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ — was e1a08502479286d8 at 2443). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
 **Section P is closed** (all eighteen verified). Open ledger measured 2026-12-02: **20 prose sections** (route-speed era onward, pass conditions in prose; 19 + AZ) and **86 pipe-rows** (AB back to AF, script recount after AZ).
 Everything answered or disposed of sits in **Answered** at the bottom, out of the way, kept for provenance. The detail of the 30-10 hunt
 stays in `docs/audit/410-hunt-2026-10-30.md`.
+
+---
+
+## BQ · 2026-12-18 (2444) — the corner apex radius is the speedpoint window, centred on the apex
+
+A corner now carries `ApexWindowRadius`: the tightest `SweepCurveRadius` over the apex's ±`SpeedPointHalfWindowNodes` (20) window, clamped to the corner's detected region (the scan positions its `DetectedRadius` was taken over) — the same static check the speedpoint marks run, centred on the apex instead of a mark. Only the apex-speed path reads it (`CornerApexSpeedUncapped`, falling back to `DetectedRadius` when unset — 0 on a synthesised corner). `DetectedRadius` keeps feeding the span steps, `WidestRadius`, the merge gate and the picker gates. Merged corners recompute the window over the union span, so a merged corner can read tighter than its `DetectedRadius` (a partner up to the 50 m merge gate apart, within the apex window).
+
+Pass condition: a corner whose tightest node lies outside the apex's ±20 nodes holds a little more speed on its apex (up to ~2.5 %, the window is at most 5 % wider than `DetectedRadius`); a corner whose tightest node is inside the window brakes exactly as before. Spans, merging and the picker must read as before.
+
+✅ Verified in game on 2444 (Edd, 2026-12-18): «Well I can confirm nothing broke». Logs are clean: 401 Info lines and zero Error/Warn across the 2444 sessions; 7 corners and the 226+251 merge as before; apexes #226 and #725 flown with clean corner-speed verdicts.
 
 ---
 

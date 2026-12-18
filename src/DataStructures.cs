@@ -400,6 +400,7 @@ namespace ARS
         public float SlopeSineTimes90 = 0f;
         public float SupposedRadius = 999f;
         public float DetectedRadius = 999f;
+        public float ApexWindowRadius = 0f; // 0 = not computed; the apex-speed reader falls back to DetectedRadius
         public float WidestRadius = 0f;
 
         public float SurfaceGrip = 1f;

@@ -3411,7 +3411,7 @@ namespace ARS
         public static float CornerApexSpeedUncapped(CornerPoint c, Racer r)
         {
 
-            float radius = c.DetectedRadius;
+            float radius = c.ApexWindowRadius > 0f ? c.ApexWindowRadius : c.DetectedRadius;
             if (radius <= 0f) radius = c.GetPreciseRadius();
 
             if (float.IsInfinity(radius) || float.IsNaN(radius) || radius == 0f) return AiConstants.MaxIntendedSpeedMps;

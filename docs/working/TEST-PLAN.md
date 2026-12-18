@@ -794,6 +794,14 @@ slip angle than at full pedal.
 4. **Confidence and steering together.** In a part-throttle slide with CONF climbing, the allowance tightens as the pedal grows: watch for the steering being trimmed while CONF is high, and for the two hunting back and forth through a long corner.
 5. **Braking counts as zero pedal.** On entry under braking the steering cut comes later than before; a front lock-up or a car turning too sharply under braking is the failure to report.
 
+## Corner apex window radius (build 2444 — driver-verified «nothing broke»)
+
+The apex-speed path now reads `ApexWindowRadius` (the speedpoint ±20-node window centred on the apex, clamped to the detected region) instead of `DetectedRadius`.
+
+1. **Unchanged where the tightest node is near the apex.** A normal corner brakes and holds speed as on 2443.
+2. **Wider only on long corners.** A corner whose tightest node sits more than 20 nodes from the apex holds a little more apex speed (≤ ~2.5 %); watch that it still slows enough.
+3. **Spans and picker unchanged** — entry/exit, merging and the tight-radius picker read `DetectedRadius` as before.
+
 ## Route coast rise decays (build 2443 — compile-only, owed)
 
 `_routeCoastRiseMps` now climbs only while every gate holds and falls at `CoastRiseFallMpsPerSecond` on any

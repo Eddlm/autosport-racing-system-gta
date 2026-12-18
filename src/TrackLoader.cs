@@ -1611,6 +1611,9 @@ namespace ARS
                 ApexRejects.Add(apexNode + " R " + tightestRadius.ToString("0.0") + " (blurred, " + regionTurn.ToString("0.0") + " deg of turn)");
                 return;
             }
+            int apexWindowBack = Math.Min(ARS.SpeedPointHalfWindowNodes, apexPosition - regionStart);
+            int apexWindowForward = Math.Min(ARS.SpeedPointHalfWindowNodes, regionEnd - apexPosition);
+            float apexWindowRadius = ApexWindowRadiusAt(apexNode, apexWindowBack, apexWindowForward, count);
             CornerPoint corner = new CornerPoint
             {
                 Node = apexNode,
@@ -1621,6 +1624,7 @@ namespace ARS
                 ExitNodes = endPosition - apexPosition,
                 SupposedRadius = tightestRadius,
                 DetectedRadius = detectedRadius,
+                ApexWindowRadius = apexWindowRadius,
                 SurfaceGrip = CornerSurfaceGrip(scanNodes[startPosition], scanNodes[endPosition], count)
             };
             corner.WidestRadius = WidestArcRadius(apexNode, corner.StartNode, corner.EndNode, detectedRadius);
@@ -1743,6 +1747,19 @@ namespace ARS
             survivor.Speed = (float)Math.Sqrt(9.81f * survivor.DetectedRadius);
             survivor.EntranceNodes = entranceDistance;
             survivor.ExitNodes = exitDistance;
+            survivor.ApexWindowRadius = ApexWindowRadiusAt(survivor.Node, Math.Min(ARS.SpeedPointHalfWindowNodes, entranceDistance), Math.Min(ARS.SpeedPointHalfWindowNodes, exitDistance), count);
+        }
+
+        static float ApexWindowRadiusAt(int apexNode, int backNodes, int forwardNodes, int count)
+        {
+            float tightest = 999f;
+            for (int step = -backNodes; step <= forwardNodes; step++)
+            {
+                int node = ARS.IsPointToPoint ? apexNode + step : Wrap(apexNode + step, count);
+                float radius = ARS.TrackPoints[node].SweepCurveRadius;
+                if (radius < tightest) tightest = radius;
+            }
+            return tightest;
         }
 
         static float WidestArcRadius(int apexNode, int startNode, int endNode, float tightest)
