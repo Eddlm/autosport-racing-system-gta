@@ -435,10 +435,8 @@ namespace ARS
                 forward.Z = 0f;
                 point.Angle = Vector3.SignedAngle(left, forward, Vector3.WorldUp);
                 if (float.IsNaN(point.Angle) || float.IsInfinity(point.Angle)) point.Angle = 0f;
-                point.GeneralCurveRadius = Circumradius3D(ARS.RouteNodes[Wrap(point.Node - 10, nodeCount)], ARS.RouteNodes[Wrap(point.Node + 10, nodeCount)], ARS.RouteNodes[point.Node]);
                 point.PreciseCurveRadius = Circumradius3D(ARS.RouteNodes[Wrap(point.Node - 4, nodeCount)], ARS.RouteNodes[Wrap(point.Node + 4, nodeCount)], ARS.RouteNodes[point.Node]);
                 point.SweepCurveRadius = SweptRadius(point.Node, nodeCount);
-                point.ExactRadius = Circumradius3D(ARS.RouteNodes[Wrap(point.Node - 2, nodeCount)], ARS.RouteNodes[Wrap(point.Node + 2, nodeCount)], ARS.RouteNodes[point.Node]);
                 float crestCurvature = nodeCount > 2 * CrestSampleNodes + 1
                     ? ARS.CrestCurvature(ARS.RouteNodes[Wrap(point.Node - CrestSampleNodes, nodeCount)],
                         ARS.RouteNodes[point.Node], ARS.RouteNodes[Wrap(point.Node + CrestSampleNodes, nodeCount)])
@@ -452,9 +450,7 @@ namespace ARS
                 point.Direction = nodeCount > 10 ? (ARS.RouteNodes[10] - ARS.RouteNodes[5]).Normalized : Vector3.Zero;
                 point.SlopeSineTimes90 = 0f;
                 point.CrestDipRadius = 0f;
-                point.GeneralCurveRadius = 999f;
                 point.PreciseCurveRadius = 999f;
-                point.ExactRadius = 999f;
                 point.SweepCurveRadius = 999f;
             }
 
@@ -600,7 +596,6 @@ namespace ARS
                     .Append('x').Append(corner.Speed.ToString("0.##", CultureInfo.InvariantCulture))
                     .Append('l').Append(corner.EntranceNodes).Append(',').Append(corner.ExitNodes)
                     .Append('c')
-                    .Append('/').Append(corner.SupposedRadius.ToString("0.##", CultureInfo.InvariantCulture))
                     .Append('/').Append(corner.DetectedRadius.ToString("0.##", CultureInfo.InvariantCulture));
             }
             return text.ToString();
@@ -722,6 +717,9 @@ namespace ARS
             for (int c = 0; c < corners; c++)
             {
                 CornerPoint corner = ARS.Corners[c];
+                /* Apex node: shape offsets are read through the apex's own record. */
+                bool apexIsLive = corner.Node >= 0 && corner.Node < ARS.TrackPoints.Count;
+                if (!apexIsLive) continue;
                 if (Math.Sign(corner.Angle) == 0f) continue;
                 bool laned = Racer.CornerIsLaned(corner);
 
@@ -756,6 +754,9 @@ namespace ARS
             for (int c = 0; c < corners; c++)
             {
                 CornerPoint corner = ARS.Corners[c];
+                /* Apex stamp: the node's own record carries the shape's start, aim and exit. */
+                bool apexIsLive = corner.Node >= 0 && corner.Node < ARS.TrackPoints.Count;
+                if (!apexIsLive) continue;
                 TrackPoint apex = ARS.TrackPoints[corner.Node];
                 apex.LaneShapeStart = Racer.CornerIsLaned(corner) ? shapedStarts[c] : -1;
                 apex.LaneAimNode = shapedStarts[c];
@@ -897,7 +898,7 @@ namespace ARS
                 AddCornerRegion(scanNodes, cornerStartPosition, scanNodes.Count - 1, count, minimumCornerNodes, closeCornerSeconds);
 
             float widestApexRadius = 0f;
-            foreach (CornerPoint counted in ARS.Corners) widestApexRadius = Math.Max(widestApexRadius, counted.SupposedRadius);
+            foreach (CornerPoint counted in ARS.Corners) widestApexRadius = Math.Max(widestApexRadius, counted.DetectedRadius);
             ARS.Log(ARS.LogImportance.Info, "Apex table: " + ARS.Corners.Count + " corners, widest apex radius " + widestApexRadius.ToString("0") + "m");
 
             for (int listed = 0; listed < ARS.Corners.Count; listed++)
@@ -909,7 +910,6 @@ namespace ARS
                 ARS.Log(ARS.LogImportance.Info, "Apex " + (listed + 1) + "/" + ARS.Corners.Count
                     + " node=" + apex.Node
                     + " R=" + apex.DetectedRadius.ToString("0.0")
-                    + " supposed=" + apex.SupposedRadius.ToString("0.0")
                     + " angle=" + apex.Angle.ToString("0.0")
                     + " span=" + apex.StartNode + "-" + apex.EndNode
                     + " " + outside);
@@ -1614,21 +1614,18 @@ namespace ARS
             int apexWindowBack = Math.Min(ARS.SpeedPointHalfWindowNodes, apexPosition - regionStart);
             int apexWindowForward = Math.Min(ARS.SpeedPointHalfWindowNodes, regionEnd - apexPosition);
             float apexWindowRadius = ApexWindowRadiusAt(apexNode, apexWindowBack, apexWindowForward, count);
+            /* The corner record: identity and span over the region, radii from the scan (Angle/Speed derive live). */
             CornerPoint corner = new CornerPoint
             {
                 Node = apexNode,
-                Angle = ARS.TrackPoints[apexNode].Angle,
                 StartNode = scanNodes[startPosition],
                 EndNode = scanNodes[endPosition],
                 EntranceNodes = apexPosition - startPosition,
                 ExitNodes = endPosition - apexPosition,
-                SupposedRadius = tightestRadius,
                 DetectedRadius = detectedRadius,
                 ApexWindowRadius = apexWindowRadius,
                 SurfaceGrip = CornerSurfaceGrip(scanNodes[startPosition], scanNodes[endPosition], count)
             };
-            corner.WidestRadius = WidestArcRadius(apexNode, corner.StartNode, corner.EndNode, detectedRadius);
-            corner.Speed = (float)Math.Sqrt(9.81f * corner.DetectedRadius);
             ARS.Log(ARS.LogImportance.Info, "Corner open: apex=" + apexNode + " tightestR=" + tightestRadius.ToString("0.0")
                 + " speedR=" + corner.DetectedRadius.ToString("0.0")
                 + " nodesToDouble=" + nodesToDouble + "/" + exitMaxStep + (nodesToDouble >= exitMaxStep ? " (did not double)" : ""));
@@ -1743,8 +1740,6 @@ namespace ARS
             survivor.StartNode = ARS.IsPointToPoint ? survivor.Node - entranceDistance : Wrap(survivor.Node - entranceDistance, count);
             survivor.EndNode = ARS.IsPointToPoint ? survivor.Node + exitDistance : Wrap(survivor.Node + exitDistance, count);
             survivor.SurfaceGrip = CornerSurfaceGrip(survivor.StartNode, survivor.EndNode, count);
-            survivor.WidestRadius = WidestArcRadius(survivor.Node, survivor.StartNode, survivor.EndNode, survivor.DetectedRadius);
-            survivor.Speed = (float)Math.Sqrt(9.81f * survivor.DetectedRadius);
             survivor.EntranceNodes = entranceDistance;
             survivor.ExitNodes = exitDistance;
             survivor.ApexWindowRadius = ApexWindowRadiusAt(survivor.Node, Math.Min(ARS.SpeedPointHalfWindowNodes, entranceDistance), Math.Min(ARS.SpeedPointHalfWindowNodes, exitDistance), count);
@@ -1760,37 +1755,6 @@ namespace ARS
                 if (radius < tightest) tightest = radius;
             }
             return tightest;
-        }
-
-        static float WidestArcRadius(int apexNode, int startNode, int endNode, float tightest)
-        {
-            int count = ARS.TrackPoints.Count;
-            int span = ArcSpan(startNode, endNode, count);
-            if (span < 2) return tightest;
-            float swept = 0f;
-            for (int i = 0; i <= span; i++) swept += ARS.TrackPoints[ArcNode(startNode, i, count)].Angle;
-            float turn = Math.Abs(swept) / GeometryWindowNodes;
-            if (turn < 1f || turn > 179f) return tightest;
-            float halfWidth = Math.Max(1f, ARS.TrackPoints[apexNode].TrackHalfWidth);
-            float widest = Math.Max(1f, tightest - halfWidth) + 2f * halfWidth / (1f - (float)Math.Cos(turn * Math.PI / 360f));
-            float room = StraightRunBeforeMetres(startNode);
-            if (room > 5f)
-            {
-                float capped = 2f * room / (turn * (float)Math.PI / 180f);
-                if (capped < widest) widest = capped;
-            }
-            return Math.Max(tightest, Math.Min(widest, 5000f));
-        }
-
-        static float StraightRunBeforeMetres(int startNode)
-        {
-            int previous = ARS.Corners.Count - 1;
-            if (previous < 0 || startNode < 0) return 0f;
-            CornerPoint before = ARS.Corners[previous];
-            if (before.EndNode < 0) return 0f;
-            float room = ARS.TrackPoints[startNode].CumulativeDistance - ARS.TrackPoints[before.EndNode].CumulativeDistance;
-            if (!ARS.IsPointToPoint && room < 0f && ARS.RouteLengthMeters > 0f) room += ARS.RouteLengthMeters;
-            return room;
         }
 
         static float SweptRadius(int node, int count)

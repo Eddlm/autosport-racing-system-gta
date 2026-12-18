@@ -107,7 +107,7 @@ speed rather than as a number anything drives to. Reading the wrong rung is the 
 exists to catch, and the audit of that whole family is filed rather than settled.
 
 **The apex radius is read through the speedpoints' own window (build 2444).** The region's `DetectedRadius` stays
-the record's radius — the span steps, `WidestRadius`, the merge gate and the picker gates read it. The apex-speed
+the record's radius — the span steps, the merge gate and the picker gates read it. The apex-speed
 path reads `ApexWindowRadius` instead: the tightest `SweepCurveRadius` over the apex's ±`SpeedPointHalfWindowNodes`
 window, clamped to the detected region — the same static check the route's speedpoint marks run, centred on the
 apex rather than on a lattice mark. An unmerged corner's window value sits between `DetectedRadius` and the

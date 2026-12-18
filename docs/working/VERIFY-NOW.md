@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2444** (`704ef9486d375862`; the corner apex radius is now the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ — was e1a08502479286d8 at 2443). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2450** (`17b93eef02a36015`; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -12,11 +12,19 @@ stays in `docs/audit/410-hunt-2026-10-30.md`.
 
 ## BQ · 2026-12-18 (2444) — the corner apex radius is the speedpoint window, centred on the apex
 
-A corner now carries `ApexWindowRadius`: the tightest `SweepCurveRadius` over the apex's ±`SpeedPointHalfWindowNodes` (20) window, clamped to the corner's detected region (the scan positions its `DetectedRadius` was taken over) — the same static check the speedpoint marks run, centred on the apex instead of a mark. Only the apex-speed path reads it (`CornerApexSpeedUncapped`, falling back to `DetectedRadius` when unset — 0 on a synthesised corner). `DetectedRadius` keeps feeding the span steps, `WidestRadius`, the merge gate and the picker gates. Merged corners recompute the window over the union span, so a merged corner can read tighter than its `DetectedRadius` (a partner up to the 50 m merge gate apart, within the apex window).
+A corner now carries `ApexWindowRadius`: the tightest `SweepCurveRadius` over the apex's ±`SpeedPointHalfWindowNodes` (20) window, clamped to the corner's detected region (the scan positions its `DetectedRadius` was taken over) — the same static check the speedpoint marks run, centred on the apex instead of a mark. Only the apex-speed path reads it (`CornerApexSpeedUncapped`, falling back to `DetectedRadius` when unset — 0 on a synthesised corner). `DetectedRadius` keeps feeding the span steps, the merge gate and the picker gates (`WidestRadius` deleted at 2445 — it was written and read by nothing). Merged corners recompute the window over the union span, so a merged corner can read tighter than its `DetectedRadius` (a partner up to the 50 m merge gate apart, within the apex window).
 
 Pass condition: a corner whose tightest node lies outside the apex's ±20 nodes holds a little more speed on its apex (up to ~2.5 %, the window is at most 5 % wider than `DetectedRadius`); a corner whose tightest node is inside the window brakes exactly as before. Spans, merging and the picker must read as before.
 
 ✅ Verified in game on 2444 (Edd, 2026-12-18): «Well I can confirm nothing broke». Logs are clean: 401 Info lines and zero Error/Warn across the 2444 sessions; 7 corners and the 226+251 merge as before; apexes #226 and #725 flown with clean corner-speed verdicts.
+
+---
+
+## BR · 2026-12-18 (2450, was 2445) — dead fields deleted, corner copies de-copied, Angle hardened
+
+Deleted, all with zero readers verified by grep: `TrackPoint.ExactRadius` and `GeneralCurveRadius` (with `CornerPoint.GetRadius()`), `CornerPoint.WidestRadius` with `WidestArcRadius`/`StraightRunBeforeMetres` (written twice, read by nothing — the pre-hook caught this; DESIGN.md and this ledger named it as a live reader, both corrected), `CornerPoint.SlopeSineTimes90` (never written), `CornerPoint.SupposedRadius` (identical to `DetectedRadius` on every corner in the apex table; the one synthesised fallback kept the 999 default and nothing read it there), and `RouteSpeedPoint.RawRadius` (written once, read never). De-copied: `CornerPoint.Angle` now forwards to the live `TrackPoints[Node].Angle` behind a bounds guard, and `CornerPoint.Speed` is a computed property over `DetectedRadius`. Both stale comments fixed (`GovernsRadius` interval prose; the `RawRadius` display claim). The corner signature drops its `/<supposed>` segment — both sides of every comparison are same-build, so equality semantics hold; 2445 signature lines cannot be diffed against 2444's. No speed, lane or crest law moved. Hardening at 2447 (owner's call «Yeah 1»): the span readers that index a corner's nodes now bounds-check first (`CornerOutsideSign`, `TrackTurnSign` returning its fallback, the lane-field apex stamp, `GetPreciseRadius` returning the 999 sentinel), and `SyncCornerContexts` re-points every retained context at the rebuilt table's corner object on revision change — learned offsets stay with the node, geometry always comes from the current build, so a same-length swap can no longer pair old radii with a refreshed angle. The adversarial re-review of the hardening (verdict sound) added at 2449–2450: the first lane-field loop took the same apex guard as its stamp loop, and the lane ask's entrance/shape samples branch on in-range names, so no corner node reaches the lattice unguarded; guards are no-ops in range.
+
+✅ Verified in game at 2450 (Edd, 2026-12-18): «Ingame behavior seems the same, which is good news» — the whole batch (deletions, Angle forwarding + hardening, corner guards) reads as before.
 
 ---
 

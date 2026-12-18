@@ -357,8 +357,7 @@ namespace ARS
     public class RouteSpeedPoint
     {
         public int Node;
-        public float RawRadius;        // the node's own SweepCurveRadius, for display
-        public float GovernsRadius;    // the tightest radius from the previous mark through this one, for the term
+        public float GovernsRadius;    // the tightest SweepCurveRadius in the SpeedPointHalfWindowNodes window centred on this mark, for the term
         public int CrestPeakNode = -1;     // the crest region linked to this mark (its nearest mark), -1 = none
         public float CrestDipRadius = 0f;  // that crest's tightest vertical radius
         public float CrestBlend = 0f;      // the crest's bite at this mark's opening: 1 at 400 m, 0 at 800 m and wider
@@ -370,10 +369,8 @@ namespace ARS
         public Vector3 Position = Vector3.Zero;
         public float Angle = 0f;
         public Vector3 Direction = Vector3.Zero;
-        public float GeneralCurveRadius = 999f;
         public float PreciseCurveRadius = 999f;
         public float SweepCurveRadius = 999f;
-        public float ExactRadius = 999f;
         public float SlopeSineTimes90 = 0f;
         public float CrestDipRadius = 0f;   // vertical radius at this node, crest positive, 0 = no vertical bend
         public float TrackHalfWidth = 5f;
@@ -388,26 +385,28 @@ namespace ARS
         public float SurfaceGrip = 1f;
     }
 
+    // A detected corner feature, built once over its region of TrackPoints. Angle is not stored: it forwards to the
+    // live TrackPoints[Node], so a corner is only valid against the lattice it was built on. The Track Creator V2
+    // parity pass stashes its corners past the restore (its draws read Node only); nobody may read Angle off them.
+    // GetPreciseRadius below is bounds-guarded the same way, so the class as a whole stays lattice-coupled but safe.
     public class CornerPoint
     {
         public int Node = 0;
-        public float Angle = 0f;
+        /* Apex turn, read live off the apex TrackPoint. */
+        public float Angle => Node >= 0 && Node < ARS.TrackPoints.Count ? ARS.TrackPoints[Node].Angle : 0f;
         public int StartNode = -1;
         public int EndNode = -1;
         public int EntranceNodes = 5;
         public int ExitNodes = 5;
-        public float Speed = 999;
-        public float SlopeSineTimes90 = 0f;
-        public float SupposedRadius = 999f;
+        /* Reference speed over the detected radius: build-time bookkeeping only (worth-an-apex, merge gap timing, signature). */
+        public float Speed => (float)Math.Sqrt(9.81f * DetectedRadius);
         public float DetectedRadius = 999f;
         public float ApexWindowRadius = 0f; // 0 = not computed; the apex-speed reader falls back to DetectedRadius
-        public float WidestRadius = 0f;
 
         public float SurfaceGrip = 1f;
         public float WorstCrestRadiusM = -1f;
 
-        public float GetRadius() => ARS.TrackPoints[Node].GeneralCurveRadius;
-        public float GetPreciseRadius() => ARS.TrackPoints[Node].PreciseCurveRadius;
+        public float GetPreciseRadius() => Node >= 0 && Node < ARS.TrackPoints.Count ? ARS.TrackPoints[Node].PreciseCurveRadius : 999f;
     }
 
     public class Bump

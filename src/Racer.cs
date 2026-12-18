@@ -547,9 +547,15 @@ namespace ARS
 
             if (_cornersRevisionSeeded == ARS.CornersRevision) return;
             _cornersRevisionSeeded = ARS.CornersRevision;
+            /* Point refresh: a rebuilt table re-points every retained context at its new corner object.
+               The learned numbers stay with the node; the geometry they judge must be the new build's. */
             foreach (CornerPoint corner in ARS.Corners)
-                if (!_cornerContexts.ContainsKey(corner.Node))
+            {
+                if (_cornerContexts.TryGetValue(corner.Node, out CornerContext retained))
+                    retained.Point = corner;
+                else
                     _cornerContexts[corner.Node] = new CornerContext { Point = corner, BrakeFactor = CornerContext.BrakeFactorSeed };
+            }
 
             List<int> stale = new List<int>();
             foreach (int node in _cornerContexts.Keys)
@@ -995,7 +1001,10 @@ namespace ARS
             laneRequest = dynamicOwns ? dynamicAsk : steerRefOffset;
             if (following)
             {
-                bool beforeEntrance = toEntrance > speedMps * ARS.LaneShapePreviewSeconds;
+                /* Entrance sample: an out-of-range entrance reads the shape sample instead. */
+                bool entranceIsLive = entranceNode >= 0 && entranceNode < ARS.TrackPoints.Count
+                    && lineCorner.Node >= 0 && lineCorner.Node < ARS.TrackPoints.Count;
+                bool beforeEntrance = entranceIsLive && toEntrance > speedMps * ARS.LaneShapePreviewSeconds;
                 int askNode; float aim;
                 // Ask and edge are measured at the SAME node — the narrowing-road mismatch between a
                 // preview-measured ask and a clamp-measured edge is a recorded past bug, not a convention.
@@ -1007,8 +1016,10 @@ namespace ARS
                 }
                 else
                 {
-                    TrackPoint sample = ARS.TrackPoints[laneShapeNode];
-                    bool inShape = sample.LaneShaped && sample.LaneShapeApex == lineCorner.Node;
+                    /* Shape sample: a live shape node answers; otherwise the apex itself answers. */
+                    bool sampleIsLive = laneShapeNode >= 0 && laneShapeNode < ARS.TrackPoints.Count;
+                    TrackPoint sample = sampleIsLive ? ARS.TrackPoints[laneShapeNode] : null;
+                    bool inShape = sample != null && sample.LaneShaped && sample.LaneShapeApex == lineCorner.Node;
                     askNode = inShape ? laneShapeNode : lineCorner.Node;
                     float askEdge = Math.Max(ARS.TrackPoints[askNode].TrackHalfWidth - VehicleData.SlidingWidthMetres * 0.5f, 0f);
                     aim = ARS.TrackPoints[askNode].LaneLineShare * askEdge;
@@ -2501,9 +2512,13 @@ namespace ARS
 
         static float CornerOutsideSign(CornerPoint corner)
         {
+            /* The apex angle first; the span walk only when the apex itself reads straight. */
             float angle = corner.Angle;
-            if (Math.Sign(angle) == 0f && corner.StartNode >= 0 && corner.EndNode >= 0)
+            bool angleIsStraight = Math.Sign(angle) == 0f;
+            bool spanIsInRange = corner.StartNode >= 0 && corner.StartNode < ARS.TrackPoints.Count && corner.EndNode >= 0 && corner.EndNode < ARS.TrackPoints.Count;
+            if (angleIsStraight && spanIsInRange)
             {
+                /* Span walk: the entry-to-exit turn stands in for a straight-reading apex. */
                 Vector3 entry = ARS.TrackPoints[corner.StartNode].Direction;
                 Vector3 exit = ARS.TrackPoints[corner.EndNode].Direction;
                 angle = Vector3.SignedAngle(entry, exit, Vector3.WorldUp);
@@ -3623,6 +3638,10 @@ namespace ARS
 
         int TrackTurnSign(int fromNode, int toNode, int fallback)
         {
+            /* Both ends must name live nodes; a retained or synthesised span falls back. */
+            bool fromIsLive = fromNode >= 0 && fromNode < ARS.TrackPoints.Count;
+            bool toIsLive = toNode >= 0 && toNode < ARS.TrackPoints.Count;
+            if (!fromIsLive || !toIsLive) return fallback;
             Vector3 a = ARS.TrackPoints[fromNode].Direction;
             Vector3 b = ARS.TrackPoints[toNode].Direction;
             float turn = a.X * b.Y - a.Y * b.X;
@@ -5270,8 +5289,8 @@ namespace ARS
                 CornerPoint cp = original ?? new CornerPoint();
                 if (original == null)
                 {
+                    /* The synthesised corner borrows the apex node's live angle through its Node. */
                     cp.Node = NextApexNode;
-                    cp.Angle = ARS.TrackPoints[NextApexNode].Angle;
                     cp.DetectedRadius = NextApexRadius;
                 }
                 Brain.Corner = new Corner(NextApexSpeed, cp);

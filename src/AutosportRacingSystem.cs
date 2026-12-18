@@ -55,7 +55,7 @@ namespace ARS
         // nodes along the route, route-owned. Each mark REPORTS the law over a speed of its own: the tightest
         // radius in the SpeedPointHalfWindowNodes centred on it (± the half-window) — it answers for the road
         // around it, not history before it, so adjacent marks overlap and a bend reaches the term one window
-        // earlier. RawRadius keeps the mark's own node radius for the label. Speeds are computed for the
+        // earlier. Speeds are computed for the
         // focus racer from its own law at draw time; mechanical grip belongs to the car, not the road.
         // Rebuild keys on CornersRevision plus node count, so a same-length route replacement cannot hide.
         public const int SpeedPointPitchNodes = 20;
@@ -89,7 +89,6 @@ namespace ARS
                 SpeedPointMarks.Add(new RouteSpeedPoint
                 {
                     Node = node,
-                    RawRadius = TrackPoints[node].SweepCurveRadius,
                     GovernsRadius = worst
                 });
             }

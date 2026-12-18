@@ -1,0 +1,63 @@
+# Dead-field deletion and corner de-copying — A+B pass
+
+Status: **IMPLEMENTED at build 2448 (`23a40f5777ab55a8`; hardening at 2447; compile-only until driven). Pre-hook reviewed (deepseek-v4.1-flash seat) and post-hook reviewed (Sulla seat, verdict concerns — two majors hardened at 2447 on the owner's word; re-review pending).** Written against `src/DataStructures.cs` (507 lines), `src/TrackLoader.cs` (2012 lines), `src/Racer.cs`, `src/AutosportRacingSystem.cs` at commit `58e4a12` (build 2444). Owner's order 2026-12-18: «Lets do A and B» — A = delete the dead fields, B = de-copy the corner duplicates. The shared window-helper (item C from the scout) is explicitly OUT of this pass.
+
+## Scope and non-goals
+
+Every change removes a stored copy or a dead field. No speed, lane or crest law moves. Non-goals, with reasons:
+
+- **No shared `TightestSweepWindow` helper (C).** The marks loop and `ApexWindowRadiusAt` stay as-is; unifying the computation is a separate pass with a drive attached. This pass must be provably behaviour-free.
+- **No keeping `WidestRadius` as documentation.** The pre-hook proved it has zero readers (declaration `DataStructures.cs:404`, writes `TrackLoader.cs:1630,1746`, no reads anywhere). It joins the delete set instead of the keep list, and `WidestArcRadius`/`StraightRunBeforeMetres` go with it — their only callers are those two writes.
+- **No `CornerPoint : RouteSpeedPoint` inheritance, no single-list merge.** Dropped by the owner («Okay nothing then») before this pass; the two lifecycles (dense rebuilt lattice vs sparse detected features) stay distinct. The crest laws stay distinct too: the corner's hard ±30-node cap vs the mark's blended linked crest.
+
+## DELETE (field + writes; zero readers verified by grep + pre-hook)
+
+1. `TrackPoint.ExactRadius` (`DataStructures.cs:376`) and its two writes (`TrackLoader.cs:441,457`). Zero readers.
+2. `TrackPoint.GeneralCurveRadius` (`DataStructures.cs:373`) + `CornerPoint.GetRadius()` (`:409`) and writes (`TrackLoader.cs:438,455`). `GetRadius()` has zero callers; `docs/audit/32-settings-docs-deadcode.md:36` already recorded it dead.
+3. `CornerPoint.SlopeSineTimes90` (`DataStructures.cs:400`). No writer exists at all for the corner's field; `TrackPoint.SlopeSineTimes90` and its readers (`Racer.cs:4973,5358`, nitrous gate local `:3991`) are untouched.
+4. `RouteSpeedPoint.RawRadius` (`DataStructures.cs:360`) and its one write (`AutosportRacingSystem.cs:92`). Zero readers. Both comments asserting a display use die in the same edits (`DataStructures.cs:360`, `AutosportRacingSystem.cs:58` sentence).
+5. `CornerPoint.WidestRadius` (`DataStructures.cs:404`), writes (`TrackLoader.cs:1630,1746`), and the helpers `WidestArcRadius` (`TrackLoader.cs:1765`) + `StraightRunBeforeMetres` (`:1785`) — single-caller chain, all dead. `ArcSpan`/`ArcNode` stay: check for other callers before deleting anything they share.
+
+## DE-COPY
+
+6. `CornerPoint.Angle` — stored copy of `TrackPoints[Node].Angle` (writes `TrackLoader.cs:1620` in the object initializer and `Racer.cs:5274` on the synthesised fallback) becomes a bounds-guarded forwarding property:
+
+   ```csharp
+   public float Angle => Node >= 0 && Node < ARS.TrackPoints.Count ? ARS.TrackPoints[Node].Angle : 0f;
+   ```
+
+   Both writes die. Readers (all become live-lattice reads): `Racer.cs:278,476,1413,2504,2532,2620,3863,4139`; `TrackLoader.cs:599` (signature), `:725,:729,:913`. Rationale for the guard, from the pre-hook check: a bare indexer would throw `IndexOutOfRangeException` on any corner retained across a route change, where the field returned a stale float. A class comment on `CornerPoint` records the live-lattice precondition: the stashed V2 parity corners (`_v2Corners`, `AutosportRacingSystem.TrackCreatorV2.cs:28,579`) are built on the copy lattice and kept after restore (`TrackLoader.cs:385-405`); no reader touches their `Angle` today (draws read `.Node` only — `TrackVisuals.cs:42,68,85,117,142`, `TrackCreatorV2.cs:896-901`), and `CornerSignature` is called inside the try before restore (`TrackLoader.cs:381`). The guard keeps that latent coupling from ever throwing; the comment names it.
+7. `CornerPoint.SupposedRadius` (`DataStructures.cs:401`) — deleted. Proven identical to `DetectedRadius` on every path: `tightestRadius` assigned only at `TrackLoader.cs:1534,1538`; `detectedRadius = tightestRadius` at `:1551`, never reassigned; both fields set from it at `:1625,:1626`; `ExtendMergedCorner` (`:1738-1751`) touches neither, so a survivor keeps its own pair. Readers repointed: signature drops the `/<supposed>` segment (`:603`, format `/<detected>`), widest-apex log reads `DetectedRadius` (`:900`), apex table drops `supposed=` (`:912`). Equality semantics hold: both sides of every signature comparison are produced by the same code in the same build (`TrackLoader.cs:567,571`; creator parity `TrackFile.cs:338`); nothing persists or parses the string.
+8. `CornerPoint.Speed` (`DataStructures.cs:399`) — stored `sqrt(9.81f * DetectedRadius)` becomes a computed property reproducing the expression verbatim:
+
+   ```csharp
+   public float Speed => (float)Math.Sqrt(9.81f * DetectedRadius);
+   ```
+
+   Both writes die (`TrackLoader.cs:1631,1747` — the merge write was already a numeric no-op, recomputing the same expression from an unmutated `DetectedRadius`). `DetectedRadius` has exactly one post-construction mutation (`Racer.cs:5275`, synthesised fallback, before any reader runs). No `.Point.Speed` reader exists; `Corner.Speed` on the wrapper (`DataStructures.cs:439`) is a separate field fed by `NextApexSpeed`. The `x` signature segment stays (dropping it would cost a second format break for no gain — considered and rejected, pre-hook alternative noted).
+
+## KEEP (verified live — do not touch)
+
+`TrackPoint.PreciseCurveRadius` (aim `Racer.cs:954`, span walk `TrackLoader.cs:1733`, `GetPreciseRadius` fallbacks `Racer.cs:3136` / `AutosportRacingSystem.cs:3415`), `TrackPoint.SweepCurveRadius` (the law; 16 textual sites), `TrackPoint.SlopeSineTimes90`, per-node `TrackPoint.CrestDipRadius` (writer `TrackLoader.cs:446`; crest-region builder reads `:473,1383,1400,1413,1448`; corner crest scan `AutosportRacingSystem.cs:3365`), `CornerPoint.DetectedRadius/ApexWindowRadius/SurfaceGrip/WorstCrestRadiusM`, `RouteSpeedPoint.GovernsRadius` + crest trio, `CornerPoint.GetPreciseRadius()`.
+
+## PROSE FIXES (already false today, die or are corrected in this pass)
+
+- `DataStructures.cs:361` — `GovernsRadius` comment still describes the old previous-mark interval law; the code takes a centred ±20 window (`AutosportRacingSystem.cs:78`). Rewrite to match.
+- `DataStructures.cs:360` `RawRadius` comment and `AutosportRacingSystem.cs:58` RawRadius sentence — die with the field (item 4).
+- Doc sync, per the pre-hook sweep (verified this turn): `docs/DESIGN.md:110` names `WidestRadius` as a `DetectedRadius` reader — remove the name (the rest of that sentence stays true). `docs/working/VERIFY-NOW.md:15` (the BQ section, build 2444's permanent record) — the clause naming `WidestRadius` must be annotated, not silently rewritten, per the ledger's audit-trail rule («…, `WidestRadius` — deleted at 2445» style). `docs/working/PLAN-APEX-WINDOW-RADIUS.md` is a frozen record — leave it. `AGENTS/AGENTS-STEERING.md:893` cites `ExactRadius`/`GeneralCurveRadius` in the radius ladder — reword to the live ladder (`Sweep`/`Precise`). ars skill `references/corner-radius-and-speed.md`: the table rows for `GeneralCurveRadius`/`SupposedRadius` and the line `corner.Speed = sqrt(9.81 * SupposedRadius)` (`:71`) are already wrong — correct in this pass; `references/corner-pipeline.md`, `runtime-and-debug-surface.md`, `route-speed.md` mention the deleted names — sweep and fix.
+
+## Acceptance
+
+- Build green via `bash build/ars_build.sh`; sha256 triple proves bin = dist = deployed; build counter increments once (quote the green build).
+- Grep proof after edits: zero hits for `ExactRadius`, `GeneralCurveRadius`, `GetRadius(`, `RawRadius`, `SupposedRadius`, `WidestRadius`, `WidestArcRadius`, `StraightRunBeforeMetres` in `src/`; `corner.SlopeSineTimes90` gone; `CornerPoint` has no `Angle`/`Speed` field writes left.
+- VS Code diagnostics before/after on touched files: no new errors on the edited spans (the bridge's pre-existing partial-project false positives — `Tips`, `BiarcGenerator` — are baseline noise, not regressions; name them if they persist).
+- Behaviour-free claim: no drive owed for correctness (deletions + forwarding reads of identical values), but the standing rule still applies — compile-only until Edd drives; a drive is the regression check, not a requirement for the pass to land.
+- Post-hook: Sulla adversarial review of the landed diff (standing duty), then docs/ledger sync in the same pass.
+
+## Review record
+
+Pre-hook (deepseek-v4.1-flash:1017, read-only, 77s): items 1,2,3,4,6,7 sound; item 5 needs-change (bounds guard + live-lattice comment) — adopted; item 8 keep-list refuted on `WidestRadius` — adopted as delete item 5 above. Missed reader `Racer.cs:2620` (`judged.Angle`) — adopted into item 6's reader list. Doc scope corrected both ways (DESIGN/VERIFY need only the `WidestRadius` name; STEERING + ars skill need more) — adopted. Rejected: dropping the signature `x` segment (second format break, no gain). Unverified residual: nothing outside `src/`+`docs/` (e.g. DLCMagic reflection) references the deleted members — no code claim in this pass depends on it.
+
+Post-hook (Sulla seat, deepseek-v4.1-flash:1017 spawn, verdict **concerns**, 131s; delegate default has since moved to glm-5.3-flash/ollama-cloud/medium per owner): two majors on the forwarding `Angle`, verified in source by the lead — (1) `CornerOutsideSign` (`Racer.cs:2502-2512`) falls back to unguarded `TrackPoints[StartNode]/[EndNode]` indexing when `Angle` reads 0, so an out-of-range retained corner goes from a safe stale float to an IndexOutOfRangeException every tick (siblings `TrackTurnSign` `Racer.cs:3624-3631` and the `TrackLoader.cs:754` lane-field index share the exposure; `GetPreciseRadius` noted as a nit and the class comment now says so); (2) a same-length lattice swap now pairs a retained corner's old radii with a refreshed angle, and `_cornerContexts` retention (`Racer.cs:548-557`, keyed by node only) makes that reachable — the stored copy was captured with its radii from the same build. Both are design trade-offs (guard the siblings + refresh contexts on revision, vs revert to the stored field), left for the owner's call; NOT fixed in this pass. Minors adopted: `SKILL.md:324` WidestRadius mention removed; VERIFY-NOW BQ sentence re-parsed and the SupposedRadius equality scoped to the apex table (the synthesised fallback never had it); AGENTS.md tyre clause flagged as out-of-scope ride-along (pre-existing working-notes edit, not touched). Nothing else in the diff was impugned; the reviewer confirmed the signature equality, ArcSpan/ArcNode survival with live callers, and the string-format break as admitted.
+
+Hardening (owner's call «Yeah 1», builds 2447–2448): (1) `CornerOutsideSign` span fallback now requires both span ends in range; `TrackTurnSign` returns its fallback when either end is out of range (covers the synthesised corner's `-1` span at `Racer.cs:278` and `:3877`); the lane-field apex stamp (`TrackLoader.cs:751`) skips an out-of-range apex; `GetPreciseRadius` returns the 999 sentinel out of range. (2) `SyncCornerContexts` re-points every retained context's `Point` at the rebuilt table's corner object on revision change, preserving learned `BrakeFactor`/`CornerSpeedOffsetMps`/`RequiresBraking` — geometry and angle now always come from the same build. `_laneHeldCorner` needs no refresh: re-selection from the live table is conditional (`previousLaneCorner == null || HasPassedApex(...)`, `Racer.cs:911-914`), so a mid-corner rebuild retains the old object — but every consumer dead-ends in a guard (`SignedMetresToNode :3613-3620`, `TrackTurnSign :3634-3644`, `ClampOutwardAsk :1416-1418`, `CornerEntranceNode :2857-2867`), and the staleness (old span/radii, live-forwarded angle) is identical to what stored copies gave before the de-copy; cleared on spawn (`Racer.cs:877`). Re-review (glm-5.3-flash/ollama-cloud, verdict sound): both majors closed; minors adopted in the same pass — the first `BuildLaneField` loop gained the apex guard for symmetry (`TrackLoader.cs:723`) and the entrance/shape samples branch on in-range names (`Racer.cs:1004-1025`); the dead `RebuildLaneField` entry (`TrackLoader.cs:606-609`, zero callers in `src/`+`docs/`) is left for a later sweep.
