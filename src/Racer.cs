@@ -5308,9 +5308,7 @@ namespace ARS
             int count = ARS.TrackPoints.Count;
             if (count <= 0) return false;
             int startNode = _lapStartNode >= 0 ? _lapStartNode : CurrentTrackPoint.Node;
-            int delta = apexNode - startNode;
-            delta %= count;
-            if (delta < 0) delta += count;
+            int delta = TrackLoader.Wrap(apexNode - startNode, count);
             if (_lapOdometer - _lapStartOdometer < delta) return false;
 
             return ForwardNodeDistance(apexNode) > count / 2;
