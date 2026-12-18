@@ -1531,12 +1531,8 @@ namespace ARS
             int regionStart = startPosition;
             int regionEnd = endPosition;
 
-            float tightestRadius = float.MaxValue;
-            for (int position = startPosition; position <= endPosition; position++)
-            {
-                float radius = ARS.TrackPoints[scanNodes[position]].SweepCurveRadius;
-                if (radius < tightestRadius) tightestRadius = radius;
-            }
+            /* Region tightest: the region's first node is always a corner-signal node (radius under the ceiling), so the shared window's seed never binds here. */
+            float tightestRadius = TightestSweepWindow(scanNodes[startPosition], 0, endPosition - startPosition, count);
 
             int apexPosition = startPosition;
             float apexTolerance = tightestRadius * (1f + ApexSameRadiusShare);

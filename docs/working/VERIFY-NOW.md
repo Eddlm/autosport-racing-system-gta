@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2452** (`f2c97c5e0b4b0608`; 2451's was d8a02d4b6c0ed0f0; 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2453** (`9ed2632cbcb06083`; 2452's was f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0; 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -33,6 +33,14 @@ Deleted, all with zero readers verified by grep: `TrackPoint.ExactRadius` and `G
 `TrackLoader.TightestSweepWindow(centre, back, forward, count)` now computes both the speedpoint marks' `GovernsRadius` (the ±20 window) and a corner's `ApexWindowRadius` (the region-clamped window) — the two scan bodies collapsed into one; `ApexWindowRadiusAt` deleted. Behaviour 1:1 on every reachable path (adversarial post-hook verdict sound): on point-to-point the helper skips out-of-range steps where the deleted body indexed them unguarded, but both apex callers clamp the window inside the detected region / survivor span, so the skip never fires; on circuits it is a pure extraction. Contract: `count` must be `TrackPoints.Count` (pinned in the helper's comment).
 
 ⬜ Compile-only at 2452. Pass condition: marks' TERM draws and corner detection/merge logs read as before; apex speeds unchanged — a drive is the regression check, not a requirement for the pass to have landed.
+
+---
+
+## BT · 2026-12-18 (2453) — the corner-region tightest reads the shared window (compile-only)
+
+The scan that takes a detected region's tightest `SweepCurveRadius` (the value that becomes `DetectedRadius`) now calls `TrackLoader.TightestSweepWindow` over the region's node span instead of its own loop — the third body collapsed into the C1 helper. Behaviour 1:1 on every reachable path (adversarial post-hook verdict sound): the region's first node is always a corner-signal node (`radius < CornerCeilingMeters` 150 — set at the scan's entry and direction-flip sites and passed unchanged at every close), so the min is set at the first step in both bodies and the seed change (`float.MaxValue` → 999f) never binds; the positional walk over `scanNodes` is identical on point-to-point and circuits, seam-crossing included. `IsWorthAnApex`'s gap walk stays its own body — it is an existence predicate (any node over the ceiling between the apexes), not a tightest-value scan; that exclusion is a recorded decision (plan C2), not an oversight.
+
+⬜ Compile-only at 2453. Pass condition: corner detection/merge logs (`Corner open`, apex table, reject lines) read identically and apex speeds are unchanged — a drive is the regression check, not a requirement for the pass to have landed.
 
 ---
 
