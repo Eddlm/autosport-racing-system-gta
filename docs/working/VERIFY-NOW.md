@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2454** (`d95d5769b80013e5`; 2453's was 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0; 2450's was 17b93eef02a36015; 2452's was f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0; 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2455** (`4b059b306d8d8746`; 2454's was d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -49,6 +49,14 @@ The scan that takes a detected region's tightest `SweepCurveRadius` (the value t
 `ARS.CrestCeilingFor(crestRadius, gravity)` now computes the crest ceiling `sqrt(MaxCrestLift · gravity · radius)` — the corner cap (`CornerCrestCeiling`), the mark crest (`ApplyMarkCrest`) and both crest log lines call it instead of carrying four copies of the expression. Pure extraction (adversarial post-hook verdict sound): identical operands, order and gates at all four sites, so results are bit-identical; `MaxCrestLift` stays a fresh per-call read (menu changes stay live). The two crest scans stay separate by recorded decision — the corner's lazy ±30 window over per-node `CrestDipRadius` (gated on sweep ≤ 500 m) and the marks' build-time linked-region radius select over different node sets with different lifetimes, so unifying them would change values, not just code (plan D1).
 
 ⬜ Compile-only at 2454. Pass condition: the `route crest` and `speedpoint term` log ceilings read identically to 2453 on a cresty track — a drive is the regression check, not a requirement for the pass to have landed.
+
+---
+
+## BV · 2026-12-18 (2455) — every wrap idiom reads the one Wrap (compile-only)
+
+`TrackLoader.Wrap(index, count)` is now `internal static`, and every `((x % count) + count) % count` spelling in `src/` — brake-aim fallback, proto-arc walks, slope sampler, `ComputeRouteRadius`, the nearest-node search, `WrappedNode`'s circuit branch, the visual delta walks, `ArcNode`, the repository's `clampOrWrap`, and the hand-rolled copy at `Racer.cs:4717` — calls it. Behaviour 1:1 on every reachable path (adversarial post-hook verdict sound; arithmetic identity proven for all residues including negatives, and the count==0 throw is identical in both spellings). Recorded decisions (plan W1): bare-`%` sites leaning on non-negativity stay as written — including the corner crest scan's hand-rolled wrap at `AutosportRacingSystem.cs:3349-3350`, registered as a next-cycle join; and a latent under-subtraction at `AutosportRacingSystem.cs:3288` (one `count` subtracted where the offset can need two on a very short circuit) is registered for its own cycle, NOT fixed here — fixing it changes behaviour. `Racer.WrappedNode`'s clamp semantics are untouched; only its circuit branch spells through `Wrap`.
+
+⬜ Compile-only at 2455. Pass condition: a circuit lap crossing the seam shows unchanged lane/visual behaviour — a drive is the regression check, not a requirement for the pass to have landed.
 
 ---
 

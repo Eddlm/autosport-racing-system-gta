@@ -60,7 +60,7 @@ namespace ARS
             }
 
             bool isCircuit = positions[0].DistanceTo(positions[count - 1]) <= 20f;
-            Func<int, int> clampOrWrap = node => isCircuit ? ((node % count) + count) % count : (int)ARS.Clamp(node, 0, count - 1);
+            Func<int, int> clampOrWrap = node => isCircuit ? TrackLoader.Wrap(node, count) : (int)ARS.Clamp(node, 0, count - 1);
 
             Vector3 start = positions[0];
             Vector3 ahead = positions[clampOrWrap(5)];

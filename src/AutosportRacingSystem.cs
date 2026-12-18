@@ -3187,7 +3187,7 @@ namespace ARS
             float best = float.MaxValue;
             for (int i = first; i <= last; i++)
             {
-                int node = ARS.IsPointToPoint ? i : ((i % count) + count) % count;
+                int node = ARS.IsPointToPoint ? i : TrackLoader.Wrap(i, count);
                 float dist = ARS.TrackPoints[node].Position.DistanceTo2D(position);
                 if (dist < best)
                 {

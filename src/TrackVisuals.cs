@@ -43,7 +43,7 @@ namespace ARS
                 if (node < 0 || node >= trackPoints.Count) continue;
                 Vector3 apexGround = trackPoints[node].Position;
 
-                int delta = ARS.IsPointToPoint ? node - centreNode : ((node - centreNode) % trackPoints.Count + trackPoints.Count) % trackPoints.Count;
+                int delta = ARS.IsPointToPoint ? node - centreNode : TrackLoader.Wrap(node - centreNode, trackPoints.Count);
                 if (!ARS.IsBetween(delta, -10, 400)) continue;
 
                 DrawCornerApexMarker(i, apexGround, corners, trackPoints);
@@ -117,7 +117,7 @@ namespace ARS
                 int apexNode = corner.Node;
                 if (apexNode < 0 || apexNode >= trackPoints.Count) continue;
 
-                int delta = ARS.IsPointToPoint ? apexNode - centreNode : ((apexNode - centreNode) % trackPoints.Count + trackPoints.Count) % trackPoints.Count;
+                int delta = ARS.IsPointToPoint ? apexNode - centreNode : TrackLoader.Wrap(apexNode - centreNode, trackPoints.Count);
                 if (!ARS.IsBetween(delta, -10, 400)) continue;
 
                 Color startColor = Color.FromArgb(200, 0, 255, 0);
@@ -162,7 +162,7 @@ namespace ARS
             int count = trackPoints.Count;
             DrawCrestDipMarkers(point =>
             {
-                int delta = ARS.IsPointToPoint ? point.Node - centreNode : ((point.Node - centreNode) % count + count) % count;
+                int delta = ARS.IsPointToPoint ? point.Node - centreNode : TrackLoader.Wrap(point.Node - centreNode, count);
                 return ARS.IsBetween(delta, -10, 400);
             }, crestRegions, dipPeaks, trackPoints);
         }
@@ -271,7 +271,7 @@ namespace ARS
             for (int node = centreNode - 30; node <= centreNode + 30; node++)
             {
                 if (ARS.IsPointToPoint && (node < 0 || node >= trackPoints.Count)) continue;
-                int index = ARS.IsPointToPoint ? node : ((node % trackPoints.Count) + trackPoints.Count) % trackPoints.Count;
+                int index = ARS.IsPointToPoint ? node : TrackLoader.Wrap(node, trackPoints.Count);
                 if (index % 2 == 0) continue;
                 TrackPoint tp = trackPoints[index];
 

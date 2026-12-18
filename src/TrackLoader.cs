@@ -809,7 +809,7 @@ namespace ARS
         {
             int node = fromNode + offset;
             if (ARS.IsPointToPoint) return Math.Max(0, Math.Min(node, count - 1));
-            return ((node % count) + count) % count;
+            return Wrap(node, count);
         }
 
         public static void BuildApexTable()
@@ -1859,7 +1859,7 @@ namespace ARS
             return float.IsNaN(radius) || float.IsInfinity(radius) ? 999f : radius;
         }
 
-        static int Wrap(int index, int count)
+        internal static int Wrap(int index, int count)
         {
             int wrapped = index % count;
             return wrapped < 0 ? wrapped + count : wrapped;

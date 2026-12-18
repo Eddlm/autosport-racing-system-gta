@@ -2884,7 +2884,7 @@ namespace ARS
             int minBack = (int)CornerContext.ApexSpeedBufferSeed;
             int fallback = ARS.IsPointToPoint
                 ? Math.Max(0, apexNode - minBack)
-                : ((apexNode - minBack) % count + count) % count;
+                : TrackLoader.Wrap(apexNode - minBack, count);
             // The ramp ends where the corner's out-in arc begins (its first node, LaneAimNode), so the reach
             // grows with the road's width. An arc shorter than the flat floor, or none, falls back to apex − floor.
             int arcStart = ARS.TrackPoints[apexNode].LaneAimNode;
@@ -4111,7 +4111,7 @@ namespace ARS
             back = Math.Min(back, offsets.Length - 1);
             int endNode = apexNode - back;
             if (ARS.IsPointToPoint) endNode = Math.Max(endNode, 0);
-            else endNode = ((endNode % count) + count) % count;
+            else endNode = TrackLoader.Wrap(endNode, count);
             TrackPoint farPoint = ARS.TrackPoints[endNode];
             Vector3 farInward = InwardNormal(farPoint, side);
             float farEdge = Math.Max(farPoint.TrackHalfWidth - carHalf, 0.1f);
@@ -4135,7 +4135,7 @@ namespace ARS
             {
                 int n = apexNode - step;
                 if (ARS.IsPointToPoint) { if (n < 0) break; }
-                else n = ((n % count) + count) % count;
+                else n = TrackLoader.Wrap(n, count);
                 TrackPoint point = ARS.TrackPoints[n];
                 Vector3 inward = InwardNormal(point, side);
                 if (inward.LengthSquared() < 0.5f) break;
@@ -4167,7 +4167,7 @@ namespace ARS
             {
                 int n = apex - step;
                 if (ARS.IsPointToPoint) { if (n < 0) break; }
-                else n = ((n % count) + count) % count;
+                else n = TrackLoader.Wrap(n, count);
                 TrackPoint point = ARS.TrackPoints[n];
                 Vector3 placed = point.Position + InwardNormal(point, side) * ProtoArcBuffer[step];
                 if (step > 0) walked += Vector3.Distance(placed, lane);
@@ -4714,8 +4714,7 @@ namespace ARS
             if (ARS.IsPointToPoint)
                 return (int)ARS.Clamp(node + offset, 0, count - 1);
 
-            int wrapped = (node + offset) % count;
-            return wrapped < 0 ? wrapped + count : wrapped;
+            return TrackLoader.Wrap(node + offset, count);
         }
 
         // OFF THE ROAD means the WHOLE car is off it (his law 2026-12-02): past the track edge by more
@@ -5054,7 +5053,7 @@ namespace ARS
             int count = ARS.TrackPoints.Count;
             return ARS.IsPointToPoint
                 ? (int)ARS.Clamp(node, 0, count - 1)
-                : ((node % count) + count) % count;
+                : TrackLoader.Wrap(node, count);
         }
         const float ApexBufferSeconds = ARS.LanePrepSeconds;
         const float SecondaryApexMinSpeedGapMps = 5f;
@@ -5373,7 +5372,7 @@ namespace ARS
             for (int i = 1; i <= samples; i++)
             {
                 int node = CurrentTrackPoint.Node + (int)(spanNodes * (float)i / samples);
-                int sample = ARS.IsPointToPoint ? (int)ARS.Clamp(node, 0, count - 1) : ((node % count) + count) % count;
+                int sample = ARS.IsPointToPoint ? (int)ARS.Clamp(node, 0, count - 1) : TrackLoader.Wrap(node, count);
                 sum += ARS.TrackPoints[sample].SlopeSineTimes90;
             }
             return sum / samples * ElevationToSlopeSine;
@@ -5558,11 +5557,11 @@ namespace ARS
             }
             else
             {
-                routeStartNode = ((CurrentTrackPoint.Node + startOffset) % count + count) % count;
-                routeEndNode = ((CurrentTrackPoint.Node + endOffset) % count + count) % count;
-                int span = ((endOffset - startOffset) % count + count) % count;
+                routeStartNode = TrackLoader.Wrap(CurrentTrackPoint.Node + startOffset, count);
+                routeEndNode = TrackLoader.Wrap(CurrentTrackPoint.Node + endOffset, count);
+                int span = TrackLoader.Wrap(endOffset - startOffset, count);
                 if (span == 0) return 999f;
-                routeMidNode = (((CurrentTrackPoint.Node + startOffset + span / 2) % count) + count) % count;
+                routeMidNode = TrackLoader.Wrap(CurrentTrackPoint.Node + startOffset + span / 2, count);
             }
 
             if (routeEndNode == routeStartNode) return 999f;
