@@ -335,7 +335,7 @@ shows the plan as difference bars around a marked zero — target minus the car'
 margin either way — so a bar above the line means the plan wants more speed than the car carries and a bar under it
 means the car is over its own plan. The ROUT bar reads the smoothed term, so its movement *is* the smoother's rate.
 
-**Tyre derate — speed itself is the problem now (2026-12-02, build 2256).** The tyre's cornering window narrows with speed: peak slip angle = `fTractionCurveLateral / (1 + min(5, 0.1·v))` (wheel.cpp stiffness mod), so by 50 m/s peak lives at ~3.7°. Rather than flattening the radius law globally, the law now applies `AdjustForTire(v)` — 1.00 below 25 m/s, smoothstep down to **×0.90 at 55 m/s and beyond** — to both the route law's output and the apex base speed. The exponent flattening stays in the code but `FlattenedRouteSpeedRiseEnabled = false`. Tunables: `TireDerateStartMps` / `TireDerateEndMps` / `TireDerateFloor`.
+**Tyre derate — speed itself is the problem now (2026-12-02, build 2256).** The tyre's cornering window narrows with speed: peak slip angle = `fTractionCurveLateral / (1 + min(5, 0.1·v))` (wheel.cpp stiffness mod), so by 50 m/s peak lives at ~3.7°. Rather than flattening the radius law globally, the law now applies `AdjustForTire(v)` — 1.00 below 25 m/s, smoothstep down to the derate floor at 55 m/s and beyond (0.90 until build 2435, then 0.75) — to both the route law's output and the apex base speed. The exponent flattening stays in the code but `FlattenedRouteSpeedRiseEnabled = false`. Tunables: `TireDerateStartMps` / `TireDerateEndMps` / `TireDerateFloor`.
 
 Why the downhill is baked and the crest is not: a descent feeds the car gravitational energy exactly where the
 route asks it to turn, and a radius cannot see a hill. The bake scans the same window the radius does, takes the
@@ -607,7 +607,7 @@ slow-speed ramp that can only *raise* the ceiling so a crawling car can still pl
 deliberate escapes exist, both on the answering side only: a countersteer earns authority towards the
 slide it is correcting, and a damper term that is fighting the rotation is not capped. One more trim applies
 with the whole car in the air: the ceiling drops to a quarter of the slide it already carries, because with no
-tyre under it a full countersteer is a rotation spring, and the car lands snapped round rather than settled.
+tyre under it a full countersteer is a rotation spring, and the car lands snapped round rather than settled. One shape was tried and rejected (2026-12-17): the share of the peak the ceiling is measured against following the pedal, the driver's setting at full throttle easing up to the whole peak as the pedal came off, and then a fixed band in its place. Both drove well enough and were removed the same day, because the owner judges the static setting the better balance.
 
 **The speed level: the same law read the other way.** The grip circle also exists as a speed — the fastest
 a car could take a radius with the wheel it is allowed — and that speed is blended into the plan, so a car
@@ -621,6 +621,38 @@ this is the level easiest to forget, because the symptom of over-asking appears 
 damping term, whose gain falls with speed and is weaker on high-grip cars, with the ceiling as the
 hard backstop beneath it. The lane law is not where oscillation gets solved, so a lane change that
 reads nervous is a damper or a ceiling complaint far more often than a gain one.
+
+## Temporary throttle confidence — asking for more pedal, not more speed
+
+**Goal:** let a car sliding on part throttle ask for more of the pedal it already wants, without changing the
+speed plan. The plan decides how fast to go; this decides how much of that decision the car is allowed to push
+through when it is working the tyres. A steering gate was tried and removed at the driver's word — the slide
+band and the projection are enough to decide the state.
+
+**Why a pedal ask rather than a speed offset.** A speed offset joins the route term and competes with every
+other speed term for authority; it would move the target the learner grades and the nitrous gate reads. The
+ask sits one stage lower, on the number that becomes `Control.ThrottleDemand`. It never changes what the car
+thinks is fast enough, so the corner and route learners keep measuring the same plan.
+
+**The route-only authority was retired by the driver.** The field now feeds both
+route and corner modes so one ask can be judged across the whole lap; the corner coast rise is parked in the
+same pass. Under corner authority the projection guard already answers the "going off the road" question with
+a brake, and the reason caps still own the pedal. The field is deliberately not zeroed on corner entry or
+exit: the gate closes, the field unwinds, and the unwinding is visible at the pedal.
+
+**Why the slide is a band.** A bare steer on a settled car is not working the tyre, and a full slide is past
+the point where more pedal helps: the tyre has already given up. The floor is an absolute angle; the ceiling
+is a multiple of the car's speed-derated slip peak, so it follows the same grip figure the steering side uses
+and shrinks as the car goes faster.
+
+**Why the ask is bounded on both sides.** A car already asking for everything has nothing to gain, and a car
+asking for brake must not start the field climbing. The residual is still added on a braking ask — that is the
+price of a field that always feeds through instead of switching off, and it is largest on the first braking
+tick. The sum is clamped before the reason caps, so the field can only ask; TCS, stability, overspeed, rival
+and off-track still hold their veto.
+
+**The instrument is part of the law.** CONF shows the field itself beside THR in the pedal panel, not the
+final pedal, because a bar showing the result would be indistinguishable from the throttle it is adding to.
 
 ## Traction control — the AI's throttle against the tyre's own verdict
 

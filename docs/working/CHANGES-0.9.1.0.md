@@ -122,7 +122,7 @@ below) cannot outvote a corner already asking for a lift. Corner mode may not en
 the corner.
 - **Speed targets are tyre-derated at speed**: the engine's tyre model narrows its peak slip angle as
 speed rises, so the raw `sqrt(grip·g·r)` (the simple "grip × gravity × radius" cornering speed) is
-held at 1.00× below 25 m/s and fades to 0.90× at 55 m/s and above. Applied to the route output and
+held at 1.00× below 25 m/s and fades to 0.90× at 55 m/s and above (floor lowered to 0.75 at build 2435). Applied to the route output and
 the apex base speed, before offsets.
 - The route term is a **one-second sliding window** over the sweep radius: the tightest radius in a
 band from just ahead of the car to one second ahead, with downhill damping riding the same window. A

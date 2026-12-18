@@ -14,8 +14,8 @@ namespace ARS
         const float DebugPanelRight = 0.6125f;
         const float DebugPanelTop = 0f;
         const float DebugPanelBottom = 0.225f;
-        const int PedalBars = 2;
-        const int PanelColumns = 5;
+        const int PedalBars = 3;
+        const int PanelColumns = 6;
         const float PanelBarGap = 0.003f;
         // APEX/ROUT difference bars: target speed minus current speed, centred on the midline, saturating
         // at ±30 mph (13.4112 m/s) in both directions from that centre.
@@ -34,7 +34,7 @@ namespace ARS
         const float PanelRadiusY = 0.024f;
         const float PanelRadiusScale = 0.195f;
         const float SpeedSentinelMps = 998f;
-        static readonly string[] PanelLabels = { "THR", "STB", "APEX", "ROUT", "BRAKE" };
+        static readonly string[] PanelLabels = { "THR", "CONF", "STB", "APEX", "ROUT", "BRAKE" };
 
         public static void DrawScreenRect(float left, float top, float right, float bottom, Color colour)
         {
@@ -56,8 +56,9 @@ namespace ARS
         {
             if (racer == null) return;
             DrawBar(racer.ThrottleSmooth, racer.NitrousWouldAllow ? NitrousThrottleColour : ThrottleAppliedColour, barWidth, 0);
+            DrawBar(racer.ThrottleConfidence, ThrottleAppliedColour, barWidth, 1);
             DrawHangingBar(racer.TcsSmooth, ThrottleBoundColour, barWidth, 0);
-            DrawBar(racer.StabSmooth, ThrottleBoundColour, barWidth, 1);
+            DrawBar(racer.StabSmooth, ThrottleBoundColour, barWidth, 2);
             SpeedTerm followed = racer.ThrottleTerm;
             // A fine readable midline across the two speed columns: the zero of "target differs from speed".
             // Drawn after the bars so it stays in front of them; dim grey, because black on the black

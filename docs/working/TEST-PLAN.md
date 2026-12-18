@@ -752,3 +752,50 @@ once, and the only trace was an `0 car(s)` line in `ARS.log`.
 2. **`Join And Tune` restyles, `Join As Is` does not.** Same pass, both modes: tuned cars come back with a mod kit and livery, as-is cars keep their traffic look.
 3. **The setting survives a restart.** `NearbyCars=JoinAndTune` in `Menu-Race.ini`, and no `Settings repair: Menu-Race.ini NearbyCars` line in the init block of `ARS.log`. That line appearing again means the migration is being run after the repair pass.
 4. **The pool still fills Grid Size.** 8 configured with two marked cars gives 10 AI on track, not 8 — nearby cars are extra, like the player.
+
+## Temporary throttle confidence (build 2438 — compile-only, owed; 2432 driven and accepted)
+
+With `Show Pedal Trail` on, watch the green CONF bar beside THR on a focused rival, on the route and in corners.
+The driver's verdict on the 2432 shape was «Works nice»; the checks below are for the slide band, its very small
+floor and the removal of the steering gate at 2433–2438.
+
+1. **It rises only in the named state.** A slide inside the band, on part throttle with the projection inside
+   the road: CONF climbs in both modes with the wheels nearly straight. The floor is now very small, so a chill
+   car in a gentle drift should earn it; a settled straight, a full slide, a full ask or an outside projection
+   must not. There is no steering gate — the slide band and projection are the question. Watch kerb, contact and
+   bump wobbles specifically: a kerby section can re-arm faster than the field falls and carry a residual into
+   the next corner.
+2. **It falls on every closed gate.** A settled slide, a full ask or a projection outside the road must all empty the bar without a latch or a snap; the residual still feeds the pedal while it falls. A straight wheel alone is no longer a gate — watch that CONF no longer disappears when the wheels straighten during a slide.
+3. **The caps keep the veto.** A TCS, stability, overspeed or off-track cap must still cut the pedal while CONF is high — the field is an ask, not an override. In a corner, a car arriving hot must still brake: CONF adds pedal beside brake, it does not lower the speed target. There is no corner-plan throttle cap in the chain, so watch for a car carrying throttle above the apex-held speed with CONF high and no safety cap acting.
+4. **Corner entry is the discriminating case.** When the ask turns to brake, CONF stops rising and bleeds while still feeding throttle; the brake's route cap is unavailable in corner mode. Note how long both pedals read together and whether the car still slows.
+5. **The corner coast rise is off.** `CornerCoastRiseEnabled` is false; a corner's held speed must read as it did before the rise existed. Flip the gate back only on an explicit ruling.
+6. **The downstream gates are part of the experiment.** Nitro, DiveBomb and rocket boost read the pedal CONF raises, so a decaying residual after a slide can open them on a tick the plan's ask would not. Note whether that reads as helpful or wrong in the drive.
+7. **A braking ask shows the accepted asymmetry** — CONF is at its largest on the first braking tick and the car gets throttle beside brake; confirm the size and decide from the drive whether it reads as natural deflation.
+8. **Panel columns still line up** — THR, CONF, STB, APEX, ROUT, BRAKE, with APEX/ROUT/BRAKE framed by the same midline and their numbers still legible at the narrower width.
+
+## Experiment: peak slip target is a fixed pedal band (build 2441 — driven: «no issues found yet»; DROPPED at 2442, do not test)
+
+The Peak Slip Target row does nothing while this runs. With `Show Front Slip` on, the ratio is against a much smaller
+allowance than before, so it reads higher at the same slip.
+
+1. **Full power.** The car should stay composed and hold its line with the throttle down. A car that will not turn in at all under power, or pushes wide everywhere, means the low end (0.40) is too low.
+2. **Off the pedals.** Coasting and part throttle should give clearly more steering than full power, without the car becoming nervous or starting to spin on entry.
+3. **Braking.** Full brake gives the top of the band (0.60). On entry the car should turn in cleanly; a front lock-up, or a car that turns too sharply under braking, is the failure to report.
+4. **Confidence.** In a part-throttle slide with CONF climbing, the target drops toward the low end as the pedal grows. Watch for the steering being trimmed while CONF is high.
+
+## Peak Slip Target eases up off the pedal (build 2439 — driven and accepted, then REMOVED at 2442 by his ruling, do not test)
+
+With `Show Front Slip` on, its ratio reads the slip against the allowance in force, so off the pedal 1.0 is a larger
+slip angle than at full pedal.
+
+1. **Full power is unchanged.** At full throttle a corner must read and feel as it did on 2438.
+2. **Lifting opens the steering.** A car that lifts or brakes on entry takes a little more steering before the limiter cuts (about a tenth more of the base allowance at the shipped 0.90) and closes the line without running wide.
+3. **A low setting is the point.** Lower Peak Slip Target, for example to 0.60: under power the car steers noticeably less, and off the pedal it must still turn in as if the setting were 1.00. A car that will not turn in under power at all means the setting went too low.
+4. **Confidence and steering together.** In a part-throttle slide with CONF climbing, the allowance tightens as the pedal grows: watch for the steering being trimmed while CONF is high, and for the two hunting back and forth through a long corner.
+5. **Braking counts as zero pedal.** On entry under braking the steering cut comes later than before; a front lock-up or a car turning too sharply under braking is the failure to report.
+
+## Tyre derate floor — owed high-speed re-test (build 2435)
+
+The driver said he understands the scalar and will test it again on very high-speed courses. Compare the
+high-speed route sections and fast apexes against the lower floor, and note whether crest-governed corners
+read distinctly faster than grip-governed ones at the same radius.

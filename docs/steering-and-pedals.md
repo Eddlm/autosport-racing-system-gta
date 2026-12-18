@@ -71,7 +71,7 @@ Rules the calibration has to respect, learned the hard way:
 
 ## Why the floor, the target and the tolerance are settings
 
-- **`Peak Slip Target`** (the ladder `SettingsRepair.OptionsFor` publishes, ships **at its default**) is how much of the tyre's peak slip the guard lets it use before it cuts. 1.00 aims at the peak, below it the car never reaches its grip, above it the tyre slides, 2.00 barely cuts at all. Being a share it moves with the car and with the speed: the same value means the same thing on an 11 degree car and a 22 degree one.
+- **`Peak Slip Target`** (the ladder `SettingsRepair.OptionsFor` publishes, ships **at its default**) is how much of the tyre's peak slip the guard lets it use before it cuts. 1.00 aims at the peak, below it the car never reaches its grip, above it the tyre slides, 2.00 barely cuts at all. Being a share it moves with the car and with the speed: the same value means the same thing on an 11 degree car and a 22 degree one. A pedal-driven target was tried twice on 2026-12-17, the setting easing up to 1.00 off the pedal and then a fixed band, and dropped the same day; the record is `docs/working/PLAN-PEAK-SLIP-THROTTLE-BLEND.md`.
 - **`Peak Slip Tolerance (°)`** (half-degree steps up its ladder, ships **at its default**) is extra slip allowed on top, in **absolute degrees**: 0 cuts at the target, 2 lets the tyre run two degrees past it, the top of the ladder is past the `sfTractionMinAngle` flat point, i.e. no guard at all. Being absolute it weighs more the smaller the peak is, so at speed it dominates the target — 4 degrees against a 2.7 degree peak is 148 % of it.
 - **`Deepest Cut (%)`** (the ladder `SettingsRepair.OptionsFor` publishes, ships **at its default**) is how much of the request the guard may remove at the very bottom: the shipped depth leaves the rest — the point where the tyre's force stops falling — so a deeper cut costs direction and buys no grip. The bottom of the ladder turns the cut off; the top leaves nothing. Being a share of the *ask* it is the one row here that does not speak in the tyre's own units, which is why its label states the depth instead of a fraction of what is left.
 
@@ -81,7 +81,7 @@ All three live in `Rival Steering`, and the first two are **one** quantity:
 capShare = Peak Slip Target x SlowCornerSlipShare + Peak Slip Tolerance / peak(v)
 ```
 
-One writer, one denominator: `capShare` feeds the wheel cut, the throttle band and the readout from the same expression (`AllowedSlipShare`, `Racer.cs`). The tolerance is converted to a share by dividing it by the peak at that speed, which is why it is added *after* the slow-corner allowance rather than scaled by it. **At the shipped `PeakSlipToleranceDeg` the expression is algebraically the old `Peak Slip Share x allowance`**, so the row's arrival changed no behaviour; only moving it does. The row was named `Peak Slip Share` and before that `SteerCeilingFactor`, and the ini key is still `SteerCeilingFactor` — renaming the store would need a migration for a value that already exists in every install. The menu speaks percent: its "100 %" is these lines' 1.00 (`AutosportRacingSystem.cs:1108`).
+One writer, one denominator: `capShare` feeds the wheel cut and the slip readout from the same expression (`AllowedSlipShare`, `Racer.cs`); the throttle band it also normalises is parked (`SlipPedalCut`). The tolerance is converted to a share by dividing it by the peak at that speed, which is why it is added *after* the slow-corner allowance rather than scaled by it. **At the shipped `PeakSlipToleranceDeg` the expression is algebraically the old `Peak Slip Share x allowance`**, so the row's arrival changed no behaviour; only moving it does. The row was named `Peak Slip Share` and before that `SteerCeilingFactor`, and the ini key is still `SteerCeilingFactor` — renaming the store would need a migration for a value that already exists in every install. The menu speaks percent: its "100 %" is these lines' 1.00 (`AutosportRacingSystem.cs:1108`).
 
 The speed-derived ceiling the target once scaled is the parked `SpeedSteerCeiling` branch (see below); it now reads the same `AllowedSlipDegrees` so that flipping it carries this pair rather than a second arithmetic.
 
@@ -92,7 +92,7 @@ slow  = Clamp((SlowCornerSlipFullMph - mph) / (SlowCornerSlipFullMph - SlowCorne
 share = 1 + slow;        // SlowCornerSlipAllowance = true
 ```
 
-No allowance at `SlowCornerSlipFullMph` and above, half of it at the midpoint, **double at `SlowCornerSlipDoubleMph` and below**, for both the wheel and the pedal. Below `SlowCornerSlipFullMph` the readout's 100 % therefore means "the peak times the allowance".
+No allowance at `SlowCornerSlipFullMph` and above, half of it at the midpoint, **double at `SlowCornerSlipDoubleMph` and below**, for the wheel; the pedal band it once shaped is parked. Below `SlowCornerSlipFullMph` the readout's 100 % therefore means "the peak times the allowance".
 
 The allowance is the only part of the law that moves with speed. It corrects an axis the tyre model assumes flat: at walking pace the tyre does not behave like it does at 60 mph, and holding the wheel at the high-speed peak there is what made the car refuse to turn in hairpins.
 

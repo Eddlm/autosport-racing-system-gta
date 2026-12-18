@@ -3380,7 +3380,7 @@ namespace ARS
 
         public const float TireDerateStartMps = 25f;
         public const float TireDerateEndMps = 55f;
-        public const float TireDerateFloor = 0.90f;
+        public const float TireDerateFloor = 0.75f;
 
         public static float AdjustForTire(float speedMps)
         {

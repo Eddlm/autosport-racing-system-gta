@@ -1,12 +1,241 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2427** (`85a1b71d11342125`; direct contact-avoidance push switched off again, see BE — was 11a47abd8bf10e5c at 2426). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2442** (`1dc0abf98cbc463f`; the pedal blend and the fixed band are removed again and the peak slip target is the static setting at every pedal, compile-only — 2441 `a9bd66f6b6e97624` was the driven fixed band). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
 **Section P is closed** (all eighteen verified). Open ledger measured 2026-12-02: **20 prose sections** (route-speed era onward, pass conditions in prose; 19 + AZ) and **86 pipe-rows** (AB back to AF, script recount after AZ).
 Everything answered or disposed of sits in **Answered** at the bottom, out of the way, kept for provenance. The detail of the 30-10 hunt
 stays in `docs/audit/410-hunt-2026-10-30.md`.
+
+---
+
+## BG · 2026-12-17 (2432) — one ask in both modes, corner coast rise parked
+
+The corner coast rise now sits behind a disabled gate and contributes nothing; its field, gates and code stay
+in place with the flip-back named at the gate. Throttle confidence lost its route-authority clause, so the same
+field can rise while a corner owns the car as well as on the route. Nothing else in its gates changed: the
+projection must still be measured and inside, and the ask must still be partial while steering and sliding.
+
+Pass condition: the CONF bar behaves the same on the route and through corners, and the reason caps still cut
+what reaches the wheels. Watch the corner plan in particular — confidence adds pedal beside brake rather than
+lowering the speed target, so a car arriving hot must still brake; a car that stops slowing with CONF high is
+the failure to report. The parked coast rise must leave a corner's held speed exactly as it was before the rise
+existed.
+
+Blast radius found in Sulla's read and accepted for this experiment: the residual can lift `Control.Throttle`
+past the nitro minimum, the DiveBomb full-throttle gate and the rocket-boost gate on a tick the plan's own ask
+would not. Confidence needs a slide to rise, so those gates cannot open on the rising tick; they can open on the
+falling residual after the slide settles. The exit-trim ramp reads the same pedal but is parked in practice.
+These are downstream reads of the pedal the car is really feeding, not broken gates — watch them in the drive
+and decide from what you see.
+
+Second pass (same review seat, on the two-mode flip): the parked coast rise is clean — its only writer sits
+behind the disabled gate, its field is zeroed at reset and corner exits, and its getter has no consumer. No
+reader of `_cornerSpeedAuthority` expected the old confidence gate. Two behavioural consequences verified in
+source and accepted for the experiment: under corner authority the cap chain has no corner-plan throttle cap
+(`ComposeThrottleCap`, Racer.cs:3426-3439), so a high CONF can hold throttle above the apex-held speed until a
+safety cap reacts; and on corner-entry braking the ask fails the partial-throttle gate, so CONF bleeds while
+still adding throttle beside brake, with the brake's route cap unavailable in corner mode (`3466`). Both are the
+open-loop add the plan never sees — the thing this drive is meant to judge, not a defect to pre-empt.
+
+✅ Verified in game on 2432 (Edd, 2026-12-17): «Works nice». The two-mode confidence and the parked corner
+rise were accepted as a shape; the individual sub-checks above were not separately reported.
+
+---
+
+## BO · 2026-12-17 (2442) — pedal blend and fixed band removed, the static setting returns
+
+The owner's ruling after both drives: «Lets revert back the hardcoding, I'll keep 0.5. Disable the blend, so we are
+as before.» Both added laws are deleted from `AllowedSlipShare`, which again returns the setting times the slow-corner
+allowance plus the tolerance share. The function is the pre-2439 text again, the file is back to its earlier line count
+and nothing stays behind a switch (the 2026-11-07 ruling). The menu row is live again.
+
+Pass condition: steering under full power and off the pedal reads as it did before 2439, at whatever the row holds. At
+the time of the build the saved row reads 0.60; the owner said he will keep 0.50.
+
+⬜ Compile-only at 2442; no drive recorded yet.
+
+---
+
+## BN · 2026-12-17 (2441) — experiment: peak slip target is a fixed pedal band
+
+The owner's call after driving 2439: «I think that band is the perfect balance». While the experiment runs, the
+Peak Slip Target row and the 2439 blend are bypassed: the target is 0.40 at full throttle, 0.60 at full brake and a
+straight line between them in the smoothed pedals the wheels get (0.50 with neither pedal pressed). The slow-corner
+allowance still multiplies it and the tolerance in degrees still adds after it. The menu row changes nothing until
+the gate `PeakSlipTargetBandExperiment` is flipped back, which returns the 2439 law untouched.
+
+Pass condition: the car keeps more of its speed for steering under full power and takes more steering as the pedals
+come off, through braking. Watch two things: a car that will not follow a tighter line under full power (the low
+end at work), and entry under braking where the cut comes later than before. The case to watch with confidence is
+unchanged: confidence adds pedal, so the target drops toward the low end as CONF climbs.
+
+✅ Driven on 2441 (Edd, 2026-12-17): «0.4-0.6 is driven, no issues found yet». Ruled the same day: dropped together with the blend, see BO.
+
+Sulla's adversarial pass found nothing broken and asked for no code fix. Verified in source: the grid hold uses the handbrake flag and not the brake pedal, so a parked car sits at 0.50; a little brake resting while coasting moves the target a little above 0.50, which is the combined pedal the owner asked for; stuck recovery's reverse throttle never reaches the band; flipping the gate back returns the 2439 law verbatim; a pedal that is not a number reads as full throttle, the low end. Recorded: the band cuts steering at 0.40 under full throttle where the row's 0.90 did, and confidence's extra pedal tightens it further, which is the experiment's hypothesis; the steering log's slip value reads much higher under power than on the 0.90 builds, so logs from different builds do not compare while it runs. One trap if the experiment outlives its drive: the Peak Slip Target row still saves its value and changes nothing.
+
+---
+
+## BM · 2026-12-17 (2439) — peak slip target eases up as the pedal comes off
+
+Peak Slip Target is no longer one number at every pedal. At full pedal it is exactly the setting; as the smoothed
+pedal comes off it eases linearly up to 1.00, as the setting term of the allowance. The slow-corner allowance still
+multiplies it and the tolerance still adds after it, and no setting was added or moved.
+
+Pass condition: under full power nothing changes from 2438. A car that lifts or brakes on entry steers a little more
+before the limiter cuts (about a tenth more of the base allowance at the shipped 0.90), and a lower setting keeps
+the steering small under power while the car still turns in off the pedal. The case to watch is a part-throttle
+slide with CONF high: confidence adds pedal, so the allowance tightens as CONF climbs.
+
+The owner ruled «don't worry» on the consequences the plan listed: braking counts as zero pedal; a setting above
+1.00 is pulled down to 1.00 off the pedal, which tightens that range when lifting (the literal rule); a freshly
+spawned car's pedal starts at zero, so its allowance starts at the peak setting and eases down as the pedal ramps.
+The stuck-recovery reverse writes a throttle the wheels never get, so the allowance there follows the smoothed
+pedal while steering is zeroed anyway.
+
+✅ Verified in game on 2439 (Edd, 2026-12-17): «Tested and works as I expected, more steer when off throttle». The sub-checks were not reported one by one.
+
+Sulla's adversarial pass found no blocker and asked for no code fix. Verified in source: throttle confidence's gate reads the slide band and not the slip percentage, so its coupling with the allowance is one-way and damped by the two-to-one fall rate; a slow hunt at the band's upper edge is possible and is the drive's to judge. Recorded: the front slip percentage (the log line and the readout) now depends on the pedal, so slip logged at different pedals no longer compares geometry; the rear percentage shares the denominator and has no reader; the parked under-power trim would count the pedal twice if it were ever revived. Its one correction was the new method's title, untrue for settings above 1.00, reworded at 2440 with no behaviour change.
+
+---
+
+## BL · 2026-12-17 (2438) — confidence slide floor very small
+
+The lower edge of the slide band came down again. The driver's reason: the previous floor still did not fire
+when the car was going chill, so the band now starts almost at zero and reaches the same multiple of the live
+slip peak. No other gate changed.
+
+Pass condition: CONF now climbs in a very gentle drift where it stayed empty before; a settled straight, a full
+slide, a full ask and an outside projection still refuse it. Watch low-speed and near-straight noise now that
+the floor is small — the band's ceiling and the projection are the only shape left above it.
+
+⬜ Compile-only at 2438; no drive recorded yet.
+
+Sulla's pass found nothing broken. At 0.5° the lower edge sits inside plausible straight-line noise, but the
+rate asymmetry — one rising, two falling — makes flickery noise net-negative, so only a sustained slip earns;
+the part-throttle and projection gates still apply on every tick. The band stays non-empty across the observed
+fleet, the single reader is the gate itself, NaN and near-zero speed are already guarded, and the earlier
+stale comment is confirmed corrected.
+
+---
+
+## BK · 2026-12-17 (2436) — confidence drops its steering gate
+
+The confidence field no longer asks whether the wheels are turned. Its rise now needs only a measured speed,
+a slide inside the band, a part-throttle ask and an inside projection; the unused steering constant is gone.
+The driver's reason: the slide and the projection are enough on their own.
+
+Pass condition: a car sliding inside the band earns confidence even with the wheels nearly straight; a clear
+straight, a full slide, a full ask and an outside projection still refuse it. Watch countersteer and kerb
+impulses now that steer is not part of the question — the upper slide bound is what should keep the big-drift
+case out, and the reason caps still own the pedal.
+
+The driver also said he will re-test the derate on very high-speed courses; that check belongs to BJ and is
+still owed.
+
+⬜ Compile-only at 2436; no drive recorded yet.
+
+Sulla's pass found no stale symbol and confirmed the bar reads the raw field. It named one state class the old
+steer gate excluded: a kerb, contact or bump wobble at part throttle — a mild slide inside the band with the
+projection still on the road. Each impulse earns little at the rise rate, but repeated kerb contacts can keep
+the field pinned and carry a residual into the next corner. That is an admission to judge from the drive, not
+a defect; straight-line lock, full countersteer and spin recovery remain outside. A concept-title comment
+still credited steering and was corrected at 2437 (no behaviour change).
+
+---
+
+## BJ · 2026-12-17 (2435) — tyre derate floor lowered
+
+`TireDerateFloor` went down, so the speed schedule in `AdjustForTire` now ends lower: unchanged below the
+start speed, the same smoothstep, a harder cut by the end speed. The derate still feeds the route ideal speed
+and the apex base speed, not the confidence field.
+
+Pass condition: high-speed route sections and the apexes that feed braking carry less speed than before; the
+rest of the lap is unchanged below the derate's start speed. Watch the speed-plan learners — a lower target that
+the car cannot reach changes what they grade — and the corner authority engage test, which compares the
+car's speed against the corner arrival the derate helped set.
+
+⬜ Compile-only at 2435; no drive recorded yet.
+
+Sulla's pass found no bound collision: the cap, nitrous and authority gates are pedals or comparisons, not
+speed thresholds the derate can starve. One pre-existing asymmetry is widened — `CornerCrestCeiling`
+(`AutosportRacingSystem.cs:3373-3379`) is built from unwrapped grip physics and the crest branch of
+`CornerApexSpeed` takes it without the derate (`:3403-3404`), so a crest-governed apex is faster than a
+grip-limited apex of the same radius. Ignoring the learned offset and clamps, the crest governs while
+`Rcrest < (grip·surface / MaxCrestLift) · R · floor²`; the squared floor went from 0.81 to 0.5625, so the
+crest-governed regime gets *smaller*, not larger. Where it still governs, the gap to a derated grip corner is
+wider. Her stale-doc claim was already fixed in the same pass as the code.
+
+---
+
+## BI · 2026-12-17 (2434) — confidence slide floor lowered
+
+The live slip peak shrinks with speed, so the band's upper bound narrows too. The floor was brought down to
+keep a usable interval as that happens — the band is now between the degree floor and the same multiple of
+`TRLateralAtSpeed`. KURUMA was the case in view. Nothing else in the confidence law changed.
+
+Pass condition: a car with a narrow peak still earns confidence in a modest slide where 2433 starved it; a
+straight, a full slide, a full ask and an outside projection still refuse it. The same two-mode behaviour and
+downstream gate reachability from BG stand.
+
+The driver also asked about the scalar that cuts speed as the tyre window narrows: `ARS.AdjustForTire` is a
+separate speed-law derate, not part of the confidence field — it scales the route ideal speed and the apex
+base speed down with a fixed speed schedule, independent of the car's live peak.
+
+⬜ Compile-only at 2434; no drive recorded yet.
+
+Sulla's pass found nothing broken: at the 1° floor the band cannot empty on any observed car, the new 1–2°
+admissions are bounded by the unchanged steer and projection gates, countersteer stays excluded by the upper
+bound, and the parked slip cut stays parked. Its fleet reference (`AGENTS/AGENTS-TECHNOTES.md` §TRlat ladder)
+records 10.75–12° with drift variants and 21–23° on the ARS roster, KURUMA 23 — while the current `ARS.log`
+prints KURUMA at exactly 22°, the read's fallback value. So the live handling read appears to have fallen out
+of band in that session; the confidence ceiling then uses the fallback peak rather than the car's own. Reported,
+not changed — the fallback is older than this work.
+
+---
+
+## BH · 2026-12-17 (2433) — confidence slide gate is a band
+
+The slide condition now needs more than the degree floor and less than a fixed multiple of the car's
+speed-derated slip peak. The lower bound keeps a bare steering input from arming the field; the upper bound
+stops a full slide from earning more pedal, the state where the tyre has already given up. The peak is read,
+not frozen — it shrinks with speed and with the car's own lateral traction figure — and the usual usable-peak
+guard keeps a zero or missing reading from opening the gate.
+
+Pass condition: CONF climbs in a modest slide, not on a straight and not in a big one; where a car used to
+bank confidence at a high slide angle it now falls. Everything else from BG stands, including the two-mode
+behaviour and the downstream gate reachability.
+
+⬜ Compile-only at 2433; no drive recorded yet.
+
+Sulla's pass on the knob change: the band is never inverted while the peak exceeds the floor, NaN handling is
+safe on every path, and no `slidingEnough` reader survives. Its one finding is a mechanism-level starve: a car
+whose live lateral curve is low enough that twice the speed-derated peak falls under the degree floor gets an
+empty band and silently never earns confidence. The logs do not show such a car: every `TRlat for` line in
+`ARS.log` and `ARS.prev.log` reads KURUMA at exactly 22°, which is also the fallback value when the handling
+read fails — so the real fleet spread is not measured here. Left as-is on the knobs you gave; the starve case
+is reported, not silently patched.
+
+---
+
+## BF · 2026-12-17 (2431) — throttle confidence: a temporary ask, not a speed offset
+
+A new per-car field rises while route speed has authority, the projection was measured and stays inside the
+road, the car is steering and sliding, and the pre-cap throttle ask is partial. It unwinds when any of those
+questions fails, and is added to the pre-cap ask on every tick — including while unwinding — before
+countersteer and every reason cap. It is not a second speed term: the route coast rise keeps its own gates and
+its own field. The CONF column in the `Show Pedal Trail` panel shows the field beside THR; STB moved one column
+to make room.
+
+Pass condition: with `Show Pedal Trail` on, a rival sliding through a gentle bend on part throttle shows CONF
+climbing and the pedal asking for more; when a gate closes (a corner takes authority, the projection leaves the
+road, the wheels straighten, the slide ends, or the ask becomes full) CONF falls back to empty while the residual
+is still being fed. The reason caps must still cut what reaches the wheels — a TCS or stability cap must not be
+overridden by CONF. The known asymmetry is deliberate: on a braking ask the residual adds throttle beside brake,
+and it is largest on the first braking tick.
+
+⬜ Compile-only at 2431; no drive recorded yet.
 
 ---
 
@@ -123,7 +352,7 @@ around the ideal — a pass arriving within it holds (`factor X holds`). The cod
 
 Follow-up, same sitting (2245; 2246 = stray `;;` swept, same behaviour): the brake notify's red now fires only above the band's hot edge (delta > ideal + grace = +1.5 m/s), derived as `BrakeRampIdealDeltaMps + BrakeGraceBandMps`; under-aim arrivals stay white. Corner-speed colours unchanged (his call).
 
-Follow-up, same sitting (2248; 2249 adds the CrestGate bench-switch gate): the corner crest cap is now the WORST crest in ±30 nodes of the apex, not just the apex node itself — one scan per corner per track load (cached on the corner object as worst radius; ceiling derived per car from Handling.Gravity), applied in CornerApexSpeed after the learned offset. The crest readout in the apex overlay uses the same helper; the crest lookahead marker now prints the peak node's route (sweep) radius under the crest radius (2250). From 2251 both crest caps ignore crests whose node route radius exceeds 500 m (`CrestNodeRouteRadiusMaxMeters`); the crests still exist and still draw — only the speed effect is off (2252). From 2253–2254 the exponent flattening was parked (raw root, `FlattenedRouteSpeedRiseEnabled = false`); the drive said no, so 2255 restored it with a uniform ×1.03 gain; 2256 replaces both with the tyre-derate: `AdjustForTire(v)` — 1.00 below 25 m/s, smoothstep to ×0.90 at 55+ m/s — applied to route law and apex base speed. The flattened law stays parked behind its flag. 2257 removes the chicane system entirely: no +10 mph boost, no `IsChicane` flag, no apex relocation in TrackLoader, no `SpeedTerm.Chicane`, default chevron markers — every corner is planned identically. His call after the chicane machinery poisoned tracks under test. Drive verdict, Grapeseed 2 (2026-12-02, build 2256/2257): the reworked law «seems very fitting... it fixed the issues high speed route sections had. So there.» — one track, high-speed route sections specifically; not yet a multi-track verdict.
+Follow-up, same sitting (2248; 2249 adds the CrestGate bench-switch gate): the corner crest cap is now the WORST crest in ±30 nodes of the apex, not just the apex node itself — one scan per corner per track load (cached on the corner object as worst radius; ceiling derived per car from Handling.Gravity), applied in CornerApexSpeed after the learned offset. The crest readout in the apex overlay uses the same helper; the crest lookahead marker now prints the peak node's route (sweep) radius under the crest radius (2250). From 2251 both crest caps ignore crests whose node route radius exceeds 500 m (`CrestNodeRouteRadiusMaxMeters`); the crests still exist and still draw — only the speed effect is off (2252). From 2253–2254 the exponent flattening was parked (raw root, `FlattenedRouteSpeedRiseEnabled = false`); the drive said no, so 2255 restored it with a uniform ×1.03 gain; 2256 replaces both with the tyre-derate: `AdjustForTire(v)` — 1.00 below 25 m/s, smoothstep to ×0.90 at 55+ m/s (floor lowered to 0.75 at 2435) — applied to route law and apex base speed. The flattened law stays parked behind its flag. 2257 removes the chicane system entirely: no +10 mph boost, no `IsChicane` flag, no apex relocation in TrackLoader, no `SpeedTerm.Chicane`, default chevron markers — every corner is planned identically. His call after the chicane machinery poisoned tracks under test. Drive verdict, Grapeseed 2 (2026-12-02, build 2256/2257): the reworked law «seems very fitting... it fixed the issues high speed route sections had. So there.» — one track, high-speed route sections specifically; not yet a multi-track verdict.
 
 Follow-up, same sitting (2258): the brake ramp's aim node is no longer a flat apex−15 — the ramp now aims at the FIRST node of the corner's out-in arc (the far node of the lane-shape corridor, previously only drawn as cyan spheres for R < 50 m corners). `BuildLaneField` now computes the arc for EVERY corner with a non-zero angle and stores it as `TrackPoint.LaneAimNode` (lanes themselves stay gated to R < 50 m, so lane following, `LaneShapeStart`, and the entrance/divebomb reads are all unchanged); the ramp and the brake learner both read it via `BrakeAimNode`, floored at 15 nodes back (`ApexSpeedBufferSeed`) when the arc is shorter or absent. The per-corner `ApexSpeedBuffer` knob no longer feeds the aim (it stays as the parked, unused learner knob). ⚠️ his call pending: wider-than-50 m corners now aim as far back as 5 × half-width nodes (~30-50 m), so braking may start noticeably earlier there; wide-arc corners with a short shape keep the old 15.
 
@@ -891,7 +1120,7 @@ Ten builds since the section below was written; every row here is **compile-only
 | B3 | **walls at three** | Show Rivalry, a rival on each side | both walls stay drawn | ⬜ |
 | B6 | **board · position** (1125) | look at the top-left corner | `POS` no longer overlaps the hints/tips | ⬜ |
 | B7 | **slow allowance** (1127) | a 5-15 mph corner with `Show Front Slip` | the car turns and the token `x1.5`/`x2.0` appears | ⬜ |
-| B8 | **Peak Slip Target** (1128) | token `x0.9` and `F` in a fast corner | the cut starts before the peak (F 100 = 90 % of the peak) | ⬜ |
+| B8 | **Peak Slip Target** (1128) | token `x0.9` and `F` in a fast corner | the cut starts before the peak (F 100 = 90 % of the peak at full pedal; since 2439, off the pedal it is 100 %) | ⬜ |
 | B9 | **Deepest Cut (%)** (1385) | raise it from 60 to 80 in a long slide | it cuts more than before; at 0 it cuts nothing; at 60 identical to 1384 | ⬜ |
 | B10 | **the reference is the outer wheel** (1391, alive in `MeasureSlipFromMemory`) | `Show Front Slip` with `Slip From Memory` **on**: steer one way in a fast corner and watch the token's `F` | the number follows the **outer** wheel (the one slipping less); with the wheel straight it is the average of the two | ⬜ |
 | B13 | **Brake Aim Depth** (1397) | a corner where it already braked, raising it to 0.4 and then 0.8 | it brakes **later** and enters faster; if after a few laps it brakes where it used to, that is the learner lowering the factor | — obsolete (1936) |

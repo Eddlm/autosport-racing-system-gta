@@ -247,6 +247,7 @@ namespace ARS
         float _cornerOffsetSeedMph;
 
         public float ThrottleWanted { get { return _thrWanted; } }
+        public float ThrottleConfidence { get { return _throttleConfidence; } }
         public float ThrottleFinal { get { return _thrFinal; } }
         public float BrakeFinal { get { return _brkFinal; } }
         public float BrakeSmooth { get { return _brkSmooth.Value; } }
@@ -312,6 +313,11 @@ namespace ARS
         const float ProjectionMaxLift = 1f + 0.5f;
         const float OffTrackSpeedFloorMph = 0f;
         const float ProjectionMinSpeedMph = 20f;
+        const float ThrottleConfidenceRisePerSecond = 1f;
+        const float ThrottleConfidenceFallPerSecond = 2f;
+        const float ThrottleConfidenceCeiling = 1f;
+        const float ThrottleConfidenceMinSlideDegrees = 0.5f;
+        const float ThrottleConfidenceMaxSlideShare = 2f;
         public const float FullThrottleSpeedErrorMps = 1f;
         public const float FullBrakeSpeedErrorMps = 4.5f;
 
@@ -492,6 +498,8 @@ namespace ARS
         int _cornerFallUnderRefusedNode = -1;
         float _cornerModeSpeed = 999f;
         float _cornerCoastRiseMps;
+        float _routeCoastRiseMps;
+        float _throttleConfidence;
         int _cornerModeApexPassedAt = -1;
         readonly HashSet<int> _cornerSpeedLocked = new HashSet<int>();
         int _laneAvoidAt;
@@ -807,6 +815,8 @@ namespace ARS
             _cornerFallUnderRefusedNode = -1;
             _cornerModeSpeed = 999f;
             _cornerCoastRiseMps = 0f;
+            _routeCoastRiseMps = 0f;
+            _throttleConfidence = 0f;
             _cornerModeApexPassedAt = -1;
             _cornerSpeedAuthority = false;
             _routeOffsetSeedMph = ARS.Clamp(ARS.RouteOffsetMph, -RouteSpeedLearnLimitMph, RouteSpeedLearnLimitMph);
@@ -1462,6 +1472,7 @@ namespace ARS
         }
         const float AvoidAngleGateDegrees = 20f;
         const float SameSectionMaxGapMeters = 30f;
+        const float OvertakePrepSeconds = 1f;
         const float WallSlotWidth = 1f;
         const float Buffer = 0.75f;
         internal const float EngineHealthHalf = 500f;
@@ -2239,6 +2250,9 @@ namespace ARS
             bool countersteering = IsFullCountersteer();
 
             SplitCombinedInput(combinedInput, ref newThrottle, ref newBrake);
+            /* A bounded slide at part throttle earns more pedal; every cap still runs after this. */
+            AccumulateThrottleConfidence(newThrottle);
+            newThrottle = Math.Min(ThrottleConfidenceCeiling, newThrottle + _throttleConfidence);
             if (countersteering)
             {
                 newThrottle = Math.Min(newThrottle, CountersteerPedalCap);
@@ -2265,6 +2279,7 @@ namespace ARS
 
             UpdateBrakeRampAnalysis();
             AccumulateCornerCoastRise();
+            AccumulateRouteCoastRise();
             UpdateCornerSpeedLearning();
             UpdateRouteSpeedLearning();
 
@@ -2502,9 +2517,11 @@ namespace ARS
         const float CoastRiseMaxPedal = 0.1f;
         const float CoastRiseMinSteerDegrees = 1f;
         const bool CoastRiseNeedsInsideProjection = false;
+        const bool CornerCoastRiseEnabled = false; // flip to true to restore the corner coast rise
 
         void AccumulateCornerCoastRise()
         {
+            if (!CornerCoastRiseEnabled) return;
             if (!_cornerMode || _cornerModeNode < 0) return;
             if (AppliedThrottle >= CoastRiseMaxThrottle || AppliedBrake >= CoastRiseMaxPedal) return;
             if (Math.Abs(Control.SteerDegrees) <= CoastRiseMinSteerDegrees) return;
@@ -2525,6 +2542,33 @@ namespace ARS
             if (_cornerCoastRiseMps + rise > CoastRiseMaxPerPassMps) rise = CoastRiseMaxPerPassMps - _cornerCoastRiseMps;
             _cornerCoastRiseMps += rise;
             _cornerModeSpeed += rise;
+        }
+
+        void AccumulateRouteCoastRise()
+        {
+            if (_cornerSpeedAuthority) return;
+            if (ARS.MpsToMph(Car.Velocity.Length()) < ProjectionMinSpeedMph || ARS.GetForwardSpeed(Car) <= 0f) return;
+            if (AppliedThrottle >= CoastRiseMaxThrottle || AppliedBrake >= CoastRiseMaxPedal) return;
+            if (Math.Abs(Control.SteerDegrees) <= CoastRiseMinSteerDegrees) return;
+            if (_projectionOutsideMeters > 0f) return;
+            if (_routeCoastRiseMps >= CoastRiseMaxPerPassMps) return;
+            float rise = CoastRiseMpsPerSecond * TickScale;
+            if (_routeCoastRiseMps + rise > CoastRiseMaxPerPassMps) rise = CoastRiseMaxPerPassMps - _routeCoastRiseMps;
+            _routeCoastRiseMps += rise;
+        }
+
+        void AccumulateThrottleConfidence(float throttleAsk)
+        {
+            bool projectionMeasured = ARS.MpsToMph(Car.Velocity.Length()) >= ProjectionMinSpeedMph;
+            float slideAbs = Math.Abs(VehicleData.SlideAngle);
+            bool slidingInBand = TRLateralAtSpeed > 0.01f && slideAbs > ThrottleConfidenceMinSlideDegrees && slideAbs < TRLateralAtSpeed * ThrottleConfidenceMaxSlideShare;
+            bool askingPartThrottle = throttleAsk > 0f && throttleAsk < 1f;
+            bool projectionInside = _projectionOutsideMeters <= 0f;
+            bool confidenceOpen = projectionMeasured && slidingInBand && askingPartThrottle && projectionInside;
+
+            /* The field rises only while that whole question is true, and unwinds on every other tick. */
+            float step = (confidenceOpen ? ThrottleConfidenceRisePerSecond : -ThrottleConfidenceFallPerSecond) * TickScale;
+            _throttleConfidence = ARS.Clamp(_throttleConfidence + step, 0f, ThrottleConfidenceCeiling);
         }
 
         void UpdateCornerSpeedLearning()
@@ -2741,6 +2785,7 @@ namespace ARS
             _cornerModeNode = apexNode;
             _cornerModeSpeed = heldSpeed;
             _cornerCoastRiseMps = 0f;
+            _routeCoastRiseMps = 0f;
             _cornerModeApexPassedAt = -1;
             _cornerModeDistanceNodes = 0;
             _cornerModeLastNode = CurrentTrackPoint.Node;
@@ -2769,6 +2814,7 @@ namespace ARS
             _cornerModeNode = -1;
             _cornerModeSpeed = 999f;
             _cornerCoastRiseMps = 0f;
+            _routeCoastRiseMps = 0f;
             _cornerModeApexPassedAt = -1;
             _cornerModeDistanceNodes = 0;
             _cornerModeApexTargetNodes = 0;
@@ -3003,7 +3049,7 @@ namespace ARS
             _routeSmooth.Target = routeTerm;
             if (_routeSmooth.Value <= 0f) _routeSmooth.Value = routeTerm;
             _routeSmooth.Advance(TickScale);
-            routeTerm = _routeSmooth.Value;
+            routeTerm = _routeSmooth.Value + _routeCoastRiseMps;
 
             if (_cornerMode)
             {
@@ -4670,7 +4716,10 @@ namespace ARS
             {
                 r.Update(this);
 
-                bool isAvoidanceCandidate = r.RelativePosition == RelativePos.Ahead && ARS.IsBetween(r.RouteGapAhead, 0f, SameSectionMaxGapMeters) && (ARS.IsBetween(r.FrontGapMetres, 0f, 3f) || ARS.IsBetween(r.TimeToReachSeconds, 0f, 5f));
+                bool closingOnTarget = r.RivalRacer != null && AlongTrackSpeed > r.RivalRacer.AlongTrackSpeed;
+                float overtakeGapMetres = closingOnTarget ? (AlongTrackSpeed - r.RivalRacer.AlongTrackSpeed) * OvertakePrepSeconds : -1f;
+                float overtakeRouteGapMetres = Math.Max(SameSectionMaxGapMeters, overtakeGapMetres + r.CombinedSize.Y);
+                bool isAvoidanceCandidate = r.RelativePosition == RelativePos.Ahead && ARS.IsBetween(r.RouteGapAhead, 0f, overtakeRouteGapMetres) && r.FrontGapMetres <= overtakeGapMetres;
                 if (Brain.AvoidanceTarget == null && isAvoidanceCandidate)
                 {
                     Brain.AvoidanceTarget = r;
