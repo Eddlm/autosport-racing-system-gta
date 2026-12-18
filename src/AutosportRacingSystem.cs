@@ -3284,8 +3284,7 @@ namespace ARS
 
             int node = (int)Clamp(r.CurrentTrackPoint.Node, 0, TrackPoints.Count - 1);
             int forwardOffset = (int)Clamp((int)(Math.Max(r.Car.Velocity.Length(), 5f) * 0.5f), 1, 50);
-            int aheadNode = node + forwardOffset;
-            if (aheadNode >= TrackPoints.Count) aheadNode -= TrackPoints.Count;
+            int aheadNode = TrackLoader.Wrap(node + forwardOffset, TrackPoints.Count);
 
             Vector3 from = TrackPoints[node].Position;
             Vector3 to = TrackPoints[aheadNode].Position;

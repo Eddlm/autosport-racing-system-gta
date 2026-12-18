@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2455** (`4b059b306d8d8746`; 2454's was d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2456** (`b8cd86c6cfae6609`; 2455's was 4b059b306d8d8746, 2454's d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -57,6 +57,14 @@ The scan that takes a detected region's tightest `SweepCurveRadius` (the value t
 `TrackLoader.Wrap(index, count)` is now `internal static`, and every `((x % count) + count) % count` spelling in `src/` — brake-aim fallback, proto-arc walks, slope sampler, `ComputeRouteRadius`, the nearest-node search, `WrappedNode`'s circuit branch, the visual delta walks, `ArcNode`, the repository's `clampOrWrap`, and the hand-rolled copy at `Racer.cs:4717` — calls it. Behaviour 1:1 on every reachable path (adversarial post-hook verdict sound; arithmetic identity proven for all residues including negatives, and the count==0 throw is identical in both spellings). Recorded decisions (plan W1): bare-`%` sites leaning on non-negativity stay as written — including the corner crest scan's hand-rolled wrap at `AutosportRacingSystem.cs:3349-3350`, registered as a next-cycle join; and a latent under-subtraction at `AutosportRacingSystem.cs:3288` (one `count` subtracted where the offset can need two on a very short circuit) is registered for its own cycle, NOT fixed here — fixing it changes behaviour. `Racer.WrappedNode`'s clamp semantics are untouched; only its circuit branch spells through `Wrap`.
 
 ⬜ Compile-only at 2455. Pass condition: a circuit lap crossing the seam shows unchanged lane/visual behaviour — a drive is the regression check, not a requirement for the pass to have landed.
+
+---
+
+## BW · 2026-12-18 (2456) — the hill-grip ahead node reads the one Wrap (compile-only)
+
+`GetHillGripMultiplierAtCurrentTrackPoint` now computes its ahead node with `TrackLoader.Wrap(node + forwardOffset, TrackPoints.Count)` instead of a single conditional subtraction — the last under-fixed wrap in `src/` (plan H1). Behaviour 1:1 wherever the old code produced a value (adversarial post-hook verdict sound): the two spellings agree on every in-range input, and the only divergence is the old throw set — which is unreachable by construction today (the loader refuses circuits under 50 nodes and point-to-point under 151, and `TrackPoints` is built 1:1 from `RouteNodes`, so the offset can never need a second subtraction). The method is registered dead code (audit 32 F14, zero callers at every commit); the fix is deduplication onto the one Wrap law plus hardening for any future caller, notably in-editor creator drafts which can legitimately hold fewer than 50 nodes. Deleting the F14 family is the owner's call — no ruling recorded, not taken here. The p2p wrap-to-start read is preserved for 1:1 and flagged in the plan as diverging from the live clamp/stop ahead laws for any future caller to re-decide.
+
+⬜ Compile-only at 2456. Pass condition: none observable — the method is uncalled, so the arithmetic equivalence IS the regression check; no drive can distinguish it.
 
 ---
 
