@@ -794,6 +794,16 @@ slip angle than at full pedal.
 4. **Confidence and steering together.** In a part-throttle slide with CONF climbing, the allowance tightens as the pedal grows: watch for the steering being trimmed while CONF is high, and for the two hunting back and forth through a long corner.
 5. **Braking counts as zero pedal.** On entry under braking the steering cut comes later than before; a front lock-up or a car turning too sharply under braking is the failure to report.
 
+## Route coast rise decays (build 2443 — compile-only, owed)
+
+`_routeCoastRiseMps` now climbs only while every gate holds and falls at `CoastRiseFallMpsPerSecond` on any
+closed gate.
+
+1. **It unwinds.** In a coasting bend with a little steering the route target rises; once a gate closes (pedal
+   above the coast bound, straight wheel, brake, or the projection off the road) it comes back down to the
+   plain route term over a few seconds.
+2. **It is not latched.** A coasted bend followed by a straight must not carry the added speed onto the straight.
+
 ## Tyre derate floor — owed high-speed re-test (build 2435)
 
 The driver said he understands the scalar and will test it again on very high-speed courses. Compare the

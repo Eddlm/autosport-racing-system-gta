@@ -622,6 +622,20 @@ damping term, whose gain falls with speed and is weaker on high-grip cars, with 
 hard backstop beneath it. The lane law is not where oscillation gets solved, so a lane change that
 reads nervous is a damper or a ceiling complaint far more often than a gain one.
 
+## The route coast rise — a temporary offset that decays
+
+**Goal:** when a car is coasting through a bend on part throttle with a little steering, the route target can
+grant it a little more speed — the car is not asking for full pedal on its own. `AccumulateRouteCoastRise` grows
+`_routeCoastRiseMps` while route speed has authority, the car is moving, the pedals are light, the wheel is turned
+and the one-second projection is inside the road, and `ComputeTargetSpeed` adds it to the route term after the
+smoother.
+
+**Decay is the default state.** The field rises only while every gate holds and falls at
+`CoastRiseFallMpsPerSecond` as soon as one closes — a closed gate is the normal, unwinding state, never a hold.
+The earlier shape zeroed the field only at race reset and on corner entry/exit, so one coasted bend banked its
+rise into the rest of the stretch until the next corner; the rise is temporary and its unwind is part of the law.
+The corner entry/exit zeroes stay as the pass boundary.
+
 ## Temporary throttle confidence — asking for more pedal, not more speed
 
 **Goal:** let a car sliding on part throttle ask for more of the pedal it already wants, without changing the

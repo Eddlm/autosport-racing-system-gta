@@ -1,12 +1,22 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2442** (`1dc0abf98cbc463f`; the pedal blend and the fixed band are removed again and the peak slip target is the static setting at every pedal, compile-only — 2441 `a9bd66f6b6e97624` was the driven fixed band). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2443** (`e1a08502479286d8`; the route coast rise now decays on any closed gate and rises only while all its gates hold, see BP — was 1dc0abf98cbc463f at 2442). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
 **Section P is closed** (all eighteen verified). Open ledger measured 2026-12-02: **20 prose sections** (route-speed era onward, pass conditions in prose; 19 + AZ) and **86 pipe-rows** (AB back to AF, script recount after AZ).
 Everything answered or disposed of sits in **Answered** at the bottom, out of the way, kept for provenance. The detail of the 30-10 hunt
 stays in `docs/audit/410-hunt-2026-10-30.md`.
+
+---
+
+## BP · 2026-12-18 (2443) — the route coast rise decays as its default state
+
+The route coast rise (`_routeCoastRiseMps`, added to `routeTerm` after the route smoother in `ComputeTargetSpeed`) used to be zeroed only at race reset and corner entry/exit, so one coasted bend banked its rise into the rest of the stretch. It now behaves like the confidence field: every tick all gates hold it climbs at `CoastRiseMpsPerSecond`; any gate closed — route authority, speed, pedal, steer, the projection off the road — and it falls at `CoastRiseFallMpsPerSecond` (2 m/s/s, symmetric with the rise). The corner entry/exit zeroes stay.
+
+Pass condition: while the car coasts at part throttle with a little steering, the route target rises; as soon as a gate closes (full throttle, straight wheel, brake, or the 1 s projection leaving the road), the added speed unwinds over a few seconds instead of sticking. Watch a coasted bend followed by a straight: the target must come back down to the plain route term.
+
+⬜ Compile-only at 2443; no drive recorded yet.
 
 ---
 

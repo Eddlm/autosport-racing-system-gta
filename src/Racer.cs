@@ -2512,6 +2512,7 @@ namespace ARS
         }
 
         const float CoastRiseMpsPerSecond = 2f;
+        const float CoastRiseFallMpsPerSecond = 2f;
         const float CoastRiseMaxPerPassMps = 6f;
         const float CoastRiseMaxThrottle = 0.5f;
         const float CoastRiseMaxPedal = 0.1f;
@@ -2546,15 +2547,16 @@ namespace ARS
 
         void AccumulateRouteCoastRise()
         {
-            if (_cornerSpeedAuthority) return;
-            if (ARS.MpsToMph(Car.Velocity.Length()) < ProjectionMinSpeedMph || ARS.GetForwardSpeed(Car) <= 0f) return;
-            if (AppliedThrottle >= CoastRiseMaxThrottle || AppliedBrake >= CoastRiseMaxPedal) return;
-            if (Math.Abs(Control.SteerDegrees) <= CoastRiseMinSteerDegrees) return;
-            if (_projectionOutsideMeters > 0f) return;
-            if (_routeCoastRiseMps >= CoastRiseMaxPerPassMps) return;
-            float rise = CoastRiseMpsPerSecond * TickScale;
-            if (_routeCoastRiseMps + rise > CoastRiseMaxPerPassMps) rise = CoastRiseMaxPerPassMps - _routeCoastRiseMps;
-            _routeCoastRiseMps += rise;
+            bool routeHasSpeed = !_cornerSpeedAuthority;
+            bool movingForward = ARS.MpsToMph(Car.Velocity.Length()) >= ProjectionMinSpeedMph && ARS.GetForwardSpeed(Car) > 0f;
+            bool coasting = AppliedThrottle < CoastRiseMaxThrottle && AppliedBrake < CoastRiseMaxPedal;
+            bool steering = Math.Abs(Control.SteerDegrees) > CoastRiseMinSteerDegrees;
+            bool projectionInside = _projectionOutsideMeters <= 0f;
+            bool coastRiseOpen = routeHasSpeed && movingForward && coasting && steering && projectionInside;
+
+            /* The rise is the exception: every tick a gate is closed the field unwinds. */
+            float step = (coastRiseOpen ? CoastRiseMpsPerSecond : -CoastRiseFallMpsPerSecond) * TickScale;
+            _routeCoastRiseMps = ARS.Clamp(_routeCoastRiseMps + step, 0f, CoastRiseMaxPerPassMps);
         }
 
         void AccumulateThrottleConfidence(float throttleAsk)
