@@ -220,8 +220,8 @@ namespace ARS
         public static float MaxCrestLift = 0.8f;
         public static float SteerDampingGain = 0.5f;
         public static float DamperCountersteerMaxDeg = 2f;
-        public static float PeakSlipTarget = 0.95f;
-        public static float PeakSlipTargetFullThrottle = 0.6f;
+        public static float PeakSlipTarget = 1f;
+        public static float PeakSlipTargetFullThrottle = 0.8f;
         public static float PeakSlipToleranceDeg = 0f;
         public static int SlipCutDepthPct = 60;
         public const float SlipPeakRatio = 0.4f;
