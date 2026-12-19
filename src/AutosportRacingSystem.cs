@@ -439,7 +439,7 @@ namespace ARS
 
             // Session provenance, not diagnosis: written whatever the log level, which LoadSettings has not
             // loaded yet (the level starts at Error, so the levelled Log would drop this line).
-            File.AppendAllText(LogPath, "[" + DateTime.Now + "](Info): Script initialized - build " + ReadBuildNumber() + " (built " + builtUtc + ")\n");
+            File.AppendAllText(LogPath, "[" + DateTime.Now + "](Info): Script initialized - build " + ReadBuildNumber() + " (built " + builtUtc.ToString("u", CultureInfo.InvariantCulture) + ")\n");
             FlushLog();
             File.AppendAllText(LogPath, "\n----------------------------");
             VerifyScriptBridge();
