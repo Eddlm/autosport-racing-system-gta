@@ -207,8 +207,8 @@ namespace ARS
         public static TipFrequency TipRate = TipFrequency.High;
         public static bool StagedSpawns = false;
 
-        public static int CornerOffsetMph = 0;
-        public static int RouteOffsetMph = 0;
+        public static int CornerOffsetMph = 6;
+        public static int RouteOffsetMph = 2;
 
         public static float OverspeedCutPerTenthG = 0.2f;
 
@@ -1093,7 +1093,7 @@ namespace ARS
             };
             rivalPaceMenu.Add(brakeLearningItem);
 
-            NativeCheckboxItem cornerSpeedLearningItem = new NativeCheckboxItem("Corner Speed Learning", "Each corner learns how much speed rivals dare to carry through it: the learned number is an offset in m/s on the corner's target, starting at the Corner Speed Offset setting. Past the apex, the pass keeps the least clearance between the car's outer side and that corner's outer road edge — how much road the car used is the whole verdict: more clearance raises the offset, less lowers it, at 0.5 m/s per metre, and closing within a metre of the edge holds. Leaving the road pays 3 m/s flat. Off stops the learning and leaves every corner on the seeded offset.", CornerSpeedLearning);
+            NativeCheckboxItem cornerSpeedLearningItem = new NativeCheckboxItem("Corner Speed Learning", "Learns each corner's speed offset from clearance past the apex: more road used raises it, leaving the road lowers it. Off keeps the seeded offset.", CornerSpeedLearning);
             cornerSpeedLearningItem.CheckboxChanged += (sender, args) =>
             {
                 CornerSpeedLearning = cornerSpeedLearningItem.Checked;
