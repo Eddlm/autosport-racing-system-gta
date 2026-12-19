@@ -867,3 +867,9 @@ The applied steering input now chases its remapped target through a `SmoothFloat
 The 2476 drive found the locked rate too small — the smoothing lagged more than it helped. The rate constant rises; mechanism unchanged.
 
 1. **Feel at 10/s.** The cascade lag should now sit below perception on turn-in and countersteer, with the input still visibly smoothed on the square during sharp flicks.
+
+## Steering smoothing rate raised to 20/s (build 2478 — compile-only, drive owed)
+
+The 2477 drive found 10/s still not fast enough. The rate constant rises again; mechanism unchanged.
+
+1. **Feel at 20/s.** The trailing lag halves again; the square should still show the smoothing working on the sharpest flicks while turn-in and countersteer feel immediate.
