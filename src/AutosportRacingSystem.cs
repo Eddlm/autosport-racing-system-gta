@@ -456,15 +456,14 @@ namespace ARS
 
             string scriptName = "ARS";
             string scriptVer = "0.0.0.0";
-            string scriptDate = "30/09/2018";
 
             Assembly assem = Assembly.GetExecutingAssembly();
             AssemblyName assemName = assem.GetName();
             Version ver = assemName.Version;
             scriptVer = ver.ToString() + " ~o~[PUBLIC BETA]~w~";
-            scriptDate = File.GetLastWriteTimeUtc(ScriptsFolder + @"\ARS.dll").ToString();
+            DateTime builtUtc = File.GetLastWriteTimeUtc(ScriptsFolder + @"\ARS.dll");
 
-            UI.Notify("~b~" + scriptName + "~g~e~w~" + "~y~ " + scriptVer + "~n~Build: ~g~" + ReadBuildNumber() + " ~w~(" + scriptDate + ")");
+            UI.Notify("~b~" + scriptName + "~g~e~w~" + "~y~ " + scriptVer + "~n~Build: ~g~" + ReadBuildNumber() + " ~w~(" + BuildAgeText(builtUtc) + ")");
 
             UpdateChecker.CheckLatestRelease();
         }
@@ -480,6 +479,26 @@ namespace ARS
                 return parts.Length == 4 ? parts[3] : attribute.Version;
             }
             catch (Exception) { return "?"; }
+        }
+
+        static string BuildAgeText(DateTime builtUtc)
+        {
+            /* Relative age plus a compact stamp: freshness at a glance, the exact time stays in the log. */
+            if (builtUtc.Year < 2000) return "?";
+            TimeSpan age = DateTime.UtcNow - builtUtc;
+            string ago;
+            if (age.TotalSeconds < 60) ago = Math.Max(0, (int)age.TotalSeconds) + "s ago";
+            else if (age.TotalMinutes < 60) ago = (int)age.TotalMinutes + "m ago";
+            else if (age.TotalHours < 24) ago = (int)age.TotalHours + "h ago";
+            else if (age.TotalDays < 7) ago = (int)age.TotalDays + "d ago";
+            else if (age.TotalDays < 35) ago = (int)(age.TotalDays / 7) + "w ago";
+            else if (age.TotalDays < 365) ago = (int)(age.TotalDays / 30) + "mo ago";
+            else ago = (int)(age.TotalDays / 365) + "y ago";
+            DateTime builtLocal = builtUtc.ToLocalTime();
+            string stamp = age.TotalDays < 1
+                ? builtLocal.ToString("HH:mm", CultureInfo.InvariantCulture)
+                : builtLocal.ToString("MMM d", CultureInfo.InvariantCulture);
+            return ago + ", " + stamp;
         }
 
         static void VerifyScriptBridge()
