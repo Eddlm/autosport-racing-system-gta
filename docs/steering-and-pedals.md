@@ -19,7 +19,7 @@ The steering factor:
 factor = Clamp(100 / wheelPct, 1 - SlipCutDepthPct / 100, 1)
 ```
 
-- `FrontPct` is the **outer** front tyre's side slip, as a percentage of `capShare`: the loaded wheel, steered to `EngineSteerWheelOuterShare` of the command by Ackermann, so the one that lands on its peak while the inner runs past by design. It is picked by magnitude (`min(|left|, |right|)`), so no index-to-side assumption is baked in.
+- `FrontPct` is the **outer** front tyre's side slip, as a percentage of `capShare`: the loaded wheel, steered to a fixed share of the command by Ackermann, so the one that lands on its peak while the inner runs past by design. It is picked by magnitude (`min(|left|, |right|)`), so no index-to-side assumption is baked in.
 - The cut stops at **`Deepest Cut (%)`** (`Rival Steering`, the ladder `SettingsRepair.OptionsFor` publishes, ships **at its default**): the share of the request the guard may remove at the bottom of a slide, so the shipped depth still leaves the rest of what was asked. There is no second clamp behind it. The row is stated as a *depth* rather than a floor so that its ladder runs with the guard's strength — the bottom of the ladder turns the cut off and the top leaves nothing — instead of against it, which is what made the old numbers read backwards.
 - The shipped depth is the share that leaves `1/sfTractionMinAngle` of the request, the point where the traction curve stops falling, so the wheel bottoms out just before a deeper cut would buy no more grip (past the physical peak once the shipping `SteerCeilingFactor` target scales the allowance). That is a stop the tyre chooses, not a preference: below it the cut only takes direction away, and it also bounds how far each pulse of the loop can swing when the slip reading trails the wheel by a tick or two.
 
@@ -83,8 +83,6 @@ capShare = Peak Slip Target x SlowCornerSlipShare + Peak Slip Tolerance / peak(v
 
 One writer, one denominator: `capShare` feeds the wheel cut and the slip readout from the same expression (`AllowedSlipShare`, `Racer.cs`); the throttle band it also normalises is parked (`SlipPedalCut`). The tolerance is converted to a share by dividing it by the peak at that speed, which is why it is added *after* the slow-corner allowance rather than scaled by it. **At the shipped `PeakSlipToleranceDeg` the expression is algebraically the old `Peak Slip Share x allowance`**, so the row's arrival changed no behaviour; only moving it does. The row was named `Peak Slip Share` and before that `SteerCeilingFactor`, and the ini key is still `SteerCeilingFactor` — renaming the store would need a migration for a value that already exists in every install. The menu speaks percent: its "100 %" is these lines' 1.00 (`AutosportRacingSystem.cs:1108`).
 
-The speed-derived ceiling the target once scaled is the parked `SpeedSteerCeiling` branch (see below); it now reads the same `AllowedSlipDegrees` so that flipping it carries this pair rather than a second arithmetic.
-
 ## Slow corners
 
 ```csharp
@@ -108,7 +106,7 @@ The tyre can report its own slip — the game's wheel memory — or the slip can
 
 `Slip From Memory` (Development submenu) picks where `FrontPct` comes from:
 
-- **Memory (default)**: the wheel's own side-slip axis, offset `0x1C4`, normalised so the peak is one and `sfTractionMinAngle` the plateau. The **outer** front wheel is the signal — `min(|left|, |right|)`, no index-to-side assumption — because Ackermann gives the inner the full command and the outer `EngineSteerWheelOuterShare`, and both peak at the same angle: the outer is the wheel that lands on its peak, the inner runs past it. With the wheel neutral the pair is averaged.
+- **Memory (default)**: the wheel's own side-slip axis, offset `0x1C4`, normalised so the peak is one and `sfTractionMinAngle` the plateau. The **outer** front wheel is the signal — `min(|left|, |right|)`, no index-to-side assumption — because Ackermann gives the inner the full command and the outer a fixed share of it, and both peak at the same angle: the outer is the wheel that lands on its peak, the inner runs past it. With the wheel neutral the pair is averaged.
 - **Theory**: lateral demand against available grip, `demand = v^2 / R` with `R` from the *inner* wheel's radius, `available = grip x g x capShare`, the tolerance riding inside the same share. Unreadable below `FrontSlipTheoryMinSpeedMps` and when the geometry is degenerate.
 
 Two different laws on the same scale, by decision. Normalising them means turning a lateral demand back into an equivalent slip angle, i.e. reintroducing a tyre model.
@@ -168,9 +166,8 @@ Only an AI racer draws it: `DrawFrontSlipReadout` returns early for the player, 
 2. **Never cut below the peak angle.** `Deepest Cut` can be pushed past the angle that produces peak force on a car asking for little — 100 removes the whole request and the car goes straight on. The row now says so in its label, but nothing in the law stops it.
 3. **Hysteresis.** The close now starts at any gap (exponential) and the open runs at `SlipOpenDegPerSec`, so the old 1-2 Hz oscillation at 100 % should be gone — unverified in the car. A dead band (close above 105, open below 95) remains the fallback.
 4. **The measurement lag.** The slip trails the command by 100-200 ms and nothing compensates. A first-order filter on `FrontPct` would remove most of it.
-5. **`SpeedSteerCeiling` is zombie code** (`Racer.cs`, `static readonly bool = false`): `ResolveSteerCeiling`, `PeakSlipCeilingAt`, `GeometrySteerCeiling`, `SteerLimitRamp` and the ramp from `SteerLimitRampStartMph` to `SteerLimitRampEndMph` are compiled but inert, while the target/tolerance pair drives the live limiter. Decided for **0.11**: revive the law or delete it **and** its leftovers together.
-6. **Left/right asymmetry** was reported and never confirmed. The wheel pick is assumption-free — `min(|left|, |right|)`, averaged when the wheel is neutral (`Racer.cs:1553-1555`), the outer-wheel law that replaced the earlier worse-tyre pick alongside the guard's other 2026-10-31 rework — so if it persists the suspects are the countersteer/damper sign path and the AI's own steering.
-7. **The guard disappears when the source cannot answer.** If `FrontPct <= 0.01` or the source is unreadable (theory below `FrontSlipTheoryMinSpeedMps`), the block is skipped and the applied ceiling is the lock — i.e. no limit at all, which reads as an instant release. Keeping the last ceiling instead is a one-line change with real consequences in the car, so it waits for a decision.
+5. **Left/right asymmetry** was reported and never confirmed. The wheel pick is assumption-free — `min(|left|, |right|)`, averaged when the wheel is neutral (`Racer.cs:1553-1555`), the outer-wheel law that replaced the earlier worse-tyre pick alongside the guard's other 2026-10-31 rework — so if it persists the suspects are the countersteer/damper sign path and the AI's own steering.
+6. **The guard disappears when the source cannot answer.** If `FrontPct <= 0.01` or the source is unreadable (theory below `FrontSlipTheoryMinSpeedMps`), the block is skipped and the applied ceiling is the lock — i.e. no limit at all, which reads as an instant release. Keeping the last ceiling instead is a one-line change with real consequences in the car, so it waits for a decision.
 
 ## Failures worth remembering
 - **A bearing measured in three dimensions (build 1163).** `PursuitSteerDegrees` took `Vector3.SignedAngle(heading, toAim, WorldUp)` with the raw

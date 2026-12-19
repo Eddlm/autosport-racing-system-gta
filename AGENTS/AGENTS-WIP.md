@@ -604,7 +604,7 @@ tyre is using; the theory source reports how much of the grip the inner command 
 them would mean turning the lateral demand back into an equivalent slip angle, i.e. reintroducing the tyre model the theory source
 exists to avoid. That is left as a "later, if it can be done cheaply" item.
 
-**The theory source, as built:** `innerRadius = L / tan(command)` (the command IS the inner wheel's angle; the outer takes `EngineSteerWheelOuterShare`
+**The theory source, as built:** `innerRadius = L / tan(command)` (the command IS the inner wheel's angle; the outer takes a fixed share
 of it), `demand = v^2 / innerRadius`, `available = grip x FrontSlipGravity x share`, and the ceiling is the same question inverted on the
 same radius. Guards: no answer below `FrontSlipTheoryMinSpeedMps`, on a NaN grip/speed/wheelbase, when the radius at the limit falls inside the
 wheelbase, or in reverse (neither source answers backwards - the file's own contract is that reverse keeps the full lock).

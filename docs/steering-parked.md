@@ -25,11 +25,6 @@ four-wheel slide — both axles past the allowance — where removing angle buys
 open item 1 in the law file; before it ships, its gate needs re-measurement — the law file's measurement section
 tells why).
 
-**`SpeedSteerCeiling` and its helpers.** Compiled but inert: `ResolveSteerCeiling`, `PeakSlipCeilingAt`,
-`GeometrySteerCeiling`, `SteerLimitRamp` and the ramp `SteerLimitRampStartMph`→`SteerLimitRampEndMph` return the
-full lock before any of their law is reached (`Racer.cs:1601`, re-verified 2026-11-14). Decided for 0.11: revive
-the law or delete it and its leftovers together (open item 5 in the law file).
-
 ## The lane throttle floor's revisions
 
 - 2026-10-25 → 31: parked at build 1389 ("para que no envenenen el test"), revived on 2026-10-31 at build 1396

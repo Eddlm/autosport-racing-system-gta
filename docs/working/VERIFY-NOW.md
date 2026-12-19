@@ -1262,7 +1262,7 @@ Ten builds since the section below was written; every row here is **compile-only
 
 - **rival-log lag** (the old B5, no longer a row) and **R12** (leaderboard per frame) → parked for **0.11**, in `AGENTS-BACKLOG.md`.
 - **B5 · board · toggle (1112)** → covered by **F4** (verified 28-10 · 1294); row withdrawn 13-11.
-- **`SpeedSteerCeiling`** → zombie for **0.11**: revive the law or delete it with its menu row.
+- **`SpeedSteerCeiling`** → deleted at build 2463 under the parked-laws sweep, helpers and steer-cap-k readout with it; its setting lives on as Peak Slip Target on the live limiter.
 - **`corner-chevron-exit`** → 0.9.1.
 - **301** · 43 real legacy rows → debt, not a blocker. **303-F2** → left alone on purpose.
 - **The crash when changing the roster**: cause **unknown**. The 1167/1169 commits remove real hazards but do not explain it. If it comes back, `ARS.prev.log` (in the game root) already keeps the previous session.

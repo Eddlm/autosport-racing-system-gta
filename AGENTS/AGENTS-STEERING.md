@@ -48,7 +48,7 @@ To first order the pursuit acts on *where the car is*, not on where it points, a
 - **There is no integrator anywhere, and no curvature feedforward either.**
   Nothing integrates against the command `ApplySteerLimits` caps (`Racer.cs:1120`), so the anti-windup item below is moot while there is no integral; the literature's standing-error job falls to the pursuit, because it acts on **position** — a car offset from its aim carries a bearing back to it and converges rather than settling at a permanent offset.
 - **Saturation, not algebra, is what the fast case meets.**
-  `sin` caps what a swinging aim may ask for (`Racer.cs:684`), and the limiter closes the command last on the peak-slip cap, with corner geometry only as its fallback (`Racer.cs:1045`) — the reason a limit corner's steer must also carry the slip angle that generates the force, which is the quantity `TRLateralAtSpeed` feeds `PeakSlipCeilingAt` (`Racer.cs:1014`, `:1035`).
+  `sin` caps what a swinging aim may ask for (`Racer.cs:684`), and the limiter closes the command last on the peak-slip cap, with corner geometry only as its fallback (`Racer.cs:1045`) — the reason a limit corner's steer must also carry the slip angle that generates the force, which is the quantity the slip allowance normalises against.
 - **Rejected design, kept as history.**
   The abandoned PID law put P on the *aim error* with **no position term at all**, so its standing line error could only be fought by raising P — the "P 1.0 swerves / P 0.5 is stable but lazy" trade — and an I term would have added the very phase lag it was meant to remove.
   The lever for "lazy" was never P: the live lane's one gain is `PursuitGain` (`Racer.cs:682`), and the dial that looks like a steering gain is the damper's (`Racer.cs:970`).
@@ -88,7 +88,7 @@ The gain is `SteerDampingFor`, and the term never adds lock: one that agrees in 
 
 - **Rejected design, kept as history — the track-curvature reference (`f8304f9`).**
   A damper referenced to the track's own required yaw (`r_des = v·κ`) was built and then deleted, along with its switch (`SteerDampingTrackReference`) and the steer variable it fed; what it left behind is the convention trap above.
-  Its cost estimate also flattered the zero form: "a corner only needs `L/R` of steer" counts the kinematic angle alone, while a limit corner must also carry the slip angle that generates the force — the quantity `TRLateralAtSpeed` feeds `PeakSlipCeilingAt` (`Racer.cs:1035`, see the saturation bullet above).
+  Its cost estimate also flattered the zero form: "a corner only needs `L/R` of steer" counts the kinematic angle alone, while a limit corner must also carry the slip angle that generates the force — the quantity the slip allowance normalises against (see the saturation bullet above).
 
 **The gain is grip-normalised and constant with speed (`SteerDampingFor`, `Racer.cs`).**
 `SteerDampingGain` is an **absolute gain in seconds**: the dial *is* the gain, divided by the floored `BaseMechanicalGrip` — read rather than the live perceived grip, so at a fixed dial the term is a **uniform multiplier** (every car's term moves by the same ratio) and a low grip reading cannot blow it up.
@@ -939,7 +939,7 @@ Track facts: node counts are treated as metres; measured spacing on `Airport Qui
   The `ARS.Clamp` NaN trap is already the NaN discipline bullet in `AGENTS-TECHNOTES.md`, and the line once cited for a "recovery law" (`Racer.cs:731`) is `Math.Sign` of the corner direction inside `TryComputeCurveLean` — neither a clamp nor a recovery term.
 - **Offroad gravity needs a baseline reset before the multiplier** — `Initialize` (`Racer.cs:417`) runs every race and on respawn, so setting gravity immediately before the offroad multiply is load-bearing or it stacks across restarts.
 - **Do not go hunting for an old limiter that used the static TRlat — the ceiling never reads it.**
-  `Handling.LateralTractionCurve` is only the *input* to the speed-scaled peak (`LateralPeakAtSpeed`, `Racer.cs:1023`) plus the countersteer gate thresholds, the slide blend, and every limiter function (`AckermannCeilingDegrees`, `GeometrySteerCeiling`, `PeakSlipCeilingAt`, `ResolveSteerCeiling`, `ApplySteerLimits`) has a caller.
+  `Handling.LateralTractionCurve` is only the *input* to the speed-scaled peak (`LateralPeakAtSpeed`) plus the countersteer gate thresholds and the slide blend; the live limiter recomputes that peak inside `AllowedSlipShare` rather than reading the published `TRLateralAtSpeed` field.
 - **A POSITIVE steer command steers LEFT — do not re-derive this.**
   `Racer.cs`'s own lane law gives it away (`laneSteerDeg = -laneErrorMeters * laneGain` against the `+ = right` **lane** convention, which is a different convention), the rival repulsion and corner-commit lane agree, and `TrackPoint.Angle` is already in the steer's convention (a left-hand corner is positive), so a reference built from it must be used as-is.
   `SteerLimitLeft` bounds positive commands and `SteerLimitRight` negative ones, which is what `Racer.cs`'s clamp now reads (`92d5867`), while the Show Pedal Trail fan draws each limit on its true side — orange left, red right.

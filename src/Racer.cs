@@ -1854,34 +1854,6 @@ namespace ARS
 
             return SteerDampingEnabled ? ARS.SteerDampingGain / Math.Max(VehicleData.BaseMechanicalGrip, 1f) : 0f;
         }
-        const float VanillaSteerReductionPerMps = 0.075f;
-        const float SteerCapGripReference = 1f;
-        const float SteerCapGripFloor = 0.5f;
-        const float EngineSteerWheelOuterShare = 0.75f;
-        const float PeakSlipOuterCommandShare = 1f / EngineSteerWheelOuterShare;
-        const float SteerLimitRampStartMph = 5f;
-        const float SteerLimitRampEndMph = 30f;
-
-        float SteerReductionPerMps
-        {
-            get
-            {
-                float grip = VehicleData.CurrentMechanicalGrip;
-                if (float.IsNaN(grip)) grip = SteerCapGripReference;
-                float gripRatio = Math.Max(grip / SteerCapGripReference, SteerCapGripFloor);
-                return VanillaSteerReductionPerMps / (float)Math.Sqrt(gripRatio);
-            }
-        }
-
-        float AckermannCeilingDegrees(float fwdSpeed)
-        {
-            float grip = VehicleData.CurrentMechanicalGrip;
-            if (float.IsNaN(grip) || fwdSpeed <= 0f) return VehicleData.SteeringLock;
-            float ratio = VehicleData.WheelBaseMetres * grip * Handling.Gravity / (fwdSpeed * fwdSpeed);
-            if (float.IsNaN(ratio) || ratio <= 0f) return VehicleData.SteeringLock;
-            return ARS.RadToDeg((float)Math.Atan(ratio));
-        }
-
         public float TRLateralAtSpeed = 22f;
         public float SteerAskDegrees;
 
@@ -1925,11 +1897,6 @@ namespace ARS
             float peakDeg = LateralPeakAtSpeed(fwdSpeed);
             float toleranceShare = peakDeg > 0.01f ? ARS.PeakSlipToleranceDeg / peakDeg : 0f;
             return Math.Max(0.05f, ARS.PeakSlipTarget) * SlowCornerSlipShare(fwdSpeed) + toleranceShare;
-        }
-
-        float AllowedSlipDegrees(float fwdSpeed)
-        {
-            return LateralPeakAtSpeed(fwdSpeed) * AllowedSlipShare(fwdSpeed);
         }
 
         const float ExitTrimPedalStart = 0.5f;
@@ -1995,39 +1962,6 @@ namespace ARS
             s.FrontPct = 100f * demand / available;
             return s;
         }
-        float GeometrySteerCeiling(float fwdSpeed)
-        {
-            float vanillaCeiling = VehicleData.SteeringLock / (1f + SteerReductionPerMps * fwdSpeed);
-            return Math.Min(vanillaCeiling, AckermannCeilingDegrees(fwdSpeed));
-        }
-
-        float PeakSlipCeilingAt(float peakSlipDeg)
-        {
-            return ARS.Clamp(peakSlipDeg * PeakSlipOuterCommandShare, 0f, VehicleData.SteeringLock);
-        }
-
-        float ResolveSteerCeiling(float fwdSpeed)
-        {
-
-            if (!SpeedSteerCeiling) return VehicleData.SteeringLock;
-            float ceiling = LateralPeakAtSpeed(fwdSpeed) > 0.01f ? PeakSlipCeilingAt(AllowedSlipDegrees(fwdSpeed)) : GeometrySteerCeiling(fwdSpeed);
-            float speedMph = ARS.MpsToMph(fwdSpeed);
-            if (speedMph >= SteerLimitRampEndMph) return ceiling;
-
-            float endSpeed = ARS.MphToMps(SteerLimitRampEndMph);
-            float endCeiling = LateralPeakAtSpeed(endSpeed) > 0.01f ? PeakSlipCeilingAt(AllowedSlipDegrees(endSpeed)) : GeometrySteerCeiling(endSpeed);
-
-            return Math.Max(ceiling, SteerLimitRamp(speedMph, endCeiling));
-        }
-        static readonly bool SpeedSteerCeiling = false;
-
-        float SteerLimitRamp(float speedMph, float ceiling)
-        {
-            if (speedMph >= SteerLimitRampEndMph) return ceiling;
-
-            return ARS.Remap(speedMph, SteerLimitRampEndMph, SteerLimitRampStartMph, ceiling, VehicleData.SteeringLock, true);
-        }
-
         void ApplySteerLimits()
         {
 
@@ -2043,7 +1977,6 @@ namespace ARS
 
             bool countersteering = Math.Sign(requestedSteer) != Math.Sign(VehicleData.YawRotationPerSecondDegrees);
             float speedCeiling = VehicleData.SteeringLock;
-            if (fwdSpeed > 0f) speedCeiling = ResolveSteerCeiling(fwdSpeed);
             _slip = MeasureFrontSlip(fwdSpeed);
 
             if (_slip.Readable && _slip.FrontPct > 0.01f)
@@ -6014,7 +5947,7 @@ namespace ARS
             {
                 _gripLogged = true;
                 ARS.Log(ARS.LogImportance.Info, "Grip for " + Car.DisplayName + ": base " + VehicleData.BaseMechanicalGrip
-                    + ", current " + VehicleData.CurrentMechanicalGrip + " (steer cap k " + SteerReductionPerMps + ")");
+                    + ", current " + VehicleData.CurrentMechanicalGrip);
             }
 
             if (Game.GameTime - _lastGsCheck >= 333)
