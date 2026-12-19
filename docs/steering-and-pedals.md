@@ -9,8 +9,8 @@ The guard reads the tyre's own slip — a physics measurement, not a plan — an
 | Name | What it is | When it changes |
 |---|---|---|
 | `capShare` | what counts as "the peak" this tick, as a multiple of the tyre's own peak: `Peak Slip Target x slow-corner allowance + Peak Slip Tolerance (°) / peak(v)`. | every tick, from the settings and the speed |
-| `factor` | how much of the request survives: `Clamp(100 / wheelPct, 1 - SlipCutDepthPct / 100, 1)`, where `wheelPct` is the measurement with the power trim folded in. | recomputed every tick |
-| `clampTarget` | the angle the wheel is allowed. Above the target (`FrontPct <= 100`) it is the steering lock, i.e. no limit; past it, `request x factor`. The parked Target Under Power once shaped this cell — what it did and how to bring it back: `steering-parked.md`. | recomputed every tick |
+| `factor` | how much of the request survives: `Clamp(100 / wheelPct, 1 - SlipCutDepthPct / 100, 1)`, where `wheelPct` is the measured front slip percentage. | recomputed every tick |
+| `clampTarget` | the angle the wheel is allowed. Above the target (`FrontPct <= 100`) it is the steering lock, i.e. no limit; past it, `request x factor`. | recomputed every tick |
 | `chasingClamp` | the ceiling actually applied, `min(lock, chasingClamp)`. Born at `clampTarget` the first time the guard can speak, and the **only state** in the system. | closes exponentially, opens linearly (below) |
 
 The steering factor:

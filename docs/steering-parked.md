@@ -4,13 +4,6 @@
 removed, the pieces compiled but inert, and the revisions that built that file. One question: *what here does not
 run, and what would bring it back?*
 
-## Parked switches
-
-**`WheelTrimUnderPower` (Target Under Power).** Blended the wheel's allowance down to `TargetUnderPowerPct` % of
-the peak past half pedal, gated by the projection's room. Parked at `false` with its menu row removed on
-2026-10-31. Restore: one flag and one row. The projection-room geometry it measured now drives the throttle floor
-instead.
-
 ## The lane throttle floor's revisions
 
 - 2026-10-25 → 31: parked at build 1389 ("para que no envenenen el test"), revived on 2026-10-31 at build 1396

@@ -218,8 +218,6 @@ namespace ARS
         public static bool CornerSpeedLearnNotify = false;
         public static bool SlideBrakeCap = true;
         public static float MaxCrestLift = 0.8f;
-        public static int TargetUnderPowerPct = 45;
-
         public static float SteerDampingGain = 0.5f;
         public static float DamperCountersteerMaxDeg = 2f;
         public static float PeakSlipTarget = 0.9f;
