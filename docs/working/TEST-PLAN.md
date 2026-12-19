@@ -873,3 +873,9 @@ The 2476 drive found the locked rate too small — the smoothing lagged more tha
 The 2477 drive found 10/s still not fast enough. The rate constant rises again; mechanism unchanged.
 
 1. **Feel at 20/s.** The trailing lag halves again; the square should still show the smoothing working on the sharpest flicks while turn-in and countersteer feel immediate.
+
+## Steering slew raised to 360°/s (build 2479 — compile-only, drive owed)
+
+With the input smoothing settled at 20/s, the upstream degrees slew rises from its long-standing constant to triple. The combination is the drive question: slew first, then the SmoothFloat, into the engine.
+
+1. **Combination feel.** The wheel should reach lock roughly three times faster through the slew while the SmoothFloat still takes the single-tick corners off; report whether the cascade feels right or one stage now dominates.

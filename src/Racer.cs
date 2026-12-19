@@ -1837,7 +1837,7 @@ namespace ARS
         const float SlideBrakeCapStartShare = 0.5f;
         const float SlideBrakeCapEndShare = 1.5f;
         const float SlideBrakeCap = 0.33f;
-        const float SteerSlewRate = 120f;
+        const float SteerSlewRate = 360f;
 
         const int AirborneSteerMinWheelsOff = 4;
         const float AirborneSteerShareOfSlide = 0.25f;
