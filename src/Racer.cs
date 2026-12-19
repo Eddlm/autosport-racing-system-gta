@@ -20,6 +20,7 @@ namespace ARS
         public static readonly bool ProjectionCut = true;
         public static readonly bool OffTrackThrottle = true;
         public static readonly bool CrestGate = true;
+        public static readonly bool CrestBrakeSeed = true;
         public static readonly bool StabilityCap = true;
         public static readonly bool OverspeedCorrection = true;
         public static readonly bool SlopeGrip = true;
@@ -381,6 +382,10 @@ namespace ARS
         int _projectionLogAtMs = 0;
         const float BrakeFactorMin = 0.33f;
         const float BrakeFactorMax = 1.30f;
+        /* Crest seed: a crest sitting just upstream of a corner's start thins braking there, so it is born cautious. */
+        const float CrestSeedLookbackMeters = 100f;
+        const float CrestSeedBrakePenalty = 0.2f;
+        const float CrestSeedRadiusMaxMeters = 200f;
         // A factor rise means the car arrived under the commanded speed, so the corner's lead is longer than its
         // decel needs: the aim node steps toward the apex and the ramp ends later. One direction only - the factor
         // owns the other correction, so the two knobs cannot both lengthen the window.
@@ -552,9 +557,30 @@ namespace ARS
             foreach (CornerPoint corner in ARS.Corners)
             {
                 if (_cornerContexts.TryGetValue(corner.Node, out CornerContext retained))
+                {
                     retained.Point = corner;
+                }
                 else
-                    _cornerContexts[corner.Node] = new CornerContext { Point = corner, BrakeFactor = CornerContext.BrakeFactorSeed };
+                {
+                    /* Crest seed: the corner is born cautious when a crest sits just upstream of its start. */
+                    bool crestBehindStart = TrackSpeed.CrestBrakeSeed && corner.StartNode >= 0;
+                    int crestNode = -1;
+                    float crestRadius = 0f;
+                    if (crestBehindStart)
+                        crestBehindStart = TrackLoader.CrestSitsWithinMetersBehind(corner.StartNode,
+                            CrestSeedLookbackMeters, CrestSeedRadiusMaxMeters, ARS.TrackPoints.Count,
+                            out crestNode, out crestRadius);
+                    float brakeSeed = crestBehindStart
+                        ? Math.Max(BrakeFactorMin, CornerContext.BrakeFactorSeed - CrestSeedBrakePenalty)
+                        : CornerContext.BrakeFactorSeed;
+                    _cornerContexts[corner.Node] = new CornerContext { Point = corner, BrakeFactor = brakeSeed };
+                    if (crestBehindStart && ReferenceEquals(this, ARS.PlayerRacer))
+                        ARS.Log(ARS.LogImportance.Info, "Corner node " + corner.Node + ": crest node " + crestNode
+                            + " R=" + crestRadius.ToString("0", CultureInfo.InvariantCulture)
+                            + " m behind start - brake seed " + brakeSeed.ToString("0.00", CultureInfo.InvariantCulture)
+                            + " (seed " + CornerContext.BrakeFactorSeed.ToString("0.00", CultureInfo.InvariantCulture)
+                            + " minus " + CrestSeedBrakePenalty.ToString("0.0", CultureInfo.InvariantCulture) + ")");
+                }
             }
 
             List<int> stale = new List<int>();

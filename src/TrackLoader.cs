@@ -1333,6 +1333,32 @@ namespace ARS
             return node;
         }
 
+        /* Crest behind the node: the first crest that would unload braking on the walk backward, named by node and radius.
+           Same walk as NodeBehind (TryResolveNode, so circuits wrap and point-to-point stops at the seam), each node's
+           radius tested while its distance is still short of the window. The accept filter is crest-positive and at most
+           maxCrestRadius, the caller's line for a crest too gentle to guard against: dips load the car, and qualify never. */
+        public static bool CrestSitsWithinMetersBehind(int node, float meters, float maxCrestRadius, int count,
+            out int crestNode, out float crestRadius)
+        {
+            crestNode = -1;
+            crestRadius = 0f;
+            float walked = 0f;
+            for (int step = 0; step < 200 && walked < meters; step++)
+            {
+                if (!TryResolveNode(node - 1, count, out int previous)) return false;
+                float previousRadius = ARS.TrackPoints[previous].CrestDipRadius;
+                if (previousRadius > 0f && previousRadius <= maxCrestRadius)
+                {
+                    crestNode = previous;
+                    crestRadius = previousRadius;
+                    return true;
+                }
+                walked += HorizontalDistance(ARS.TrackPoints[node].Position, ARS.TrackPoints[previous].Position);
+                node = previous;
+            }
+            return false;
+        }
+
         static float HorizontalDistance(Vector3 a, Vector3 b)
         {
             float dx = a.X - b.X;

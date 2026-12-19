@@ -262,6 +262,8 @@ the crest, not the corner — so the clearance verdict is voided instead of cred
 pass that also made contact still deducts: contact is measured directly, clearance is inferred, and only the inferred
 one is spoiled by the crest. The chicane exception is gone (2026-12-02): it used to be the one automatic relaxation — both terms boosted on an S-bend — but the detection misfired often enough to cost corners rather than gain them, so every corner is now planned the same way. The `IsChicane` flag, the apex relocation and the `SpeedTerm.Chicane` path are deleted.
 
+**The brake prior also knows the road's vertical shape (2026-12-18).** A corner whose brake context is born with a crest sitting just upstream of its start seeds its brake factor lower — the braking ramp through that crest assumes less authority, so the car is already slow at the crest whether or not it flies. The crest is a birth-time prior only: the seed is where the brake learner starts, the passes are the verdict.
+
 **Every node carries its vertical shape, the way it carries its horizontal one.** `TrackPoint.CrestDipRadius` is the
 signed radius through that node's own neighbour sample (`CrestSampleNodes`), crest positive, zero where the road runs
 straight, and it comes from one kernel (`CrestCurvature`) that the gate's hill-grip read shares, so the field and the
