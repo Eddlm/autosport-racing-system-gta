@@ -232,6 +232,7 @@ namespace ARS
         float _thrFinal;
         readonly SmoothFloat _thrSmooth = new SmoothFloat(0f, ThrottleSmoothRate, PedalSmoothCapPerSecond);
         readonly SmoothFloat _routeSmooth = new SmoothFloat(0f, RouteSmoothRate);
+        readonly SmoothFloat _steerInputSmooth = new SmoothFloat(0f, SteerInputSmoothRate);
         float _thrDelta;
         float _thrTarget;
         float _thrActualMps;
@@ -2125,6 +2126,10 @@ namespace ARS
         const float RouteSmoothRate = 2f;
         const float TcsSmoothRate = 6f;
         const float StabSmoothRate = 6f;
+        // The applied steering input chases its remapped target at this rate: the engine takes the
+        // smoothed -1..1 value, degrees untouched. No cap - the exponential closes a fraction of
+        // the gap per tick, so it approaches the target and never overshoots it.
+        const float SteerInputSmoothRate = 4f;
 
         Color ProjectionPathColour()
         {
@@ -2824,9 +2829,13 @@ namespace ARS
             Control.SteerDegrees = Control.LastAppliedSteerDegrees + delta;
             Control.LastAppliedSteerDegrees = Control.SteerDegrees;
 
-            if (float.IsNaN(Control.SteerInput) || float.IsInfinity(Control.SteerInput)) Control.SteerInput = 0f;
+            float targetInput = ARS.Remap(Control.SteerDegrees, -VehicleData.SteeringLock, VehicleData.SteeringLock, -1, 1, true);
+            if (float.IsNaN(targetInput) || float.IsInfinity(targetInput)) targetInput = 0f;
 
-            Control.SteerInput = ARS.Remap(Control.SteerDegrees, -VehicleData.SteeringLock, VehicleData.SteeringLock, -1, 1, true);
+            /* Applied input smoothing - exponential toward the remapped target, degrees untouched */
+            _steerInputSmooth.Target = targetInput;
+            _steerInputSmooth.Advance(TickScale);
+            Control.SteerInput = _steerInputSmooth.Value;
 
         }
 

@@ -853,3 +853,11 @@ The 2473 drive found the square's height right but the bar and its centre tick h
 The 2474 capture, measured pixel by pixel, showed the panel at exactly the specified width and bottom band with the bar centred between equal black padding above and below — that padding is the outside border the driver asked to remove. The black square now crops to the bar's own band, flush with the screen bottom, so no black margin surrounds the white bar or the grey tick.
 
 1. **No outside border.** The black square stands exactly the bar's height at the bottom edge; the bar and tick fill it vertically with no padding above or below.
+
+## Steering input smoothing — SmoothFloat on the -1..1 applied input (build 2476 — compile-only, drive owed)
+
+The applied steering input now chases its remapped target through a `SmoothFloat` at a fixed rate (a code constant, no cap; the exponential closes a fraction of the gap each tick, so it never overshoots). The degrees chain is untouched — the slew, the limiter and the speed plan read degrees as before. The engine write, the steering square and the washout gate read the smoothed value.
+
+1. **Feel.** Turn-in and countersteer onset gain a small lag through the cascade after the degrees slew; report whether the car feels lazier or the steering reads smoother.
+2. **Grip.** At the limit the car should react less to input steps; watch exits and slide behaviour against the unsmoothed input.
+3. **Square truth.** The bottom-centre square shows the smoothed value the engine receives, trailing sharp flicks by the smooth's lag.
