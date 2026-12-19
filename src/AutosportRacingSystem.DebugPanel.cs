@@ -65,8 +65,8 @@ namespace ARS
             float level = Math.Min(Math.Max(steerInput, -1f), 1f);
             float centre = (SteerSquareLeft + SteerSquareRight) * 0.5f;
             float halfWidth = (SteerSquareRight - SteerSquareLeft) * 0.5f;
-            float top = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.35f;
-            float bottom = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.65f;
+            float top = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.20f;
+            float bottom = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.80f;
             float edge = centre - level * halfWidth;
             DrawScreenRect(Math.Min(centre, edge), top, Math.Max(centre, edge), bottom, Color.White);
             DrawScreenRect(centre - 0.0008f, top, centre + 0.0008f, bottom, Color.FromArgb(60, 60, 60));

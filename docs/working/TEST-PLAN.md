@@ -841,3 +841,9 @@ A black square at the bottom centre of the screen (30 % of the width, the bottom
 The 2472 drive found the bar's shape right but the black rectangle twice the expected height. The square's band is halved (top edge moved down-screen), the bar keeping its relative place inside it.
 
 1. **Height.** The black square now stands half as tall as build 2472 drew it, still 30 % wide at the bottom centre, bar behaviour unchanged.
+
+## Steering bar restored inside the halved square (build 2474 — compile-only, drive owed)
+
+The 2473 drive found the square's height right but the bar and its centre tick halved with it, since both scaled to the square. The bar band now takes a wider share of the square, restoring its build-2472 absolute height; the black square is unchanged.
+
+1. **Bar height.** The white bar and the grey centre tick stand twice as tall as build 2473 drew them, inside the unchanged black square.
