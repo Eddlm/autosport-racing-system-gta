@@ -38,7 +38,7 @@ namespace ARS
         // Bottom-centre steering square: the focus car's applied steering input, centre-out.
         const float SteerSquareLeft = 0.35f;
         const float SteerSquareRight = 0.65f;
-        const float SteerSquareTop = 0.90f;
+        const float SteerSquareTop = 0.94f;
         const float SteerSquareBottom = 1.0f;
 
         public static void DrawScreenRect(float left, float top, float right, float bottom, Color colour)
@@ -65,8 +65,8 @@ namespace ARS
             float level = Math.Min(Math.Max(steerInput, -1f), 1f);
             float centre = (SteerSquareLeft + SteerSquareRight) * 0.5f;
             float halfWidth = (SteerSquareRight - SteerSquareLeft) * 0.5f;
-            float top = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.20f;
-            float bottom = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.80f;
+            float top = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.0f;
+            float bottom = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 1.0f;
             float edge = centre - level * halfWidth;
             DrawScreenRect(Math.Min(centre, edge), top, Math.Max(centre, edge), bottom, Color.White);
             DrawScreenRect(centre - 0.0008f, top, centre + 0.0008f, bottom, Color.FromArgb(60, 60, 60));

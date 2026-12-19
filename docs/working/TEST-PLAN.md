@@ -847,3 +847,9 @@ The 2472 drive found the bar's shape right but the black rectangle twice the exp
 The 2473 drive found the square's height right but the bar and its centre tick halved with it, since both scaled to the square. The bar band now takes a wider share of the square, restoring its build-2472 absolute height; the black square is unchanged.
 
 1. **Bar height.** The white bar and the grey centre tick stand twice as tall as build 2473 drew them, inside the unchanged black square.
+
+## Steering square cropped flush to the bar (build 2475 — compile-only, drive owed)
+
+The 2474 capture, measured pixel by pixel, showed the panel at exactly the specified width and bottom band with the bar centred between equal black padding above and below — that padding is the outside border the driver asked to remove. The black square now crops to the bar's own band, flush with the screen bottom, so no black margin surrounds the white bar or the grey tick.
+
+1. **No outside border.** The black square stands exactly the bar's height at the bottom edge; the bar and tick fill it vertically with no padding above or below.
