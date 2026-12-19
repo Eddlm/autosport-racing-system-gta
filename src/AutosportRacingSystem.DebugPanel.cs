@@ -1,4 +1,4 @@
-// Developer panel: the screen-space bars for pedal, speed, margins and the Gs floor.
+// Developer panel: the screen-space bars for pedal, speed, margins and the Gs floor, plus the bottom-centre steering square.
 using GTA;
 using GTA.Math;
 using GTA.Native;
@@ -35,6 +35,11 @@ namespace ARS
         const float PanelRadiusScale = 0.195f;
         const float SpeedSentinelMps = 998f;
         static readonly string[] PanelLabels = { "THR", "CONF", "STB", "APEX", "ROUT", "BRAKE" };
+        // Bottom-centre steering square: the focus car's applied steering input, centre-out.
+        const float SteerSquareLeft = 0.35f;
+        const float SteerSquareRight = 0.65f;
+        const float SteerSquareTop = 0.80f;
+        const float SteerSquareBottom = 1.0f;
 
         public static void DrawScreenRect(float left, float top, float right, float bottom, Color colour)
         {
@@ -50,6 +55,21 @@ namespace ARS
             float speed = racer != null && CanWeUse(racer.Car) ? ARS.GetForwardSpeed(racer.Car) : 0f;
             DrawPanelBars(racer, barWidth, speed);
             DrawPanelLabels(racer, barWidth);
+            DrawScreenRect(SteerSquareLeft, SteerSquareTop, SteerSquareRight, SteerSquareBottom, Color.Black);
+            if (racer != null) DrawSteerBar(racer.Control.SteerInput);
+        }
+
+        static void DrawSteerBar(float steerInput)
+        {
+            /* Centre-out bar - positive input fills left, negative fills right */
+            float level = Math.Min(Math.Max(steerInput, -1f), 1f);
+            float centre = (SteerSquareLeft + SteerSquareRight) * 0.5f;
+            float halfWidth = (SteerSquareRight - SteerSquareLeft) * 0.5f;
+            float top = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.35f;
+            float bottom = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.65f;
+            float edge = centre - level * halfWidth;
+            DrawScreenRect(Math.Min(centre, edge), top, Math.Max(centre, edge), bottom, Color.White);
+            DrawScreenRect(centre - 0.0008f, top, centre + 0.0008f, bottom, Color.FromArgb(60, 60, 60));
         }
 
         static void DrawPanelBars(Racer racer, float barWidth, float speed)

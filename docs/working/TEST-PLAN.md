@@ -827,3 +827,11 @@ The effective slip target blends from the standard row to the new full-throttle 
 3. **Mid-pedal sits between the knobs.** A part-throttle corner must read between them, not snap at a threshold; report if it feels like the removed 2439 blend or the 2441 band.
 4. **Countersteer and caps.** Full countersteer caps the pedal at half, so the effective target sits between the knobs there; the countersteer side-limit raise is unchanged. A car held down by TCS or stability must stay near the standard row.
 5. **Saved values win.** A fresh install ships the new standard and full-throttle defaults; an existing install keeps its saved standard value until dialled, and the new row starts at its default.
+
+## Steering square — bottom-centre applied-input readout (build 2472 — compile-only, drive owed)
+
+A black square at the bottom centre of the screen (30 % of the width, the bottom 20 % band) hosts the debug-focus car's applied steering input as a centre-out horizontal bar: positive input fills left, negative fills right, with a centre tick. It rides the Show Pedal Trail toggle with the top panel and reads `Control.SteerInput`, the post-slew applied value. Readout only; nothing about the steering law changes.
+
+1. **Placement and toggle.** With Show Pedal Trail on, the black square sits bottom-centre, 30 % wide in the bottom fifth of the screen; with the toggle off, neither the top panel nor the square draws.
+2. **Direction.** Steering left fills the bar left of centre, steering right fills right; full lock reaches the square's edge on that side.
+3. **Live value.** The bar tracks the applied input through a corner — after the limiter and the slew — not the pre-limit command.
