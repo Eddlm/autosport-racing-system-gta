@@ -435,9 +435,11 @@ namespace ARS
             catch (Exception) { }
             File.WriteAllText(LogPath, "----------------------------\n");
 
+            DateTime builtUtc = File.GetLastWriteTimeUtc(ScriptsFolder + @"\ARS.dll");
+
             // Session provenance, not diagnosis: written whatever the log level, which LoadSettings has not
             // loaded yet (the level starts at Error, so the levelled Log would drop this line).
-            File.AppendAllText(LogPath, "[" + DateTime.Now + "](Info): Script initialized - build " + ReadBuildNumber() + "\n");
+            File.AppendAllText(LogPath, "[" + DateTime.Now + "](Info): Script initialized - build " + ReadBuildNumber() + " (built " + builtUtc + ")\n");
             FlushLog();
             File.AppendAllText(LogPath, "\n----------------------------");
             VerifyScriptBridge();
@@ -459,7 +461,6 @@ namespace ARS
             AssemblyName assemName = assem.GetName();
             Version ver = assemName.Version;
             scriptVer = ver.ToString() + " ~o~[PUBLIC BETA]~w~";
-            DateTime builtUtc = File.GetLastWriteTimeUtc(ScriptsFolder + @"\ARS.dll");
 
             UI.Notify("~b~" + scriptName + "~g~e~w~" + "~y~ " + scriptVer + "~n~Build: ~g~" + ReadBuildNumber() + " ~w~(" + BuildAgeText(builtUtc) + ")");
 

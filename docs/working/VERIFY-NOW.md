@@ -1415,7 +1415,7 @@ player's steering (`ApplyInputs` is AI-only).
 **B · One normal lap**
 - **B1** corner seam — verified 26-10: 14 corners at El Burro / 18 at Oct1, `apex=0` only in the `skipped`
 - **B4** board · names (1117) — verified 26-10
-- **B11** Target Under Power (1393) — ⛔ parked in 1396, the row no longer exists
+- **B11** Target Under Power (1393) — ⛔ parked in 1396, the row no longer exists; trim and setting deleted at 2466
 - **B12** the lane's throttle floor (1396) — verified 31-10: «tested, works great»
 - **B14** Car-Centred Radius (1399) — verified 31-10 · 1400: «we have it, this has helped»; that the entry has not got slower was never called out
 - **B15** Slid Radius Lead + the radius toggle (1404) — verified 31-10
