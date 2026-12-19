@@ -24,7 +24,7 @@
 | `AbsEnabled` | Menu-Settings.ini | yes | False | False |
 | `AiNitroPct` | Menu-Settings.ini | yes | 100 | 100 |
 | `BrakeLearning` | Menu-Settings.ini | yes | True | True |
-| `CornerOffset` | Menu-Settings.ini | yes | **0** | 4 |
+| `CornerOffset` | Menu-Settings.ini | yes | **6** | 4 |
 | `DNFUnderTrack` | Menu-Settings.ini | yes | True | True |
 | `DamperCountersteerMaxDeg` | Menu-Settings.ini | yes | 2.00 | 2.00 |
 | `ForceFillGrid` | Menu-Settings.ini | yes | True | True |
@@ -40,7 +40,7 @@
 | `OpenUpOnThrottleFloorPct` | Menu-Settings.ini | **gone** | — removed — | 60 |
 | `OverspeedCut` | Menu-Settings.ini | yes | 0.2 | 0.2 |
 | `PeakSlipToleranceDeg` | Menu-Settings.ini | **NEW** | 0.0 | — |
-| `RouteOffset` | Menu-Settings.ini | yes | **0** | 2 |
+| `RouteOffset` | Menu-Settings.ini | yes | 2 | 2 |
 | `RouteRadiusFar` | Menu-Settings.ini | **NEW** | False | — |
 | `RubberbandMode` | Menu-Settings.ini | yes | Natural | Natural |
 | `Rubberbanding` | Menu-Settings.ini | yes | 100 | 100 |
@@ -114,8 +114,8 @@ build where code reads or writes a key the schema does not declare.
 | `VehiclePool` | cars.txt | cars.txt |  |
 | `TimeoutSeconds` | 30 | 30 | 15, 30, 45, 60 |
 | `AIRacerAutofix` | AutoRepair | Invincible | Off, AutoRepair, Invincible |
-| `CornerOffset` | 0 | 0 | -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10 |
-| `RouteOffset` | 0 | 4 | -20, -18, -16, -14, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 |
+| `CornerOffset` | 6 | 0 | -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10 |
+| `RouteOffset` | 2 | 4 | -20, -18, -16, -14, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 |
 | `SmartTuning` | True | True |  |
 | `NitrousEnabled` | True | True |  |
 | `TipRate` | High | High | High, Medium, Low |
