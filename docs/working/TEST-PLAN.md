@@ -830,8 +830,14 @@ The effective slip target blends from the standard row to the new full-throttle 
 
 ## Steering square — bottom-centre applied-input readout (build 2472 — compile-only, drive owed)
 
-A black square at the bottom centre of the screen (30 % of the width, the bottom 20 % band) hosts the debug-focus car's applied steering input as a centre-out horizontal bar: positive input fills left, negative fills right, with a centre tick. It rides the Show Pedal Trail toggle with the top panel and reads `Control.SteerInput`, the post-slew applied value. Readout only; nothing about the steering law changes.
+A black square at the bottom centre of the screen (30 % of the width, the bottom band) hosts the debug-focus car's applied steering input as a centre-out horizontal bar: positive input fills left, negative fills right, with a centre tick. It rides the Show Pedal Trail toggle with the top panel and reads `Control.SteerInput`, the post-slew applied value. Readout only; nothing about the steering law changes.
 
 1. **Placement and toggle.** With Show Pedal Trail on, the black square sits bottom-centre, 30 % wide in the bottom fifth of the screen; with the toggle off, neither the top panel nor the square draws.
 2. **Direction.** Steering left fills the bar left of centre, steering right fills right; full lock reaches the square's edge on that side.
 3. **Live value.** The bar tracks the applied input through a corner — after the limiter and the slew — not the pre-limit command.
+
+## Steering square height halved (build 2473 — compile-only, drive owed)
+
+The 2472 drive found the bar's shape right but the black rectangle twice the expected height. The square's band is halved (top edge moved down-screen), the bar keeping its relative place inside it.
+
+1. **Height.** The black square now stands half as tall as build 2472 drew it, still 30 % wide at the bottom centre, bar behaviour unchanged.

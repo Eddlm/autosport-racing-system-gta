@@ -38,7 +38,7 @@ namespace ARS
         // Bottom-centre steering square: the focus car's applied steering input, centre-out.
         const float SteerSquareLeft = 0.35f;
         const float SteerSquareRight = 0.65f;
-        const float SteerSquareTop = 0.80f;
+        const float SteerSquareTop = 0.90f;
         const float SteerSquareBottom = 1.0f;
 
         public static void DrawScreenRect(float left, float top, float right, float bottom, Color colour)
