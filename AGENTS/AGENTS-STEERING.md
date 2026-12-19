@@ -563,7 +563,7 @@ corner knows nothing about. Inside the blend the demand can only move toward the
    its own rate, is the outbound leg from the car onto the new side.
 5. `ConvertSpeedToPedals` (`Racer.cs:1375`) — one `[-1,1]` combined input, split, then the **reason-cap compose** (also pre-slew) and the slew.
    **GridWait lives in three places** (`ComputeTargetSpeed`, `ProcessAI` handbrake pulses, `ComputeSteering` hold-straight) — keep them in sync.
-6. `TranslateSteerToInput` (`Racer.cs:1609`) — slews steer toward target at `SteerSlewRate`, then remaps degrees → −1..1.
+6. `TranslateSteerToInput` (`Racer.cs:2820`) — slews steer toward target at `SteerSlewRate`, remaps degrees → −1..1, then the applied input chases that through a `SmoothFloat` at `SteerInputSmoothRate` (no cap; the exponential never overshoots). The engine write, the steering square and the washout gate read the smoothed value; the degrees side reads none of it.
 
 **The maneuver cards decide at the top of the core pass**, after `UpdateTrackPosition` and before `ComputeTargetSpeed` (`ProcessAI`).
 The four tactical cards and the maneuver cleanups ride that pass on rival records the publish owns; the crowd card and the rival scan keep their own slower beats.
