@@ -220,7 +220,8 @@ namespace ARS
         public static float MaxCrestLift = 0.8f;
         public static float SteerDampingGain = 0.5f;
         public static float DamperCountersteerMaxDeg = 2f;
-        public static float PeakSlipTarget = 0.9f;
+        public static float PeakSlipTarget = 0.95f;
+        public static float PeakSlipTargetFullThrottle = 0.6f;
         public static float PeakSlipToleranceDeg = 0f;
         public static int SlipCutDepthPct = 60;
         public const float SlipPeakRatio = 0.4f;
@@ -1222,6 +1223,16 @@ namespace ARS
             peakSlipTargetItem.SelectedIndex = Math.Max(0, peakSlipTargetItem.Items.IndexOf(SettingsMenuStore.GetFloat("SteerCeilingFactor", PeakSlipTarget).ToString("0.00", CultureInfo.InvariantCulture)));
             rivalSteeringMenu.Add(peakSlipTargetItem);
             HookListTextPicker(peakSlipTargetItem);
+
+            NativeListItem<string> peakSlipTargetFullThrottleItem = new NativeListItem<string>("Peak Slip Target (Full Throttle)", "The peak slip target the effective target blends to as the pedal comes on: at 10 % pedal and below the standard Peak Slip Target governs, at 90 % and above this row governs, smooth between. Lower it to give up turn-in under power for speed, raise it to keep the steering under power. The slow-corner allowance and the tolerance row stack on top unchanged.", SettingsRepair.OptionsFor("PeakSlipTargetFullThrottle"));
+            peakSlipTargetFullThrottleItem.ItemChanged += (sender, args) =>
+            {
+                PeakSlipTargetFullThrottle = float.Parse(peakSlipTargetFullThrottleItem.Items[args.Index], CultureInfo.InvariantCulture);
+                SaveRacerSetting("PeakSlipTargetFullThrottle", peakSlipTargetFullThrottleItem.Items[args.Index]);
+            };
+            peakSlipTargetFullThrottleItem.SelectedIndex = Math.Max(0, peakSlipTargetFullThrottleItem.Items.IndexOf(SettingsMenuStore.GetFloat("PeakSlipTargetFullThrottle", PeakSlipTargetFullThrottle).ToString("0.00", CultureInfo.InvariantCulture)));
+            rivalSteeringMenu.Add(peakSlipTargetFullThrottleItem);
+            HookListTextPicker(peakSlipTargetFullThrottleItem);
 
             NativeListItem<string> peakSlipToleranceItem = new NativeListItem<string>("Peak Slip Tolerance (°)", "Extra slip the guard allows on top of the target, in absolute degrees of that same outer front wheel: 0 cuts at the target, 2 lets the tyre run two degrees past it, 6 is past the point where the tyre's force is flat, i.e. no guard at all.", SettingsRepair.OptionsFor("PeakSlipToleranceDeg"));
             peakSlipToleranceItem.ItemChanged += (sender, args) =>
@@ -3921,6 +3932,7 @@ namespace ARS
             SteerDampingGain = SettingsMenuStore.GetFloat("SteerDampingGain", SteerDampingGain);
             DamperCountersteerMaxDeg = SettingsMenuStore.GetFloat("DamperCountersteerMaxDeg", DamperCountersteerMaxDeg);
             PeakSlipTarget = SettingsMenuStore.GetFloat("SteerCeilingFactor", PeakSlipTarget);
+            PeakSlipTargetFullThrottle = SettingsMenuStore.GetFloat("PeakSlipTargetFullThrottle", PeakSlipTargetFullThrottle);
             PeakSlipToleranceDeg = SettingsMenuStore.GetFloat("PeakSlipToleranceDeg", PeakSlipToleranceDeg);
             SlipCutDepthPct = SettingsMenuStore.GetInt("SlipCutDepthPct", SlipCutDepthPct);
             SettingsMenuStore.Migrate("BrakeLearning", legacyBrakeLearning);

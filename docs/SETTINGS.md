@@ -39,6 +39,7 @@
 | `NoCollision` | Menu-Settings.ini | yes | False | False |
 | `OpenUpOnThrottleFloorPct` | Menu-Settings.ini | **gone** | — removed — | 60 |
 | `OverspeedCut` | Menu-Settings.ini | yes | 0.2 | 0.2 |
+| `PeakSlipTargetFullThrottle` | Menu-Settings.ini | **NEW** | 0.60 | 0.25 |
 | `PeakSlipToleranceDeg` | Menu-Settings.ini | **NEW** | 0.0 | — |
 | `RouteOffset` | Menu-Settings.ini | yes | 2 | 2 |
 | `RouteRadiusFar` | Menu-Settings.ini | **NEW** | False | — |
@@ -50,7 +51,7 @@
 | `SlipCutFloor` | Menu-Settings.ini | **gone** | — removed — | 0.40 |
 | `SmartTuning` | Menu-Settings.ini | yes | True | True |
 | `StagedSpawns` | Menu-Settings.ini | yes | False | False |
-| `SteerCeilingFactor` | Menu-Settings.ini | yes | 0.90 | 0.90 |
+| `SteerCeilingFactor` | Menu-Settings.ini | yes | **0.95** | 0.95 |
 | `SteerDampingGain` | Menu-Settings.ini | yes | 0.50 | 0.50 |
 | `TcsEnabled` | Menu-Settings.ini | yes | True | True |
 | `TcsSlipLimitPct` | Menu-Settings.ini | yes | 100 | 100 |
@@ -132,7 +133,8 @@ build where code reads or writes a key the schema does not declare.
 | `NoCollision` | False | False |  |
 | `SteerDampingGain` | 0.50 | 0.50 | 0.00, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00, 1.10, 1.20, 1.30, 1.40, 1.50, 1.60, 1.70, 1.80, 1.90, 2.00 |
 | `DamperCountersteerMaxDeg` | 2.00 | 4.00 | 0.00, 2.00, 4.00, 6.00, 8.00, 10.00 |
-| `SteerCeilingFactor` | 0.90 | 1.00 | 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60 … 2.00 (40 steps) |
+| `SteerCeilingFactor` | 0.95 | 0.95 | 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60 … 2.00 (40 steps) |
+| `PeakSlipTargetFullThrottle` | 0.60 | 0.25 | 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60 … 2.00 (40 steps) |
 | `SlipCutDepthPct` | 60 | 50 | 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100 |
 | `PeakSlipToleranceDeg` | 0.0 | 2.0 | 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0 |
 | `MaxCrestLift` | 0.4 | 0.5 | 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0 |

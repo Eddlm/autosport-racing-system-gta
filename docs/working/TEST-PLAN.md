@@ -817,3 +817,13 @@ closed gate.
 The driver said he understands the scalar and will test it again on very high-speed courses. Compare the
 high-speed route sections and fast apexes against the lower floor, and note whether crest-governed corners
 read distinctly faster than grip-governed ones at the same radius.
+
+## Peak Slip Target (Full Throttle) — two knobs, one pedal blend (build 2470 — compile-only, drive owed)
+
+The effective slip target blends from the standard row to the new full-throttle row across the pedal; the slow-corner allowance and the tolerance stack on the effective value, and the cut and the slip readout both follow it. The player's car is outside this path.
+
+1. **Light pedal keeps the standard row.** At 10 % throttle and below a corner must steer as before, with the standard target governing.
+2. **Full pedal uses the new row.** At 90 % and above under power the car gives up turn-in to cash in speed; the change from the standard row should be visible but continuous, with the chasing clamp absorbing the transition.
+3. **Mid-pedal sits between the knobs.** A part-throttle corner must read between them, not snap at a threshold; report if it feels like the removed 2439 blend or the 2441 band.
+4. **Countersteer and caps.** Full countersteer caps the pedal at half, so the effective target sits between the knobs there; the countersteer side-limit raise is unchanged. A car held down by TCS or stability must stay near the standard row.
+5. **Saved values win.** A fresh install ships the new standard and full-throttle defaults; an existing install keeps its saved standard value until dialled, and the new row starts at its default.

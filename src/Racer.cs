@@ -1890,11 +1890,20 @@ namespace ARS
             return 1f + slow;
         }
 
+        /* The slip target blends toward its full-throttle knob as the pedal comes on */
+        float PeakSlipTargetAtThrottle()
+        {
+            float ramp = ARS.Clamp((AppliedThrottle - 0.10f) / 0.80f, 0f, 1f);
+            float standard = Math.Max(0.05f, ARS.PeakSlipTarget);
+            float fullThrottle = Math.Max(0.05f, ARS.PeakSlipTargetFullThrottle);
+            return standard + (fullThrottle - standard) * ramp;
+        }
+
         float AllowedSlipShare(float fwdSpeed)
         {
             float peakDeg = LateralPeakAtSpeed(fwdSpeed);
             float toleranceShare = peakDeg > 0.01f ? ARS.PeakSlipToleranceDeg / peakDeg : 0f;
-            return Math.Max(0.05f, ARS.PeakSlipTarget) * SlowCornerSlipShare(fwdSpeed) + toleranceShare;
+            return PeakSlipTargetAtThrottle() * SlowCornerSlipShare(fwdSpeed) + toleranceShare;
         }
 
         SlipState MeasureSlipFromMemory(float fwdSpeed)
