@@ -861,3 +861,9 @@ The applied steering input now chases its remapped target through a `SmoothFloat
 1. **Feel.** Turn-in and countersteer onset gain a small lag through the cascade after the degrees slew; report whether the car feels lazier or the steering reads smoother.
 2. **Grip.** At the limit the car should react less to input steps; watch exits and slide behaviour against the unsmoothed input.
 3. **Square truth.** The bottom-centre square shows the smoothed value the engine receives, trailing sharp flicks by the smooth's lag.
+
+## Steering smoothing rate raised to 10/s (build 2477 — compile-only, drive owed)
+
+The 2476 drive found the locked rate too small — the smoothing lagged more than it helped. The rate constant rises; mechanism unchanged.
+
+1. **Feel at 10/s.** The cascade lag should now sit below perception on turn-in and countersteer, with the input still visibly smoothed on the square during sharp flicks.

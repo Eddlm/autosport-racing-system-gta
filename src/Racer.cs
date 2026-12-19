@@ -2129,7 +2129,7 @@ namespace ARS
         // The applied steering input chases its remapped target at this rate: the engine takes the
         // smoothed -1..1 value, degrees untouched. No cap - the exponential closes a fraction of
         // the gap per tick, so it approaches the target and never overshoots it.
-        const float SteerInputSmoothRate = 4f;
+        const float SteerInputSmoothRate = 10f;
 
         Color ProjectionPathColour()
         {
