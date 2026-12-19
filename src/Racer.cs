@@ -4848,6 +4848,8 @@ namespace ARS
                     {
                         LapStartTime = Game.GameTime;
                         VehicleData.ResetLapPeaks();
+                        /* Stale-build reminder. */
+                        if (ControlledByPlayer) ARS.NotifyStaleBuildIfOld();
                     }
                     else if (Lap > 1)
                     {

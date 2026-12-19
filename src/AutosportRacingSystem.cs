@@ -196,6 +196,10 @@ namespace ARS
         public static NearbyCarsMode NearbyCars = NearbyCarsMode.Ignore;
         const float NearbyCarsRadius = 30f;
         const int NearbyPreviewRefreshMs = 1000;
+        // Shipped threshold for the stale-build reminder; lowered only for a deliberate firing test, then restored.
+        const int StaleBuildReminderDays = 21;
+        static DateTime _builtUtc;
+        static bool _staleBuildNotified;
         static readonly Vector3 TrackChevronRotation = new Vector3(180f, 0f, 0f);
 
         public static bool NitrousEnabled = true;
@@ -437,6 +441,7 @@ namespace ARS
             File.WriteAllText(LogPath, "----------------------------\n");
 
             DateTime builtUtc = File.GetLastWriteTimeUtc(ScriptsFolder + @"\ARS.dll");
+            _builtUtc = builtUtc;
 
             // Session provenance, not diagnosis: written whatever the log level, which LoadSettings has not
             // loaded yet (the level starts at Error, so the levelled Log would drop this line).
@@ -499,6 +504,15 @@ namespace ARS
                 ? builtLocal.ToString("HH:mm", CultureInfo.InvariantCulture)
                 : builtLocal.ToString("MMM d", CultureInfo.InvariantCulture);
             return ago + ", " + stamp;
+        }
+
+        public static void NotifyStaleBuildIfOld()
+        {
+            /* Once a session, and only once the build is weeks old: the age the startup toast shows, repeated at a crossing the player will see. */
+            if (_staleBuildNotified || _builtUtc.Year < 2000) return;
+            if ((DateTime.UtcNow - _builtUtc).TotalDays < StaleBuildReminderDays) return;
+            _staleBuildNotified = true;
+            UI.Notify("~b~[ARS]:~w~ This build is " + BuildAgeText(_builtUtc) + " - check for updates.");
         }
 
         static void VerifyScriptBridge()
