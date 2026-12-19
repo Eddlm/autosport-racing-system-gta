@@ -341,7 +341,8 @@ opens at the wall's own rate, which is enough for the car to unwind clear of the
 
 **Kept as zombie code, driver's decision (2026-10-25)**: the fields, `ComputeAvoidanceLane` and `AvoidHoldTimeoutMs` stay in
 the source, unused, marked `ZOMBIE` at the switch and at the constants — *due to be revisited and removed if it truly is of no
-use*. Nothing is rebuilt for the annotation: 934 stays in the car.
+use*. Nothing is rebuilt for the annotation: 934 stays in the car. **Superseded at build 2462**: removed outright under the
+parked-laws sweep (wrapper, constants, fields and resets); the lane chain calls `ComputeAvoidAheadLane` directly.
 
 ### Same day, build 941 — the margin was a half width wide twice
 

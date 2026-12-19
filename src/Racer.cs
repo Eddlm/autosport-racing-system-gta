@@ -689,13 +689,9 @@ namespace ARS
         int _slideSampleIndex;
         int _slideSampleCount;
         float _defendLaneOffset = 0f;
-        float _avoidHoldLane = 0f;
-        bool _avoidHoldActive = false;
-
         float _passLaneValue;
         bool _passLaneLatched;
         Racer _passLaneTarget;
-        int _avoidHoldUntil = 0;
         float _appliedThrottleLastFrame = 1f;
         int _powerCounterLoggedAt = 0;
 
@@ -1073,7 +1069,7 @@ namespace ARS
                 laneRequest = ARS.Clamp(_defendLaneOffset, -laneLimit, laneLimit);
                 laneReason = LaneReason.CommitCard;
             }
-            float avoidAheadLane = ComputeAvoidanceLane(roadHalfWidthMetres);
+            float avoidAheadLane = ComputeAvoidAheadLane(roadHalfWidthMetres);
             if (avoidAheadLane != 0f) { laneRequest = avoidAheadLane; laneReason = LaneReason.Avoidance; }
             if (_stuckPhase == StuckPhase.Drive && SignedMetresBeyondTrackEdge() > 0f) { laneRequest = NearestEdgeLane(steerRefOffset, laneLimit); laneReason = LaneReason.RecoveryEdge; }
             float walledLane = ApplyRivalWalls(laneRequest, roadHalfWidthMetres);
@@ -1514,9 +1510,6 @@ namespace ARS
         const float Buffer = 0.75f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
-        const float AvoidHoldBehindMeters = 14f;
-        const float AvoidHoldLateralMeters = 1.5f;
-        const int AvoidHoldTimeoutMs = 8000;
 
         internal static bool IsRaceFit(Vehicle car) =>
             car.EngineHealth >= EngineHealthHalf && car.BodyHealth >= Math.Max(car.MaxHealth, 1) * BodyHealthShare;
@@ -1581,39 +1574,6 @@ namespace ARS
             if (closing <= 0.01f) return float.PositiveInfinity;
             float t = along / closing;
             return t <= ThreatTimeMaxSeconds ? t : float.PositiveInfinity;
-        }
-
-        float ComputeAvoidanceLane(float roadHalfWidthMetres)
-        {
-
-            bool avoidHoldEnabled = false;
-            float passLane = ComputeAvoidAheadLane(roadHalfWidthMetres);
-            if (!avoidHoldEnabled) return passLane;
-            if (passLane != 0f)
-            {
-                _avoidHoldLane = passLane;
-                _avoidHoldActive = true;
-                _avoidHoldUntil = Game.GameTime + AvoidHoldTimeoutMs;
-                return passLane;
-            }
-            if (!_avoidHoldActive) return 0f;
-
-            if (Game.GameTime > _avoidHoldUntil || Math.Abs(_avoidHoldLane) > roadHalfWidthMetres)
-            {
-                _avoidHoldActive = false;
-                return 0f;
-            }
-
-            foreach (Rival r in Brain.Rivals)
-            {
-                if (r.RivalRacer == null || !r.RivalRacer.Car.Exists()) continue;
-                if (r.RouteGapAhead > 0f || r.RouteGapAhead < -AvoidHoldBehindMeters) continue;
-                if (Math.Abs(r.NodeOffset - _carriedLane) > r.CombinedWidth + AvoidHoldLateralMeters) continue;
-                return _avoidHoldLane;
-            }
-
-            _avoidHoldActive = false;
-            return 0f;
         }
 
         float ComputeAvoidAheadLane(float roadHalfWidthMetres)
@@ -2211,10 +2171,6 @@ namespace ARS
             Control.MaxThrottleFromOffTrack = 1f;
             Control.MaxThrottleFromRecovery = 1f;
             Control.ThrottleReason = ThrottleReason.Plan;
-
-            _avoidHoldActive = false;
-            _avoidHoldLane = 0f;
-            _avoidHoldUntil = 0;
 
             Control.ThrottleReasonCap = 1f;
             Control.BrakeReason = BrakeReason.Plan;
@@ -6003,8 +5959,6 @@ namespace ARS
             _stuckPhaseEndTime = 0;
             _stuckRecoveryStartTime = 0;
             _stuckAgainSince = 0;
-            _avoidHoldActive = false;
-            _avoidHoldLane = 0f;
             _stuckExitSince = 0;
             _stuckRecoveryCooldownEndTime = Game.GameTime + StuckRecoveryCooldownMs;
         }

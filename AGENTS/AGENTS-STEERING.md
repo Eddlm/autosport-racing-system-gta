@@ -670,13 +670,11 @@ the leader turn with it. The match now measures `ModelDimensions.Y` halves, the 
 longitudinal overlap at any model size. The same-line case stays intentional: with no lateral separation there is no
 "away" to close, and matching there is what keeps a nose-to-tail pair on one arc.
 
-**The pass lane has a release, and it is the half that was missing.** `ComputeAvoidAheadLane` returns the offset
-beside a slower rival ahead; the chain drops the request the tick `Brain.AvoidanceTarget` clears, which is the tick the
-overlap ends — and that is precisely when the rear is still beside the car that was passed. The mover's rate keeps the
-*speed* of the turn sane but not its *timing*, so the car turned in on top of the rival behind it. `ComputeAvoidanceLane`
-wraps it: the offset holds while any rival is still within `AvoidHoldBehindMeters` behind and `AvoidHoldLateralMeters`
-of the held lane beyond the pair's combined width, and releases only when nothing is left alongside. The hold is
-geometric, not timed — it ends when the cars are actually clear, at any speed.
+**The pass lane lives only while its target does.** `ComputeAvoidAheadLane` returns the offset beside a slower rival
+ahead and latches it while the same target stands; the chain drops the request the tick `Brain.AvoidanceTarget` clears.
+A hold that re-emitted the pass lane after the target cleared was built for the turn-in right after a pass, parked when
+build 934 drove without it and showed no cross, and deleted at build 2462 — `ApplyRivalWalls` owns the post-pass
+geometry, holding its wall while a rival is beside the car and opening at the wall's own rate.
 
 **The chain's answer is a request, not the aim.** The lane mover (`Racer.cs` `UpdateLaneMover`) carries the carried lane onto that request at `LaneMoverAccelMps2` with a `LaneMoverSpeedCapMps` cap, so a requirement that is valid for half a second cannot step the lane; the request's own rate feeds forward, so a line that moves smoothly is still tracked without the v^2/2a lag a pure arrival law would leave. The numbers are settled against the line's own motion in the ranked list, item 3. **Every writer of the request also records why**: `LaneReason` tags it own lane, curve lean, the corner's outside or apex phase, a commit card, avoidance, the recovery edge, a wall that moved it, or the debug pin (`Racer.LaneRequestReason`), and the debug ribbons take their colour from that tag — the ask dashed and dimmed, the aim solid — with the reason and both offsets named at the near end. The tag describes the request and never the aim, which the mover's bounded carry keeps different for a moment. **The aim is clamped into the interval between the car's own lane and the request** (`Racer.cs:907-914`), after the integration, because a lag is only harmless while the request holds still: with no source answering, the request *is* the car's own lane and a lagged aim turns the correction into a delayed function of the car's own motion, which is a limit cycle rather than a lag. The clamp takes the car's lane from the call site and not from the published centre deviation — two different frames, the steer reference sitting a lookahead ahead — and it zeroes the mover's rate when it moves the aim, or that rate winds up to the car's own lateral speed and carries the aim the wrong way on the first tick with a real request. **The walls are not among the mover's clamps**: they bound the request alone, so a corridor that closes on the car is carried onto like any other request.
 
@@ -734,9 +732,10 @@ the latched approach speed that replaced both - with `IdealLineOutsideSeconds`, 
 were written only inside `ComputeAvoidanceLane` and released only by a geometric test that needs a rival still alongside - all
 of it from the `RivalRefreshMs` rival snapshot. Nothing cleared them in `Initialize`, so a hold from a previous race outranked the corner
 line on the next one's first corners, and a rival that despawned or a snapshot that still said "alongside" for a car already
-behind kept the held lane alive indefinitely. Now: a hard `AvoidHoldTimeoutMs` backstop, a drop when the held lane is
+behind kept the held lane alive indefinitely. Then: a hard `AvoidHoldTimeoutMs` backstop, a drop when the held lane is
 outside the current road, a clear in `Initialize` (with the inside guard, which had the same problem) and a clear in
-`FinishStuckRecovery`.
+`FinishStuckRecovery`. The hold itself was parked two days later (build 934, driven clean without it) and deleted
+outright at build 2462 — fields, constants, wrapper and resets all gone; nothing above describes live code any more.
 
 **Four fixes from the audit (2026-10-23).** (1) `ClampLaneToWalls` added `carHalfWidth` to **both** walls, so with no rival
 the corridor was `+- (roadWide - halfCar)` while the plateau demand is `+- roadWide`: every plateau tick the request was
