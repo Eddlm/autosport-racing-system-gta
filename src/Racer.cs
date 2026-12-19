@@ -347,8 +347,6 @@ namespace ARS
 
         float _chasingClampDeg = float.NaN;
 
-        static readonly bool SlipPedalCut = false;
-
         const float SlipOpenDegPerSec = 72f;
         const float SlipClosePerSecond = 15f;
         const float SlipCloseMaxDegPerSec = 90f;
@@ -2168,11 +2166,6 @@ namespace ARS
 
             combinedInput = Math.Min(combinedInput, 1f - _projectionLift);
 
-            if (SlipPedalCut && _slip.Readable && _slip.FrontPct > 100f)
-            {
-                float over = ARS.Clamp((_slip.FrontPct - 100f) / 150f, 0f, 1f);
-                combinedInput = Math.Min(combinedInput, Math.Max(0f, 1f - over));
-            }
             bool countersteering = IsFullCountersteer();
 
             SplitCombinedInput(combinedInput, ref newThrottle, ref newBrake);

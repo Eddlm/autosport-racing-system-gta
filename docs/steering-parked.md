@@ -11,20 +11,6 @@ the peak past half pedal, gated by the projection's room. Parked at `false` with
 2026-10-31. Restore: one flag and one row. The projection-room geometry it measured now drives the throttle floor
 instead.
 
-**`SlipPedalCut` (the slip pedal band).** Parked at `false` on 2026-10-31 (build 1394, driver: "envenena el
-test"). With it on, the throttle closed from 100 % to 250 % of the allowance:
-
-```csharp
-if (FrontPct > 100) combinedInput = Min(combinedInput, Max(0, 1 - (FrontPct - 100) / 150));
-```
-
-It went out because it was a third thing moving the pedal in one test: with the trim handing back angle under
-power, a band on the same measurement left no way to attribute what the seat felt. Its 1×–2.5× span is the
-engine's flat point, `sfTractionMinAngle`, so the flag has no setting of its own. What would bring it back: a
-four-wheel slide — both axles past the allowance — where removing angle buys nothing and only speed does (that is
-open item 1 in the law file; before it ships, its gate needs re-measurement — the law file's measurement section
-tells why).
-
 ## The lane throttle floor's revisions
 
 - 2026-10-25 → 31: parked at build 1389 ("para que no envenenen el test"), revived on 2026-10-31 at build 1396
