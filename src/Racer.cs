@@ -1456,7 +1456,7 @@ namespace ARS
             car.EngineHealth >= EngineHealthHalf && car.BodyHealth >= Math.Max(car.MaxHealth, 1) * BodyHealthShare;
 
         const float ThreatSideMarginMeters = 5f;
-        const float ThreatTimeMaxSeconds = 2f;
+        const float ThreatTimeMaxSeconds = 4f;
         const int ThreatTopCount = 3;
         /* A/B: a rival behind us with any clear tail gap is out of the wall band; only a genuine body overlap remains */
         const float ThreatBehindMeters = 0f;
