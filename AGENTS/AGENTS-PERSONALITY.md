@@ -40,7 +40,7 @@ Cost is the reason for the order: the first three are one multiplier on an exist
 
 ## Reaction timing is already there
 
-Two live systems already react to a car ahead, and their timing windows are the natural knobs for a per-racer reaction trait: the walls (`RivalInThreatBand`, `ThreatSeconds`) cull at `ThreatTimeMaxSeconds` with our nose padded by `ThreatAheadBufferMeters` and the net as wide as `ThreatSideMarginMeters`, while the lift (`UpdateThrottleReasonCaps`) eases from `RivalLiftTimeMaxSeconds` and `RivalLiftMeters` down to `RivalLiftFloor` at contact and sees only same-lane overlap. The wall horizon is the longer one and the wider net, so a trait scaling both windows separates an early-reacting car from a late one without new state; how fast each answer lands is separate again (`WallMovePerSecond` with `WallMoveCapPerSecond`, the lane aim's carried rate, the pedal smooth each live in the code).
+Two live systems already react to a car ahead, and their timing windows are the natural knobs for a per-racer reaction trait: the walls (`RivalInWallBand`, `TimeToBufferedBumperSeconds`) cull at `WallMaxTimeToBumperSeconds` with our nose padded by `WallNoseBufferMeters` and the net as wide as `WallSideMarginMeters`, while the lift (`UpdateThrottleReasonCaps`) eases from `RivalLiftTimeMaxSeconds` and `RivalLiftMeters` down to `RivalLiftFloor` at contact and sees only same-lane overlap. The wall horizon is the longer one and the wider net, so a trait scaling both windows separates an early-reacting car from a late one without new state; how fast each answer lands is separate again (`WallMovePerSecond` with `WallMoveCapPerSecond`, the lane aim's carried rate, the pedal smooth each live in the code).
 
 ## Archetypes are how this becomes legible
 

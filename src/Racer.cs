@@ -180,12 +180,12 @@ namespace ARS
         int _activeRivalWallCount = 0;
         bool _rivalWallsInitialized = false;
         readonly List<Rival> _squeezedRivals = new List<Rival>();
-        readonly List<Rival> _threatRivalsLeft = new List<Rival>();
-        readonly List<Rival> _threatRivalsRight = new List<Rival>();
-        readonly List<float> _threatTimesLeft = new List<float>();
-        readonly List<float> _threatTimesRight = new List<float>();
-        readonly List<float> _threatFlanksLeft = new List<float>();
-        readonly List<float> _threatFlanksRight = new List<float>();
+        readonly List<Rival> _wallRivalsLeft = new List<Rival>();
+        readonly List<Rival> _wallRivalsRight = new List<Rival>();
+        readonly List<float> _wallTimesLeft = new List<float>();
+        readonly List<float> _wallTimesRight = new List<float>();
+        readonly List<float> _wallFlanksLeft = new List<float>();
+        readonly List<float> _wallFlanksRight = new List<float>();
         const float WallMovePerSecond = 15f; // symmetric wall slew rate, exponential only shaping
         const float WallMoveCapPerSecond = 40f; // symmetric linear ceiling on wall travel, both directions
         readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMoveCapPerSecond);
@@ -1455,18 +1455,18 @@ namespace ARS
         internal static bool IsRaceFit(Vehicle car) =>
             car.EngineHealth >= EngineHealthHalf && car.BodyHealth >= Math.Max(car.MaxHealth, 1) * BodyHealthShare;
 
-        const float ThreatSideMarginMeters = 5f;
-        const float ThreatTimeMaxSeconds = 4f;
-        const int ThreatTopCount = 3;
+        const float WallSideMarginMeters = 5f;
+        const float WallMaxTimeToBumperSeconds = 4f;
+        const int WallRivalsPerSide = 3;
         /* A/B: a rival behind us with any clear tail gap is out of the wall band; only a genuine body overlap remains */
-        const float ThreatBehindMeters = 0f;
-        const float ThreatAheadBufferMeters = 0.9f; // ahead only: walls treat our nose as reaching this far
+        const float WallBehindMarginMeters = 0f;
+        const float WallNoseBufferMeters = 0.9f; // ahead only: walls treat our nose as reaching this far
         const float WallSideDeadbandMetres = 0.25f;
 
-        bool RivalInThreatBand(Rival r, out Vector3 forward, out float along, out float sideGap)
+        bool RivalInWallBand(Rival r, out Vector3 forward, out float bufferedBumperGap, out float sideGap)
         {
             forward = Vector3.Zero;
-            along = 0f;
+            bufferedBumperGap = 0f;
             sideGap = 0f;
             if (r.RivalRacer == null || r.RivalRacer.Car == null || !r.RivalRacer.Car.Exists()) return false;
             Vector3 delta = r.RivalRacer.Car.Position - Car.Position;
@@ -1484,26 +1484,26 @@ namespace ARS
             float centreAhead = Vector3.Dot(delta, dir);
             /* Behind us counts only while he tailgates inside the behind margin */
             float tailGap = -centreAhead - halfLengthSum;
-            if (tailGap > ThreatBehindMeters) return false;
+            if (tailGap > WallBehindMarginMeters) return false;
             float gap = Math.Abs(Vector3.Dot(delta, right)) - halfWidthSum;
             /* Overlap always passes; anything with flank air past the margin is out, ahead or behind */
-            if (gap >= ThreatSideMarginMeters) return false;
+            if (gap >= WallSideMarginMeters) return false;
             forward = dir;
-            along = centreAhead - halfLengthSum - ThreatAheadBufferMeters;
+            bufferedBumperGap = centreAhead - halfLengthSum - WallNoseBufferMeters;
             sideGap = gap;
             return true;
         }
 
-        float ThreatSeconds(Rival r, Vector3 forward, float along)
+        float TimeToBufferedBumperSeconds(Rival r, Vector3 forward, float bufferedBumperGap)
         {
             /* His body is already at our nose: touching now */
-            if (along <= 0f) return 0f;
+            if (bufferedBumperGap <= 0f) return 0f;
 
-            /* Seconds until our nose reaches his bumper at the current closing speed */
+            /* Seconds until our buffered nose reaches his bumper at the current closing speed */
             float closing = Vector3.Dot(Car.Velocity, forward) - Vector3.Dot(r.RivalRacer.Car.Velocity, forward);
             if (closing <= 0.01f) return float.PositiveInfinity;
-            float t = along / closing;
-            return t <= ThreatTimeMaxSeconds ? t : float.PositiveInfinity;
+            float t = bufferedBumperGap / closing;
+            return t <= WallMaxTimeToBumperSeconds ? t : float.PositiveInfinity;
         }
 
         float ClampLaneToWalls(float lane, float wallLimit, bool leftHeld, bool rightHeld, float ownLane)
@@ -1558,16 +1558,16 @@ namespace ARS
             _squeezedRivals.Clear();
 
             /* Step 1: per side, sort the rivals in the band by time to bumper, keep the top three under the cull time */
-            _threatRivalsLeft.Clear();
-            _threatRivalsRight.Clear();
-            _threatTimesLeft.Clear();
-            _threatTimesRight.Clear();
-            _threatFlanksLeft.Clear();
-            _threatFlanksRight.Clear();
+            _wallRivalsLeft.Clear();
+            _wallRivalsRight.Clear();
+            _wallTimesLeft.Clear();
+            _wallTimesRight.Clear();
+            _wallFlanksLeft.Clear();
+            _wallFlanksRight.Clear();
             foreach (Rival r in Brain.Rivals)
             {
                 if (r.RivalRacer == null) continue;
-                if (!RivalInThreatBand(r, out Vector3 forward, out float along, out float sideGap)) continue;
+                if (!RivalInWallBand(r, out Vector3 forward, out float bufferedBumperGap, out float sideGap)) continue;
 
                 /* The rival as a blocker interval, and the side the request asks for */
                 float rivalWidth = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + Buffer;
@@ -1576,30 +1576,30 @@ namespace ARS
                 bool requestedLaneInsideRival = requestedLane > leftBlocker && requestedLane < rightBlocker;
                 /* An overlapping or tailgating rival pins the wall on the side the car is on — unless the lanes are level within the deadband, where jitter would flip the side every tick; there the ask decides */
                 bool lanesLevel = Math.Abs(ownLane - r.NodeOffset) <= WallSideDeadbandMetres;
-                bool wantLeft = (along <= 0f || requestedLaneInsideRival) && !lanesLevel
+                bool wantLeft = (bufferedBumperGap <= 0f || requestedLaneInsideRival) && !lanesLevel
                     ? ownLane <= r.NodeOffset
                     : requestedLane <= leftBlocker;
 
-                /* Seconds until our nose reaches his bumper; infinity = too far in time or not closing */
-                float threat = ThreatSeconds(r, forward, along);
-                if (float.IsPositiveInfinity(threat)) continue;
+                /* Seconds until our buffered nose reaches his bumper; infinity = too far in time or not closing */
+                float timeToBufferedBumper = TimeToBufferedBumperSeconds(r, forward, bufferedBumperGap);
+                if (float.IsPositiveInfinity(timeToBufferedBumper)) continue;
 
                 /* Insert into this side's top three: fastest time first, nearest flank on a tie */
-                List<Rival> rivals = wantLeft ? _threatRivalsRight : _threatRivalsLeft;
-                List<float> times = wantLeft ? _threatTimesRight : _threatTimesLeft;
-                List<float> flanks = wantLeft ? _threatFlanksRight : _threatFlanksLeft;
+                List<Rival> rivals = wantLeft ? _wallRivalsRight : _wallRivalsLeft;
+                List<float> times = wantLeft ? _wallTimesRight : _wallTimesLeft;
+                List<float> flanks = wantLeft ? _wallFlanksRight : _wallFlanksLeft;
                 int at = times.Count;
-                while (at > 0 && (times[at - 1] > threat || (times[at - 1] == threat && flanks[at - 1] > sideGap))) at--;
-                if (at >= ThreatTopCount) continue;
+                while (at > 0 && (times[at - 1] > timeToBufferedBumper || (times[at - 1] == timeToBufferedBumper && flanks[at - 1] > sideGap))) at--;
+                if (at >= WallRivalsPerSide) continue;
                 rivals.Insert(at, r);
-                times.Insert(at, threat);
+                times.Insert(at, timeToBufferedBumper);
                 flanks.Insert(at, sideGap);
-                if (rivals.Count > ThreatTopCount) { rivals.RemoveAt(ThreatTopCount); times.RemoveAt(ThreatTopCount); flanks.RemoveAt(ThreatTopCount); }
+                if (rivals.Count > WallRivalsPerSide) { rivals.RemoveAt(WallRivalsPerSide); times.RemoveAt(WallRivalsPerSide); flanks.RemoveAt(WallRivalsPerSide); }
             }
 
             /* The fastest threat on each side takes that wall */
-            Rival leftWinner = _threatRivalsLeft.Count > 0 ? _threatRivalsLeft[0] : null;
-            Rival rightWinner = _threatRivalsRight.Count > 0 ? _threatRivalsRight[0] : null;
+            Rival leftWinner = _wallRivalsLeft.Count > 0 ? _wallRivalsLeft[0] : null;
+            Rival rightWinner = _wallRivalsRight.Count > 0 ? _wallRivalsRight[0] : null;
             Rival leftSqueezed = null;
             Rival rightSqueezed = null;
 

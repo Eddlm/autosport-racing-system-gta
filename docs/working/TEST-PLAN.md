@@ -974,3 +974,7 @@ The per-reason `Glide`/`GlideCap` slew is deleted: every throttle and brake reas
 ## Wall threat horizon raised (build 2517 — compile-only, drive owed)
 
 `ThreatTimeMaxSeconds` is 4 for the wall threat cull, so a closing rival ahead now counts as a wall threat up to four seconds from bumper rather than two; the cull stays inclusive at the constant, the ahead buffer, side margin, top-three selection and wall slew are unchanged. Drive question: walls react earlier to closing cars ahead without twitching at cars that are simply ahead at speed, and the wider horizon still reads cleanly in traffic.
+
+## Wall threat vocabulary renamed (build 2518 — compile-verified, no behaviour change)
+
+Rename-only sweep of the wall block: `ThreatSeconds` → `TimeToBufferedBumperSeconds` (the value already includes the nose buffer, at Beam's suggestion), `ThreatTimeMaxSeconds` → `WallMaxTimeToBumperSeconds`, `ThreatAheadBufferMeters` → `WallNoseBufferMeters`, `ThreatSideMarginMeters` → `WallSideMarginMeters`, `ThreatBehindMeters` → `WallBehindMarginMeters`, `RivalInThreatBand` → `RivalInWallBand`, `ThreatTopCount` → `WallRivalsPerSide`, `along` → `bufferedBumperGap`, and the per-side lists to `_wall*Left/Right`. No logic changed; a smoke drive is the regression check, not a new-behaviour test. Live docs carry the new names; frozen records keep their old quotes.

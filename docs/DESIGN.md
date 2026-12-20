@@ -57,18 +57,17 @@ squeezed-slot bounds, the crossed-corridor fallback and the `ClampLaneToWalls` b
 limit. A rival is a blocker interval — his lane offset `NodeOffset` padded on each side by half his sliding
 width plus `Buffer` — and the room on a side is the track's half width minus that padded flank; the car fits
 where the room holds `myCarWidth + Buffer`. Whether a rival is a threat is read
-in the car's own heading frame (`RivalInThreatBand`): dot products against the horizontal forward and right
+in the car's own heading frame (`RivalInWallBand`): dot products against the horizontal forward and right
 vectors, the model lengths and widths, and a height gate so a car on a bridge counts nothing. He is in the band
-when his flank clearance is within `ThreatSideMarginMeters` — the gate is uniform, ahead, alongside or behind;
+when his flank clearance is within `WallSideMarginMeters` — the gate is uniform, ahead, alongside or behind;
 a body that overlaps ours always clears it, because overlap means a negative gap — and he is not more than
-`ThreatBehindMeters` behind our tail. Our nose carries a forward buffer of `ThreatAheadBufferMeters`, applied
-to `along` ahead only: his **threat**
-is the seconds until our nose reaches his bumper at the current closing speed (`along / closing`), zero when
-his body already reaches our buffered nose, culled past `ThreatTimeMaxSeconds` or when not closing. Each side keeps its
-own top `ThreatTopCount` by time — nearest flank breaks a tie — and the fastest takes that wall. `wantLeft`
+`WallBehindMarginMeters` behind our tail. Our nose carries a forward buffer of `WallNoseBufferMeters`, applied
+ahead only: `TimeToBufferedBumperSeconds` is the seconds until our buffered nose reaches his bumper at the current closing speed (`bufferedBumperGap / closing`), zero when
+his body already reaches our buffered nose, culled past `WallMaxTimeToBumperSeconds` or when not closing. Each side keeps its
+own top `WallRivalsPerSide` by time — nearest flank breaks a tie — and the fastest takes that wall. `wantLeft`
 decides which wall a rival asks for (route frame: `requestedLane` against his blocker interval): a request
 inside the interval, and any rival whose body overlaps ours, tailgates (the car is beside him), or sits inside
-`ThreatAheadBufferMeters` ahead, put the wall on the side the car is on; otherwise the request's side. A side
+`WallNoseBufferMeters` ahead, put the wall on the side the car is on; otherwise the request's side. A side
 no rival takes stays at the wall limit. The consequence: beyond the forward buffer, ahead at equal speed with
 a gap the threat is infinite — side by side in a stalemate nothing is held; the walls are a time cull, not a
 body-to-body rule, and true overlap — or a tail inside the forward buffer — is always threat zero.
