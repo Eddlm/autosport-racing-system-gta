@@ -2528,6 +2528,14 @@ namespace ARS
                         Vector3 rightWallFront = DrawWall(racer.RivalRightWall, Color.Red);
                         DrawLine(leftWallFront, rightWallFront, Color.Red);
 
+                        /* The same corridor at the steer-reference point, in that point's frame: the gate the aim settles inside */
+                        if (racer.LookAheads.TryGetValue(Racer.LookAhead.SteerRef, out TrackPoint steerRefPoint) && steerRefPoint != null)
+                        {
+                            Vector3 steerRightRef = Vector3.Cross(steerRefPoint.Direction, Vector3.WorldUp).Normalized;
+                            Vector3 steerBase = steerRefPoint.Position + lift;
+                            DrawLine(steerBase + steerRightRef * racer.RivalLeftWall, steerBase + steerRightRef * racer.RivalRightWall, Color.Red);
+                        }
+
                         /* The steering aim itself: car to the exact point pursuit steers for */
                         if ((racer.SteerAimPoint - racer.Car.Position).LengthSquared() > 0.01f) DrawLine(carPos, racer.SteerAimPoint, Color.White);
                     }
