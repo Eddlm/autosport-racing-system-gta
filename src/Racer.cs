@@ -187,6 +187,7 @@ namespace ARS
         const float CarriedLaneRatePerSecond = 12f;
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
         const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
+        const bool AvoidAheadEnabled = false; // temporary: AvoidAhead pass-lane system off for testing; walls alone bound the lane request
 
         public float RivalLeftWall => _rivalLeftWall;
         public float RivalRightWall => _rivalRightWall;
@@ -1076,7 +1077,7 @@ namespace ARS
                 laneRequest = ARS.Clamp(_defendLaneOffset, -laneLimit, laneLimit);
                 laneReason = LaneReason.CommitCard;
             }
-            float avoidAheadLane = ComputeAvoidAheadLane(roadHalfWidthMetres);
+            float avoidAheadLane = AvoidAheadEnabled ? ComputeAvoidAheadLane(roadHalfWidthMetres) : 0f;
             if (avoidAheadLane != 0f) { laneRequest = avoidAheadLane; laneReason = LaneReason.Avoidance; }
             if (_stuckPhase == StuckPhase.Drive && SignedMetresBeyondTrackEdge() > 0f) { laneRequest = NearestEdgeLane(steerRefOffset, laneLimit); laneReason = LaneReason.RecoveryEdge; }
             float walledLane = ApplyRivalWalls(laneRequest, roadHalfWidthMetres);

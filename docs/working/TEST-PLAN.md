@@ -906,3 +906,7 @@ A held wall can no longer push the centre-clamp boundary more than a third of ou
 ## Squeezed far-flank slot switch disabled (build 2494 — compile-only, drive owed)
 
 The squeezed slot switch is temporarily off behind `SqueezedSlotSwitchEnabled`: a rival who leaves no room between his blocker edge and the road edge on our side no longer moves his wall slot to his far flank, so the car no longer steers through to the other side in that case. Detection and the crossed-walls midpoint fallback are unchanged. The drive question is what the car does squeezed instead — hold its side behind the rival's wall, or find the squeeze unsafe some other way.
+
+## AvoidAhead pass-lane system disabled (build 2495 — compile-only, drive owed)
+
+AvoidAhead is temporarily off behind `AvoidAheadEnabled`: its latched pass lane for `Brain.AvoidanceTarget` no longer overwrites the lane request ahead of the walls, so the rival walls alone bound the request's free range. Recon found its pass side is defined relative to the rival, not the corner — for a rival on the inside that lane sits outward, replacing the steering-in ask while he is still ahead; the wall side-choice then owns the alongside phase. The drive questions are whether cars steer in again in the parallel corner with only the walls answering, and whether overtaking a slower car ahead still passes cleanly on walls alone or now aims at the target until a wall holds.
