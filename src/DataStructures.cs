@@ -158,7 +158,8 @@ namespace ARS
 
         public Vector2 CombinedSize = Vector2.Zero;
 
-        public float NodeOffset=0f;
+        /* Live view of his published lane offset, refreshed on his own core tick — a pointer, never our copy */
+        public float NodeOffset => RivalRacer == null ? 0f : RivalRacer.Brain.CurrentPerception.CurrentLaneOffsetMetres;
         public float CombinedWidth = 0f;
         const float SlowRivalMps = 1f;
         public void Update(Racer me)
@@ -189,7 +190,6 @@ namespace ARS
             CombinedSize.Y = Math.Abs((me.VehicleData.ModelDimensions.Y / 2) + (RivalRacer.VehicleData.ModelDimensions.Y / 2)) + yBuffer;
             CombinedSize.X = (me.VehicleData.SlidingWidthMetres + RivalRacer.VehicleData.SlidingWidthMetres) / 2;
             CombinedWidth = CombinedSize.X;
-            NodeOffset = RivalRacer.Brain.CurrentPerception.CurrentLaneOffsetMetres;
             Distance = (myPosition - rivalPosition).Length();
             UpdateRouteGap(me);
         }
