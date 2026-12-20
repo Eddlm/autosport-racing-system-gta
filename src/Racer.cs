@@ -1057,7 +1057,7 @@ namespace ARS
                 laneRequest = aim;
                 laneReason = LaneReason.CurveLean;
             }
-            else if (dynamicOwns) laneReason = LaneReason.CurveLean;
+            else if (dynamicOwns && Math.Abs(dynamicAsk - steerRefOffset) > 0.001f) laneReason = LaneReason.CurveLean;
 
             /* Rival walls clamp the authored ask; the track limit clamps last, so the rival range can never force the lane off the road */
             float preWallLane = laneRequest;
@@ -1585,7 +1585,7 @@ namespace ARS
             float clampLeft = leftHeld ? Math.Max(_rivalLeftWall + carHalfWidth, -trackWidth) : Math.Max(_rivalLeftWall, -trackWidth);
             float clampRight = rightHeld ? Math.Min(_rivalRightWall - carHalfWidth, trackWidth) : Math.Min(_rivalRightWall, trackWidth);
 
-            /* No wall penetration at the centre boundary: a held wall may push the aim at most `WallCentreMarginMetres` toward the rival from our centre — the red wall target itself can still draw inside the body in a deep overlap, pushing the aim away, and the road edge reapplies last */
+            /* No wall penetration at the centre boundary: a held wall may push the aim at most `WallCentreMarginMetres` toward the rival from our centre — the red wall target itself can still draw inside the body in a deep overlap, pushing the aim away, and the single track clamp after the walls reapplies the road edge last */
             if (leftHeld || rightHeld)
             {
                 float carLane = ownLane;
