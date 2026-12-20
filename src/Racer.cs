@@ -1458,6 +1458,7 @@ namespace ARS
         const int ThreatTopCount = 3;
         /* A/B: a rival behind us with any clear tail gap is out of the wall band; only a genuine body overlap remains */
         const float ThreatBehindMeters = 0f;
+        const float ThreatAheadBufferMeters = 0.9f; // ahead only: walls treat our nose as reaching this far
         const float WallSideDeadbandMetres = 0.25f;
 
         bool RivalInThreatBand(Rival r, out Vector3 forward, out float along, out float sideGap)
@@ -1486,7 +1487,7 @@ namespace ARS
             /* Overlap always passes; anything with flank air past the margin is out, ahead or behind */
             if (gap >= ThreatSideMarginMeters) return false;
             forward = dir;
-            along = centreAhead - halfLengthSum;
+            along = centreAhead - halfLengthSum - ThreatAheadBufferMeters;
             sideGap = gap;
             return true;
         }

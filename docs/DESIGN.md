@@ -61,15 +61,17 @@ in the car's own heading frame (`RivalInThreatBand`): dot products against the h
 vectors, the model lengths and widths, and a height gate so a car on a bridge counts nothing. He is in the band
 when his flank clearance is within `ThreatSideMarginMeters` — the gate is uniform, ahead, alongside or behind;
 a body that overlaps ours always clears it, because overlap means a negative gap — and he is not more than
-`ThreatBehindMeters` behind our tail. His **threat**
+`ThreatBehindMeters` behind our tail. Our nose carries a forward buffer of `ThreatAheadBufferMeters`, applied
+to `along` ahead only: his **threat**
 is the seconds until our nose reaches his bumper at the current closing speed (`along / closing`), zero when
-his body already reaches our nose, culled past `ThreatTimeMaxSeconds` or when not closing. Each side keeps its
+his body already reaches our buffered nose, culled past `ThreatTimeMaxSeconds` or when not closing. Each side keeps its
 own top `ThreatTopCount` by time — nearest flank breaks a tie — and the fastest takes that wall. `wantLeft`
 decides which wall a rival asks for (route frame: `requestedLane` against his blocker interval): a request
-inside the interval, and any rival whose body overlaps ours or tailgates (the car is beside him), put the wall
-on the side the car is on; otherwise the request's side. A side no rival takes stays at the wall limit. The
-consequence: ahead at equal speed with a gap the threat is infinite — side by side in a stalemate nothing is
-held; the walls are a time cull, not a body-to-body rule, and true overlap is always threat zero.
+inside the interval, and any rival whose body overlaps ours, tailgates (the car is beside him), or sits inside
+`ThreatAheadBufferMeters` ahead, put the wall on the side the car is on; otherwise the request's side. A side
+no rival takes stays at the wall limit. The consequence: beyond the forward buffer, ahead at equal speed with
+a gap the threat is infinite — side by side in a stalemate nothing is held; the walls are a time cull, not a
+body-to-body rule, and true overlap — or a tail inside the forward buffer — is always threat zero.
 
 After the winners set the targets, the consequences are fixed in order. A winner whose wanted side does not fit
 has the car squeezed between him and the road limit — the switch: both walls go to a `WallSlotWidth` slot
