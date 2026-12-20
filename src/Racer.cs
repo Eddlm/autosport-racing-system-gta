@@ -186,6 +186,7 @@ namespace ARS
         readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
         const float CarriedLaneRatePerSecond = 12f;
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
+        const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
 
         public float RivalLeftWall => _rivalLeftWall;
         public float RivalRightWall => _rivalRightWall;
@@ -1783,8 +1784,8 @@ namespace ARS
                 isHoldingRight = true;
                 rightSqueezed = fitsLeft ? null : rightWinner;
             }
-            if (leftSqueezed != null) _squeezedRivals.Add(leftSqueezed);
-            if (rightSqueezed != null) _squeezedRivals.Add(rightSqueezed);
+            if (leftSqueezed != null && SqueezedSlotSwitchEnabled) _squeezedRivals.Add(leftSqueezed);
+            if (rightSqueezed != null && SqueezedSlotSwitchEnabled) _squeezedRivals.Add(rightSqueezed);
 
             targetLeftWall = Math.Min(targetLeftWall, trackWidth);
             targetRightWall = Math.Max(targetRightWall, -trackWidth);
