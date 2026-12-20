@@ -1166,48 +1166,6 @@ namespace ARS
             float sideBySideSteerDeg = SideBySideSteerEnabled ? ComputeSideBySideSteerCorrection(courseDir) : 0f;
             if (Math.Abs(sideBySideSteerDeg) > 0.001f) _sideBySideSteerAt = Game.GameTime;
 
-            /* Direct avoidance is switched off for a drive — the rival walls are the only lateral authority */
-            const bool directAvoidanceEnabled = false;
-            const float ContactPushOuterGapMeters = 5f;
-            const float ContactPushAngleShare = 0.5f;
-            const float ContactPushMinSpeedMps = 1f;
-            float contactSteerDeg = 0f;
-            Vector3 velDir = speedMps > 0.5f ? Car.Velocity / speedMps : courseDir;
-
-            Vector3 velRight = Vector3.Cross(velDir, Vector3.WorldUp).Normalized;
-            Vector3 myHoriz = new Vector3(Car.Velocity.X, Car.Velocity.Y, 0f);
-            bool myDirectionKnown = myHoriz.Length() >= ContactPushMinSpeedMps;
-            if (directAvoidanceEnabled)
-            foreach (Rival r in Brain.Rivals)
-            {
-                if (r.RivalRacer == null || !r.RivalRacer.Car.Exists()) continue;
-
-                /* Direct avoidance listens only to a car overlapping us in the same range of the route */
-                bool isOverlapping = IsOverlappingMe(r.RivalRacer);
-                if (!isOverlapping) continue;
-
-                Vector3 delta = r.RivalRacer.Car.Position - Car.Position;
-                if (Math.Abs(delta.Z) > RivalHeightGateMeters) continue;
-                float latDist = Math.Abs(Vector3.Dot(delta, velRight));
-                float combinedHalfWidth = (VehicleData.SlidingWidthMetres + r.RivalRacer.VehicleData.SlidingWidthMetres) * 0.5f;
-                if (latDist > combinedHalfWidth + ContactPushOuterGapMeters) continue;
-                Vector3 rivalVel = r.RivalRacer.Car.Velocity;
-                float latSide = Vector3.Dot(delta, velRight);
-                float latRelVel = Vector3.Dot(rivalVel - Car.Velocity, velRight);
-                if (latSide * latRelVel >= 0f) continue;
-
-                Vector3 rivalHoriz = new Vector3(rivalVel.X, rivalVel.Y, 0f);
-                if (!myDirectionKnown || rivalHoriz.Length() < ContactPushMinSpeedMps) continue;
-                float surfaceGap = Math.Max(latDist - combinedHalfWidth, 0f);
-                float ramp = ARS.Remap(surfaceGap, ContactPushOuterGapMeters, 0f, 0f, 1f, true);
-                contactSteerDeg += Vector3.SignedAngle(myHoriz, rivalHoriz, Vector3.WorldUp) * ramp;
-            }
-
-            /* Halve the push, then cap its full angle by the lateral-to-route steer cap */
-            contactSteerDeg *= ContactPushAngleShare;
-            float contactCapDeg = RouteSteerAngleCapDegrees(ARS.MpsToMph(speedMps));
-            contactSteerDeg = ARS.Clamp(contactSteerDeg, -contactCapDeg, contactCapDeg);
-
             const float steerKP = 1.0f;
 
             float fwdSpeed = ARS.GetForwardSpeed(Car);
@@ -1269,7 +1227,6 @@ namespace ARS
                 Control.SteerDegrees -= Math.Sign(slideDeg) * countersteerAmount * Math.Abs(slideDeg);
 
             if (Math.Abs(_steerAimBearingDegrees) < SmallAimBearingDegrees && _countersteerDemand01 <= 0f) Control.SteerDegrees = 0f;
-            Control.SteerDegrees += steerKP * contactSteerDeg;
 
             if (float.IsNaN(Control.SteerDegrees) || float.IsInfinity(Control.SteerDegrees))
                 Control.SteerDegrees = 0f;
@@ -1539,20 +1496,6 @@ namespace ARS
 
         internal static bool IsRaceFit(Vehicle car) =>
             car.EngineHealth >= EngineHealthHalf && car.BodyHealth >= Math.Max(car.MaxHealth, 1) * BodyHealthShare;
-
-        bool IsOverlappingMe(Racer other)
-        {
-            if (other == null || other.Car == null || !other.Car.Exists()) return false;
-            Vector3 delta = other.Car.Position - Car.Position;
-            if (Math.Abs(delta.Z) > RivalHeightGateMeters) return false;
-            delta.Z = 0f;
-            Vector3 forward = Car.ForwardVector;
-            forward.Z = 0f;
-            if (forward.LengthSquared() < 0.0001f) return false;
-            float along = Vector3.Dot(delta, forward.Normalized);
-            float halfLengthSum = (VehicleData.ModelDimensions.Y + other.VehicleData.ModelDimensions.Y) * 0.5f;
-            return Math.Abs(along) < halfLengthSum;
-        }
 
         const float ThreatSideMarginMeters = 5f;
         const float ThreatTimeMaxSeconds = 2f;
