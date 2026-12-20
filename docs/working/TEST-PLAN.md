@@ -898,3 +898,7 @@ With Show Rivalry on and a debug-focus car, the red walls now join at their fron
 ## Carried-lane inertia (builds 2488–2489 — first rate driven, balance owed)
 
 The carried lane now glides onto the final walled request through a `SmoothFloat` at `CarriedLaneRatePerSecond`, instead of taking the request in one tick — the walls engaging between ticks can no longer step the aim several metres at once. RecoveryEdge and the debug lane lock re-seed instantly, as does race reset. **Driven at the first rate:** not the right fix for the swerve-out, but a good stability improvement — hence raised. The drive question is the balance the driver named: quick enough reaction when a wall genuinely closes, without the instant overreaction that read as the swerve-out — and whether the corner snaps, now glides like everything else, still land the entry.
+
+## Wall penetration floor (build 2490 — compile-only, drive owed)
+
+A held wall can no longer push the centre-clamp boundary more than a third of our half width past our surface (`ClampLaneToWalls`, road edge reapplied after the cap), so the lookahead always keeps up to 2/3 of the half width of aim toward the rival. The hostile case is the parallel corner: car A on the inside, car B on the outside, close enough that B cannot turn through A — B should keep a steerable lane on his own side and follow the corner on it, instead of losing the steer entirely when the walls squeeze in. Watch the white aim line against the steer-reference corridor segment as B's boundary stops at the floor.

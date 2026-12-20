@@ -1682,6 +1682,14 @@ namespace ARS
             float trackWidth = roadHalfWidthMetres;
             float clampLeft = leftHeld ? Math.Max(_rivalLeftWall + carHalfWidth, -trackWidth) : Math.Max(_rivalLeftWall, -trackWidth);
             float clampRight = rightHeld ? Math.Min(_rivalRightWall - carHalfWidth, trackWidth) : Math.Min(_rivalRightWall, trackWidth);
+
+            /* Wall penetration floor: a held wall may push the centre boundary at most a third of our half width past our surface, so the aim keeps 2/3 of the half width toward the rival — the road edge reapplies last */
+            if (leftHeld || rightHeld)
+            {
+                float carLane = Brain.CurrentPerception.CurrentLaneOffsetMetres;
+                if (leftHeld) clampLeft = Math.Max(Math.Min(clampLeft, carLane - (2f / 3f) * carHalfWidth), -trackWidth);
+                if (rightHeld) clampRight = Math.Min(Math.Max(clampRight, carLane + (2f / 3f) * carHalfWidth), trackWidth);
+            }
             if (clampLeft > clampRight)
             {
 
