@@ -196,7 +196,7 @@ namespace ARS
         public static NearbyCarsMode NearbyCars = NearbyCarsMode.Ignore;
         const float NearbyCarsRadius = 30f;
         const int NearbyPreviewRefreshMs = 1000;
-        // TEST threshold for the stale-build reminder: 5 minutes so the firing path can be seen; shipped threshold is 3 weeks — restore to TimeSpan.FromDays(21) after the test.
+        // Kept at 5 minutes until just before release so the firing path stays visible; shipped threshold is 3 weeks — restore to TimeSpan.FromDays(21) before release.
         static readonly TimeSpan StaleBuildReminderThreshold = TimeSpan.FromMinutes(5);
         static DateTime _builtUtc;
         static bool _staleBuildNotified;
@@ -513,7 +513,7 @@ namespace ARS
             if ((DateTime.UtcNow - _builtUtc) < StaleBuildReminderThreshold) return;
             _staleBuildNotified = true;
             Function.Call(Hash.FLASH_MINIMAP_DISPLAY);
-            UI.Notify("~b~[ARS]:~w~ This build is ~o~" + BuildAgeText(_builtUtc) + "~w~ - check for updates.");
+            UI.Notify("~b~[ARS]:~w~ This build is ~o~" + BuildAgeText(_builtUtc) + "~w~ - remember to check for updates on ~g~5mods~w~ or ~g~github~w~.");
         }
 
         static void VerifyScriptBridge()
