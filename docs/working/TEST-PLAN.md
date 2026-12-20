@@ -885,4 +885,4 @@ With the input smoothing settled at 20/s, the upstream degrees slew rises from i
 As the player crosses the line from lap 1 to lap 2, the build's age (the `ARS.dll` write time the startup toast already shows) is checked against `StaleBuildReminderThreshold`. At or past it, one generic "[ARS] This build is … — check for updates" notification fires, once per session; a missing DLL timestamp never fires. The shipped threshold is three weeks; the current build lowers it to 5 minutes for the firing-path test, then it is restored.
 
 1. **Silent on a fresh build.** Cross the line to lap 2 as the player: no reminder, and the race is otherwise unchanged.
-2. **Firing path (owed, on a lowered-threshold build).** Expect exactly one reminder at the first lap-2 crossing of the session, none at later crossings or races that session, and none for AI lap crossings.
+2. **Firing path (owed, on a lowered-threshold build).** Expect exactly one reminder at the first lap-2 crossing of the session, with the build age in orange and the minimap flashing white at the same crossing; none at later crossings or races that session, and none for AI lap crossings.

@@ -508,11 +508,12 @@ namespace ARS
 
         public static void NotifyStaleBuildIfOld()
         {
-            /* Once a session, and only once the build is past `StaleBuildReminderThreshold`: the age the startup toast shows, repeated at a crossing the player will see. */
+            /* Once a session, and only once the build is past `StaleBuildReminderThreshold`: flash the minimap and repeat the startup age, orange, at a crossing the player will see. */
             if (_staleBuildNotified || _builtUtc.Year < 2000) return;
             if ((DateTime.UtcNow - _builtUtc) < StaleBuildReminderThreshold) return;
             _staleBuildNotified = true;
-            UI.Notify("~b~[ARS]:~w~ This build is " + BuildAgeText(_builtUtc) + " - check for updates.");
+            Function.Call(Hash.FLASH_MINIMAP_DISPLAY);
+            UI.Notify("~b~[ARS]:~w~ This build is ~o~" + BuildAgeText(_builtUtc) + "~w~ - check for updates.");
         }
 
         static void VerifyScriptBridge()
