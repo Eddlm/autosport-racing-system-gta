@@ -193,7 +193,6 @@ namespace ARS
         const float CarriedLaneRatePerSecond = 12f;
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
         const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
-        const bool SideBySideSteerEnabled = false; // temporary: side-by-side steer correction off for testing
         const bool DefendLaneEnabled = false; // temporary: DefendLane card off for testing; its lane ask can never arm
         const bool LaneLimitEnabled = false; // temporary: laneLimit off for the avoidance A/B; the final road-edge clamp stays at the steer-ref half-width
 
@@ -523,7 +522,6 @@ namespace ARS
         float _throttleConfidence;
         int _cornerModeApexPassedAt = -1;
         readonly HashSet<int> _cornerSpeedLocked = new HashSet<int>();
-        int _sideBySideSteerAt;
         public float BrakeFactorForApex(int apexNode) => TryGetCornerContext(apexNode, out CornerContext context) ? context.BrakeFactor : CornerContext.BrakeFactorSeed;
 
         // Seed and learning are one number: the setting is where it starts, the learner moves it. The toggle only
@@ -665,10 +663,6 @@ namespace ARS
         const float RivalLiftFloor = 0.1f;
         const float RivalHeightGateMeters = 2f;
         const float RocketBoostMinimumCurveRadius = 600f;
-        const float SideBySideAssistRangeExtra = 3f;
-        const float SideBySideFullAssistExtraGap = 1f;
-        const float SideBySideMinimumAssist = 0.1f;
-        const float SideBySideHeadingShare = 0.5f;
 
         int RivalsWithinDistance(float distance)
         {
@@ -1163,9 +1157,6 @@ namespace ARS
             }
             _steerPursuitDeg = laneSteerDeg;
 
-            float sideBySideSteerDeg = SideBySideSteerEnabled ? ComputeSideBySideSteerCorrection(courseDir) : 0f;
-            if (Math.Abs(sideBySideSteerDeg) > 0.001f) _sideBySideSteerAt = Game.GameTime;
-
             const float steerKP = 1.0f;
 
             float fwdSpeed = ARS.GetForwardSpeed(Car);
@@ -1174,7 +1165,7 @@ namespace ARS
             if (SteerDampingAimReference && fwdSpeed > 0f && Math.Abs(VehicleData.SlideAngle) < Handling.LateralTractionCurveDegrees * SlidingFraction) yawTarget = ARS.RadToDeg(fwdSpeed * _steerAimCurvature);
             float yawRateToDamp = VehicleData.YawRotationPerSecondDegrees - yawTarget;
             float damperGain = SteerDampingFor();
-            float nonDamperSteerDeg = (steerKP * sideBySideSteerDeg) + (steerKP * laneSteerDeg);
+            float nonDamperSteerDeg = steerKP * laneSteerDeg;
             float damperTermDeg = -damperGain * yawRateToDamp * DamperEffectScale;
 
             if (damperTermDeg * nonDamperSteerDeg > 0f) damperTermDeg = 0f;
@@ -1242,42 +1233,6 @@ namespace ARS
                 localRoadWide = localSteerRef.TrackHalfWidth;
                 return true;
             }
-        }
-
-        float ComputeSideBySideSteerCorrection(Vector3 courseDir)
-        {
-            float correction = 0f;
-            foreach (Rival rival in Brain.Rivals)
-            {
-                if (rival.RivalRacer == null || !rival.RivalRacer.Car.Exists()) continue;
-
-                Vector3 relativeOffset = ARS.EntityRelativeOffset(Car, rival.RivalRacer.Car);
-                if (Math.Abs(relativeOffset.Z) > RivalHeightGateMeters) continue;
-
-                float bodyHalfSum = (VehicleData.ModelDimensions.Y + rival.RivalRacer.VehicleData.ModelDimensions.Y) * 0.5f;
-                if (Math.Abs(relativeOffset.Y) > bodyHalfSum) continue;
-
-                float lateralDistance = Math.Abs(relativeOffset.X);
-
-                float fullAssistDistance = rival.CombinedSize.X + SideBySideFullAssistExtraGap;
-                float wideDistance = rival.CombinedSize.X + SideBySideAssistRangeExtra;
-                if (lateralDistance > wideDistance) continue;
-
-                Vector3 toRival = rival.RivalRacer.Car.Position - Car.Position;
-                Vector3 lateralAxis = toRival - Car.ForwardVector * Vector3.Dot(toRival, Car.ForwardVector);
-                float lateralGap = lateralAxis.Length();
-
-                if (lateralGap > 0.01f && Vector3.Dot(rival.RivalRacer.Car.Velocity, lateralAxis / lateralGap) >= 0f) continue;
-
-                float proximity = ARS.Remap(lateralDistance, wideDistance, fullAssistDistance, SideBySideMinimumAssist, 1f, true);
-                Vector3 rivalFlat = new Vector3(rival.RivalRacer.Car.ForwardVector.X, rival.RivalRacer.Car.ForwardVector.Y, 0f);
-                Vector3 courseFlat = new Vector3(courseDir.X, courseDir.Y, 0f);
-                float headingDifference = -Vector3.SignedAngle(rivalFlat, courseFlat, Vector3.WorldUp);
-                if (float.IsNaN(headingDifference) || float.IsInfinity(headingDifference)) continue;
-
-                correction += headingDifference * SideBySideHeadingShare * proximity;
-            }
-            return correction;
         }
 
         const float LaneLockTestOffsetMeters = 0.1f;
