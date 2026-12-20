@@ -1529,7 +1529,7 @@ namespace ARS
             return Math.Abs(along) < halfLengthSum;
         }
 
-        const float ThreatSideMarginMeters = 4f;
+        const float ThreatSideMarginMeters = 20f;
         const float ThreatTimeMaxSeconds = 2f;
         const int ThreatTopCount = 3;
         const float ThreatBehindMeters = 3f;
