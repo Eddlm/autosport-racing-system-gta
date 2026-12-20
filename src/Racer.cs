@@ -1445,6 +1445,7 @@ namespace ARS
         const float OvertakePrepSeconds = 1f;
         const float WallSlotWidth = 1f;
         const float Buffer = 0.25f;
+        const float WallEdgeMarginMetres = 0.25f; // virtual wall limit keeps our flank this far inside the track edge
         const float WallCentreMarginMetres = 0.2f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
@@ -1502,20 +1503,19 @@ namespace ARS
             return t <= ThreatTimeMaxSeconds ? t : float.PositiveInfinity;
         }
 
-        float ClampLaneToWalls(float lane, float roadHalfWidthMetres, bool leftHeld, bool rightHeld, float ownLane)
+        float ClampLaneToWalls(float lane, float wallLimit, bool leftHeld, bool rightHeld, float ownLane)
         {
 
             float carHalfWidth = VehicleData.SlidingWidthMetres * 0.5f;
-            float trackWidth = roadHalfWidthMetres;
-            float clampLeft = leftHeld ? Math.Max(_rivalLeftWall + carHalfWidth, -trackWidth) : Math.Max(_rivalLeftWall, -trackWidth);
-            float clampRight = rightHeld ? Math.Min(_rivalRightWall - carHalfWidth, trackWidth) : Math.Min(_rivalRightWall, trackWidth);
+            float clampLeft = leftHeld ? Math.Max(_rivalLeftWall + carHalfWidth, -wallLimit) : Math.Max(_rivalLeftWall, -wallLimit);
+            float clampRight = rightHeld ? Math.Min(_rivalRightWall - carHalfWidth, wallLimit) : Math.Min(_rivalRightWall, wallLimit);
 
-            /* No wall penetration at the centre boundary: a held wall may push the aim at most `WallCentreMarginMetres` toward the rival from our centre — the red wall target itself can still draw inside the body in a deep overlap, pushing the aim away, and the single track clamp after the walls reapplies the road edge last */
+            /* No wall penetration at the centre boundary: a held wall may push the aim at most `WallCentreMarginMetres` toward the rival from our centre — the red wall target itself can still draw inside the body in a deep overlap, pushing the aim away, while `wallLimit` caps the resulting bounds inside the road */
             if (leftHeld || rightHeld)
             {
                 float carLane = ownLane;
-                if (leftHeld) clampLeft = Math.Min(Math.Max(clampLeft, carLane - WallCentreMarginMetres), trackWidth);
-                if (rightHeld) clampRight = Math.Max(Math.Min(clampRight, carLane + WallCentreMarginMetres), -trackWidth);
+                if (leftHeld) clampLeft = Math.Min(Math.Max(clampLeft, carLane - WallCentreMarginMetres), wallLimit);
+                if (rightHeld) clampRight = Math.Max(Math.Min(clampRight, carLane + WallCentreMarginMetres), -wallLimit);
             }
             _wallClampLeft = clampLeft;
             _wallClampRight = clampRight;
@@ -1526,7 +1526,7 @@ namespace ARS
                 /* Bounds crossed (a smoothed-wall transient): take the bound nearest the authored
                    ask, never the midpoint — between straddling rivals the midpoint is our own lane */
                 float nearest = Math.Abs(lane - clampLeft) <= Math.Abs(lane - clampRight) ? clampLeft : clampRight;
-                return ARS.Clamp(nearest, -trackWidth, trackWidth);
+                return ARS.Clamp(nearest, -wallLimit, wallLimit);
             }
             return ARS.Clamp(lane, clampLeft, clampRight);
         }
@@ -1534,19 +1534,22 @@ namespace ARS
         float ApplyRivalWalls(float requestedLane, float trackWidth, float ownLane)
         {
 
-            /* First call: walls start at the road edges */
+            float carHalfWidth = VehicleData.SlidingWidthMetres * 0.5f;
+            float wallLimit = Math.Max(trackWidth - carHalfWidth - WallEdgeMarginMetres, 0f);
+
+            /* First call: walls start at the wall limit */
             if (!_rivalWallsInitialized)
             {
-                _rivalLeftWall = -trackWidth;
-                _rivalRightWall = trackWidth;
+                _rivalLeftWall = -wallLimit;
+                _rivalRightWall = wallLimit;
                 _leftWallSmooth.Value = _rivalLeftWall;
                 _rightWallSmooth.Value = _rivalRightWall;
                 _rivalWallsInitialized = true;
             }
 
             /* Fresh targets for this tick */
-            float targetLeftWall = -trackWidth;
-            float targetRightWall = trackWidth;
+            float targetLeftWall = -wallLimit;
+            float targetRightWall = wallLimit;
             bool isHoldingLeft = false;
             bool isHoldingRight = false;
             _squeezedRivals.Clear();
@@ -1618,8 +1621,8 @@ namespace ARS
             if (leftSqueezed != null && SqueezedSlotSwitchEnabled) _squeezedRivals.Add(leftSqueezed);
             if (rightSqueezed != null && SqueezedSlotSwitchEnabled) _squeezedRivals.Add(rightSqueezed);
 
-            targetLeftWall = Math.Min(targetLeftWall, trackWidth);
-            targetRightWall = Math.Max(targetRightWall, -trackWidth);
+            targetLeftWall = ARS.Clamp(targetLeftWall, -wallLimit, wallLimit);
+            targetRightWall = ARS.Clamp(targetRightWall, -wallLimit, wallLimit);
 
             /* Step 2: squeezed between a rival and the road limit — switch the slot to his far flank */
             foreach (Rival r in _squeezedRivals)
@@ -1644,6 +1647,9 @@ namespace ARS
                 LogRivalWall(r, leftBlocker, rightBlocker, trackWidth, "no room — slot on the rival's far (" + (carIsLeftOfRival ? "right" : "left") + ") flank");
             }
 
+            targetLeftWall = ARS.Clamp(targetLeftWall, -wallLimit, wallLimit);
+            targetRightWall = ARS.Clamp(targetRightWall, -wallLimit, wallLimit);
+
             /* Crossed walls simply mean there is no space: the wall to respect is the midpoint between
                them, in a window wide enough that our own half-width corrections in ClampLaneToWalls
                cannot re-cross the bounds — at least WallSlotWidth, and never narrower than the car
@@ -1651,15 +1657,14 @@ namespace ARS
                replaced by the collapsed midpoint */
             if (targetLeftWall > targetRightWall)
             {
-                float carHalfWidth = VehicleData.SlidingWidthMetres * 0.5f;
-                float corridorHalfWidth = Math.Min(Math.Max(WallSlotWidth * 0.5f, carHalfWidth + WallCentreMarginMetres), trackWidth);
-                float corridorCentre = ARS.Clamp((targetLeftWall + targetRightWall) * 0.5f, -trackWidth + corridorHalfWidth, trackWidth - corridorHalfWidth);
+                float corridorHalfWidth = Math.Min(Math.Max(WallSlotWidth * 0.5f, carHalfWidth + WallCentreMarginMetres), wallLimit);
+                float corridorCentre = ARS.Clamp((targetLeftWall + targetRightWall) * 0.5f, -wallLimit + corridorHalfWidth, wallLimit - corridorHalfWidth);
                 targetLeftWall = corridorCentre - corridorHalfWidth;
                 targetRightWall = corridorCentre + corridorHalfWidth;
             }
 
-            float roadLeftEdge = -trackWidth;
-            float roadRightEdge = trackWidth;
+            float roadLeftEdge = -wallLimit;
+            float roadRightEdge = wallLimit;
 
             /* Publish this tick's targets; a released wall falls back to its road edge */
             _wallRoadWide = trackWidth;
@@ -1681,7 +1686,7 @@ namespace ARS
             _activeRivalWallCount = (_rivalLeftWall > roadLeftEdge ? 1 : 0) + (_rivalRightWall < roadRightEdge ? 1 : 0);
 
             /* Clamp the lane request between the walls */
-            return ClampLaneToWalls(requestedLane, trackWidth, isHoldingLeft, isHoldingRight, ownLane);
+            return ClampLaneToWalls(requestedLane, wallLimit, isHoldingLeft, isHoldingRight, ownLane);
         }
 
         void StepWallToward(SmoothFloat wall, float target)
