@@ -890,3 +890,7 @@ As the player crosses the line from lap 1 to lap 2, the build's age (the `ARS.dl
 ## Rival walls: watch at 4 m, avoid under 0.25 m (build 2484 — compile-only, drive owed)
 
 `Buffer` and `ThreatSideMarginMeters` split the job: the margin is when a rival flank enters the walls' consideration (subject to the alongside/closing conditions), and `Buffer` is the surface gap the clamp then enforces, both cars' sliding half-widths accounted for. With a car beside you: at 0.3 m of surface gap, no avoidance; under 0.25 m, the lane request is clamped away — and true "don't touch" at the 0.25 m floor, not at centre distance. The drive question is whether side-by-side corners stop reading scared at this floor, with the earlier awareness keeping the wall-side choice settled before the gap gets there.
+
+## Wall front crossbar and the white aim line (build 2485 — compile-only, drive owed)
+
+With Show Rivalry on and a debug-focus car, the red walls now join at their front ends, and a white line runs from the car to the exact point pursuit steers for — the published `SteerAimPoint`, the same point `PursuitSteerDegrees` consumes. The owed sighting is the corner case that prompted it: car A outside, car B approaching from the inside, A veering out — read the crossbar width and the white line together at the veer, and say whether the clamp or the aim itself moved first.

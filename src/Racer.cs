@@ -188,6 +188,7 @@ namespace ARS
         public float RivalLeftWall => _rivalLeftWall;
         public float RivalRightWall => _rivalRightWall;
         public float WallRoadWide => _wallRoadWide;
+        public Vector3 SteerAimPoint => _steerAimPoint;
 
         float _laneRequest = 0f;
         LaneReason _laneRequestReason = LaneReason.OwnLane;
@@ -196,6 +197,7 @@ namespace ARS
         float _pursuitRawBearingDeg;
         float _pursuitAimDistanceM;
         float _pursuitAimLateralM;
+        Vector3 _steerAimPoint = Vector3.Zero;
 
         int _probeApexNode = -1;
         int _laneApexNode = -1;
@@ -912,6 +914,7 @@ namespace ARS
             {
                 Control.SteerDegrees = 0f;
                 _steerContextHeld = false;
+                _steerAimPoint = Car.Position;
                 return;
             }
 
@@ -1122,6 +1125,7 @@ namespace ARS
             float aimLane = _carriedLane;
             float aimPointOffset = aimLane - GsPreviewBlend * (offsetAtProjection - steerRefOffset);
             Vector3 aimPoint = steerRefPoint.Position + steerRight * aimPointOffset;
+            _steerAimPoint = aimPoint;
             _pursuitAimLateralM = ARS.SignedLaneOffset(aimPoint, Car.Position, Car.ForwardVector);
 
             float laneSteerDeg = PursuitSteerDegrees(aimPoint, courseDir, steerRefPoint.Direction);

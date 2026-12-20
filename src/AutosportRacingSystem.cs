@@ -2515,15 +2515,21 @@ namespace ARS
                         float carLane = racer.Brain.CurrentPerception.CurrentLaneOffsetMetres;
                         float halfCarLength = racer.VehicleData.ModelDimensions.Y * 0.5f;
 
-                        /* A wall is a line back-to-front beside the car: aligned to the track, anchored on the car */
-                        void DrawWall(float wallOffset, Color color)
+                        /* A wall is a line back-to-front beside the car: aligned to the track, anchored on the car, front ends joined — the corridor gate the aim is clamped inside */
+                        Vector3 DrawWall(float wallOffset, Color color)
                         {
                             float lateral = wallOffset - carLane;
-                            DrawLine(carPos - trackDir * halfCarLength + trackRight * lateral, carPos + trackDir * halfCarLength + trackRight * lateral, color);
+                            Vector3 front = carPos + trackDir * halfCarLength + trackRight * lateral;
+                            DrawLine(carPos - trackDir * halfCarLength + trackRight * lateral, front, color);
+                            return front;
                         }
 
-                        DrawWall(racer.RivalLeftWall, Color.Red);
-                        DrawWall(racer.RivalRightWall, Color.Red);
+                        Vector3 leftWallFront = DrawWall(racer.RivalLeftWall, Color.Red);
+                        Vector3 rightWallFront = DrawWall(racer.RivalRightWall, Color.Red);
+                        DrawLine(leftWallFront, rightWallFront, Color.Red);
+
+                        /* The steering aim itself: car to the exact point pursuit steers for */
+                        if (racer.SteerAimPoint.LengthSquared() > 0.01f) DrawLine(carPos, racer.SteerAimPoint, Color.White);
                     }
                 }
 
