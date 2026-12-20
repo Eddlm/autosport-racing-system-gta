@@ -1037,7 +1037,7 @@ one speed while nitrous pushes it.
 
 **Goal:** keep the AI from driving into the back of a slower same-lane rival without taking the throttle away from it. The lift is a ceiling on acceleration, not a stopping device: the pedal can fall to `RivalLiftFloor`, never to zero, and the brake is untouched.
 
-**Two ramps, one ceiling.** Every same-lane rival ahead contributes a bumper-gap ramp (`RivalLiftMeters` down to `RivalLiftFloor`) and a time-to-bumper ramp built from the closing speed (`RivalLiftTimeMaxSeconds` down to `RivalLiftTimeMinSeconds`, same floor), and the lowest level across all of them wins through the shared glide. The old classification gate is gone, so the ceiling holds all the way to contact instead of dropping out once the nose enters the ahead buffer; the published front gap and time-to-reach fields keep their previous definitions for their other readers.
+**Two ramps, one ceiling.** Every same-lane rival ahead we are closing on contributes a bumper-gap ramp (`RivalLiftMeters` down to `RivalLiftFloor`) and a time-to-bumper ramp built from the closing speed (`RivalLiftTimeMaxSeconds` down to `RivalLiftTimeMinSeconds`, same floor), with the lowest level across all of them winning through the shared glide and the old classification gate gone so the ceiling holds all the way to contact. The time ramp catches fast hits and the distance ramp catches slow ones; a rival we are not closing on contributes nothing, and the published front gap and time-to-reach fields keep their previous definitions for their other readers.
 
 ## What this file does not cover yet
 
