@@ -1506,7 +1506,7 @@ namespace ARS
         const float SameSectionMaxGapMeters = 30f;
         const float OvertakePrepSeconds = 1f;
         const float WallSlotWidth = 1f;
-        const float Buffer = 0.75f;
+        const float Buffer = 0.25f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
 
@@ -1527,7 +1527,7 @@ namespace ARS
             return Math.Abs(along) < halfLengthSum;
         }
 
-        const float ThreatSideMarginMeters = 2.5f;
+        const float ThreatSideMarginMeters = 4f;
         const float ThreatTimeMaxSeconds = 2f;
         const int ThreatTopCount = 3;
         const float ThreatBehindMeters = 3f;

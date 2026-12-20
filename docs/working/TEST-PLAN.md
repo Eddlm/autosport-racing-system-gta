@@ -886,3 +886,7 @@ As the player crosses the line from lap 1 to lap 2, the build's age (the `ARS.dl
 
 1. **Silent on a fresh build (owed until the threshold is restored before release).** Cross the line to lap 2 as the player: no reminder, and the race is otherwise unchanged.
 2. **Firing path (driver-verified on the lowered-threshold builds).** Expect exactly one reminder at the first lap-2 crossing of the session, with the build age in orange, 5mods and github in green, and the minimap flashing white at the same crossing; none at later crossings or races that session, and none for AI lap crossings. **Driver-verified:** the notification fires (build 2481), and the colors and wording are all good (build 2483).
+
+## Rival walls: watch at 4 m, avoid under 0.25 m (build 2484 — compile-only, drive owed)
+
+`Buffer` and `ThreatSideMarginMeters` split the job: the margin is when a rival flank enters the walls' consideration (subject to the alongside/closing conditions), and `Buffer` is the surface gap the clamp then enforces, both cars' sliding half-widths accounted for. With a car beside you: at 0.3 m of surface gap, no avoidance; under 0.25 m, the lane request is clamped away — and true "don't touch" at the 0.25 m floor, not at centre distance. The drive question is whether side-by-side corners stop reading scared at this floor, with the earlier awareness keeping the wall-side choice settled before the gap gets there.
