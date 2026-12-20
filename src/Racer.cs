@@ -188,6 +188,7 @@ namespace ARS
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
         const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
         const bool AvoidAheadEnabled = false; // temporary: AvoidAhead pass-lane system off for testing; walls alone bound the lane request
+        const bool SideBySideSteerEnabled = false; // temporary: side-by-side steer correction off for testing
 
         public float RivalLeftWall => _rivalLeftWall;
         public float RivalRightWall => _rivalRightWall;
@@ -1157,7 +1158,7 @@ namespace ARS
             }
             _steerPursuitDeg = laneSteerDeg;
 
-            float sideBySideSteerDeg = ComputeSideBySideSteerCorrection(courseDir);
+            float sideBySideSteerDeg = SideBySideSteerEnabled ? ComputeSideBySideSteerCorrection(courseDir) : 0f;
             if (Math.Abs(sideBySideSteerDeg) > 0.001f) _sideBySideSteerAt = Game.GameTime;
 
             /* Direct avoidance is switched off for a drive — the rival walls are the only lateral authority */
