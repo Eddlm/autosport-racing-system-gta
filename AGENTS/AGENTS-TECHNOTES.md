@@ -49,19 +49,6 @@ Two details that are not the same on both sides, and must not be flattened:
   player's power together. The `Player power cut` log line (rate-limited, only while the level is below full) is the only read-out that the
   player's side is biting.
 
-## Contact avoidance reaches past the boxes
-
-`Rival.CombinedSize.Y` — half of each car's length plus a metre ahead, a quarter behind — is what **touching** means, and
-it is the right number for classifying a relative position and for the side-by-side match. It is the wrong number for the
-steer-away term, which used the same half-sum plus a metre: the moment a rival left the box, the push stopped looking at
-it, and that is exactly when a car that has just been passed starts moving across the nose. The box answers "are we in
-each other"; the push needs "can he be in my way", and those are different distances.
-
-The reach is now the box **plus `ContactPushReachSeconds` of the car's own travel**, capped at `ContactPushReachMaxMeters`, applied only to
-rivals **ahead** — a rival behind is the rival's problem, and the behind case keeps the bare box. Own speed rather than
-closing speed is deliberate: two cars at the same speed have zero closing, and the same-speed case is the one where the
-leader drifts over without ever approaching.
-
 ## `Remap` and the descending-range trap
 
 `ARS.Remap(x, in_min, in_max, out_min, out_max, clamp)` computes the line and then, when `clamp` is set, runs
@@ -261,17 +248,17 @@ Related durable lesson (also in AGENTS.md): **corrections are corrections — ne
 - **The declared grip ceiling is `CurrentMechanicalGrip` — never multiply grip by gravity and treat the result as G**, even though the engine somewhere does.
 - **A removed system, named so it is not rebuilt blind**: an empirical peak-memory scheme once learned the steer angle that produced the best *measured* lateral G. It was built and deleted — its constants were the only survivors and had no readers left — so treat it as a decision already made rather than an open idea; recover the code from git if it is ever revisited.
 
-## Side-by-side heading match (`ComputeSideBySideSteerCorrection`, `Racer.cs`)
+## Rival steering influence — walls only
 
-- **The match is one-way**: it applies only while the overlapping rival is moving toward this car's side (the rival's *own* velocity against the separating axis). A rival drifting away is leaving room; this car's own closure stays the rival-walls' business.
-- **The side convention, verified**: `+ = right` — `SignedLaneOffset` (`AutosportRacingSystem.cs:550`) and `RelativeOffset.X` / `LateralGap` (`DataStructures.cs:163`) are the same `Cross(dir, WorldUp)` dot; `Cross(forward, up)` really is world-right. `TryPickAvoidanceSide`'s `passLeft` names the side it *passes on*, not the rival's side.
+- **The direct contact-avoidance push and the side-by-side heading match were deleted in builds 2508/2509**, including their switches, constants and helpers. Rivals influence steering only by bounding the lane request through `ApplyRivalWalls`; do not reintroduce a rival-driven steer offset outside that model.
+- **The side convention, verified**: `+ = right` — `SignedLaneOffset` (`AutosportRacingSystem.cs:550`) and `RelativeOffset.X` / `LateralGap` (`DataStructures.cs:163`) are the same `Cross(dir, WorldUp)` dot; `Cross(forward, up)` really is world-right.
 
 ## Lane steer — pure pursuit on the aim, scaled by how far the car is crossed
 
 - **The flat degrees-per-metre P this section described is gone from the code.** The live lane term is pure pursuit on the bearing to its aim point (`PursuitSteerFromBearing`, `Racer.cs`), turned into an angle by the wheelbase, and `LaneGainDegPerMeter` / `LaneSteerOutsidePercent` no longer exist — only the unread `LaneGainExponent` survives.
 - **What bounds the lane ask is the crossing angle, not the wheel** (`LaneCrossingThresholdDegrees` / `LaneCrossingShare`, `Racer.cs`): the car's heading against the track direction at the car, turned into a share of the ask by the allowance — `allowance / (allowance + crossing)` — where the allowance is whatever heading carries the car sideways at `LaneCrossingLateralSpeedMps`, so it follows `1/speed` and falls away to almost nothing at speed. Half the ask survives at the allowance and a third at twice it, so it is **a softness scale, not a boundary**: the two rejected shapes were a hard cap on the wheel and a step on the crossing, and this is neither. The wheel angle was the wrong quantity: a couple of degrees of wheel at speed is plenty to cross the track, while a couple of degrees of crossing needs a fraction of one, and the ask that unwinds a crossing is never scaled.
 - **Corner entry is exempt, and no schedule could fix that**: turn-in is a crossing on purpose — the car has to point into the turn to rotate — so the limit stands down for the entry itself, from the braking target to the apex, and no earlier (`Racer.cs`). The object being bounded is what fights turn-in, not the shape of the bound, so neither a grip-scaled threshold nor a different curve removes that: the exemption is the lever. **The first cut of the gate keyed on the corner owning the lane at all (`cornerLane`), and the positioning window opens seconds before the corner — so on a twisty track it silenced the limit for most of a lap and the swerve it exists to stop came back.**
-- **What stays unbounded**: the side-by-side heading match, the yaw damper and the contact term.
+- **What stays unbounded**: the yaw damper.
 
 ## Steering damping (`SteerDamping`)
 

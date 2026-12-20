@@ -938,3 +938,7 @@ The red segment at the steer-reference point now draws the final lane-request ra
 ## LaneLimit A/B (build 2507 — compile-only, drive owed)
 
 `LaneLimitEnabled` is temporarily false. The dynamic lean cap and final track clamp now use the steer-reference road half-width instead of the narrower at-car/car-half `laneLimit`; the walls, their avoidance logic and the 2506 red range instrument are unchanged. This removes the at-car narrowing protection, so the A/B drive question is whether the walls avoid better without the outer road-fit ceiling — and whether the narrowing road exposes requests beyond the road under the car. Re-enable by restoring `LaneLimitEnabled`. **Driven at build 2507:** no visible improvement; removing `laneLimit` does not appear to explain the remaining avoidance behaviour (owner, 2026-12-21).
+
+## Direct and side-by-side steer paths removed (builds 2508–2509 — compile-verified, no runtime change expected)
+
+The disabled direct contact-avoidance push and side-by-side heading-match correction are deleted entirely: their switches, constants, helper methods and final steer additions are gone, and no source references remain. Rivals now influence steering only by bounding the lane request through `ApplyRivalWalls`. `LaneLimitEnabled` remains false in the current A/B state. Since both removed paths were already unreachable/off, the expected runtime behaviour is identical to 2507; a smoke drive is optional rather than a new behaviour test.

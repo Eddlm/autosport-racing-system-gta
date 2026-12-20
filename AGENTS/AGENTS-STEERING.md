@@ -12,8 +12,8 @@ ARS comparisons here are the agent's analysis and go stale — **the code wins**
 
 **Everything below about a P/I/D law applied to the *aim error*, and about a correction reading the *measured yaw rate*, records a design that was built, driven through many variants, and then rolled back.**
 The live steering system is the **pre-PID authority chain, restored from `1f4516d`** and simplified since (`cd6efea`):
-**pure pursuit** on the bearing to the aim point (the bearing clamped past abeam) + a side-by-side heading correction + a damper whose reference is that same aim's curvature + the countersteer blend, then the steer limiter and the slew.
-There is no course-error term, no off-track recovery term and no outer PD, and the rival walls bound the *lane request* and never the aim (`Racer.cs` `ApplyRivalWalls`).
+**pure pursuit** on the bearing to the aim point (the bearing clamped past abeam) + a damper whose reference is that same aim's curvature + the countersteer blend, then the steer limiter and the slew.
+There is no course-error term, no off-track recovery term, no outer PD and no direct/side-by-side rival steer term; the rival walls are the only rival-driven steering influence, bounding the *lane request* and never the aim (`Racer.cs` `ApplyRivalWalls`).
 
 Four supersessions, each stated at its own section below:
 - the live **course** error is **velocity**-referenced (not nose);
@@ -70,7 +70,7 @@ The signal is the raw native yaw rate — `GET_ENTITY_ROTATION_VELOCITY.Z` in °
 The term is `−gain·(yawRate − yawTarget)`, where `yawTarget` is the yaw the **aim point** requires, `fwdSpeed × _steerAimCurvature`, dropped above `LateralTractionCurve × SlidingFraction` because a sliding car's wanted rotation is the countersteer's (`Racer.cs:589-590`, `:714`, `:942`) — the reference is live (`SteerDampingAimReference`, `Racer.cs:960`).
 The gain is `SteerDampingFor`, and the term never adds lock: one that agrees in sign with the rest of the command is zeroed, and one that crosses neutral answers with its overshoot whole (`DamperCrossingShare`) **capped at `DamperCountersteerMaxDeg` past neutral**, plus an unconditional magnitude bound so a straight-line command cannot be steered by the term with no ceiling. Driven history: the plain law at `SteerDampingGain` held, and so did a /3 and a /2 slope — this is the amplitude form of the same idea, back by driver request once the slide blend was relaxed and the damper was again the loosest source of opposite lock. **The crossing is not capped and its slope is not cut, and that is a driven result**: three shapes were built and driven — a flat 5° ceiling, a third of the overshoot across the whole range, and a 2° free band with half of the excess beyond it — and each did its job only because the gain was wrong. With `SteerDampingGain` as shipped the plain law does all of it, so the shapes were removed rather than tuned. The gain is the one knob; if a snap returns, lower it before re-inventing a ceiling.
 **The whole term is scaled by `DamperEffectScale`, and it sits back at full authority.** The slide batch drove the scale at half and the slides answered, but that field read a smidge unstable, so the scale returns to whole and what stays from the batch is the blend's band and the countersteer's share; halving only the crossing while the base term ran at full strength never helped the slide at all.
-`steerKP` is unity and dimensionless, so the pursuit and the side-by-side correction enter at unity against that gain (`Racer.cs:577`, `:595`), and there is no course feedback anywhere in the sum.
+`steerKP` is unity and dimensionless, so the pursuit enters at unity against that gain, and there is no course feedback anywhere in the sum.
 
 - **Rejected design, kept as history — the zero-reference damper, and the toll it paid.**
   Until the term damped the *excess over* the yaw the aim requires, it damped against zero, so in a steady corner it removed `gain × ω` of command the corner needed — paid as a **standing lateral offset from the carried lane**, growing with speed and corner tightness, which is the mechanism behind "stable but a little lazy".
@@ -118,7 +118,7 @@ Pure pursuit is **itself a proportional controller**: the [Sensors 2025 pure-pur
 
 **ARS's live lane law *is* the geometry form — `atan(2 × wheelbase × sin(bearing) / aimDistance)` — and no `SteerTrim` survives to trim it.**
 What was tried and abandoned was the **PID applied to the aim error**, together with the trim and differentiator machinery around it; the geometry itself was never the casualty and is the live pursuit.
-The live chain (see the STATUS banner) pursues the lane with pure pursuit on the aim point's bearing, plus a side-by-side heading correction, a damper referenced to that aim's curvature and the slide blend.
+The live chain (see the STATUS banner) pursues the lane with pure pursuit on the aim point's bearing, plus a damper referenced to that aim's curvature and the slide blend.
 **The pure-pursuit gain lesson still holds**: `sin` rather than the raw angle saturates the demand as the aim point swings abeam instead of asking for full lock, and the gain self-schedules only because the aim distance moves with speed.
 **Two repair-policy lessons from that era, still load-bearing:**
 - the repair pass **snaps an in-list numeric key to the nearest offer** rather than resetting it, so an off-list stored value becomes a permanent and *invisible* error;
@@ -344,7 +344,7 @@ The aim offset is the carried lane (`aimPointOffset = _carriedLane`), and the ch
 
 ## Where ARS sits, and the ranked list
 
-ARS runs pure pursuit on the aim point's bearing (unity `steerKP`), a side-by-side heading correction, a yaw-rate damper referenced to that aim's own curvature, and a limit that widens on the countersteer side; no integral, no curvature feedforward.
+ARS runs pure pursuit on the aim point's bearing (unity `steerKP`), a yaw-rate damper referenced to that aim's own curvature, and a limit that widens on the countersteer side; no integral, no curvature feedforward, and no direct/side-by-side rival steer term.
 That is the field's feedforward-plus-feedback *intent* reached by a different route — the pursuit's position term does the standing-error job the curvature feedforward usually does.
 Two unusual choices: the bearing is measured from the **velocity** vector (the loop is slide-blind by construction), and nothing but the damper's divisor is grip-scheduled.
 
@@ -573,8 +573,7 @@ The pass serves a slice of the grid per frame, so a car's card rate falls as the
 **The aim point is the whole geometry**: the lane steer is pure pursuit — the bearing from the car's travel direction to the aim point (`PursuitSteerFromBearing` `Racer.cs`), with pure pursuit's factor of two carried in `PursuitGain`.
 **The course error is deleted**: referenced to the road's direction at the lookahead node it over-commanded by roughly `lookahead/radius`, which *was* the corner cutting, and the bearing already carries that information.
 **Off-track recovery is deleted**: off-track it and the lane call were the same law at the same point at gain 1 each, so it doubled the command rather than recovering anything distinct, and the lane pursuit alone recovers the car — driver-verified, and it can oscillate because the car keeps enough speed to overshoot.
-Then rival repulsion **added** to the lane steer and never overwriting it (`Racer.cs:685`), the side-by-side heading match (**one-way** — only while the overlapping rival moves toward this car's side, `Racer.cs:707`; it is the heading difference between the two cars' forward vectors, `Racer.cs:733`), and the **yaw damper referenced to the aim point's required yaw** — the loop's only rate feedback, **load-bearing** (with it off the cars limit-cycle around centre; against *zero* it taxed every steady corner into a standing lateral offset — see the damper bullets above).
-The repulsion term itself is now the pair's relative course angle taken on horizontal velocities, ramped by the daylight between the two surfaces — nothing at five metres of that gap, the whole angle when the sides touch — and its coming-at-my-side gate is what keeps the angle's sign pointing away rather than into the rival (`Racer.cs:603-640`).
+Then the **yaw damper referenced to the aim point's required yaw** — the loop's only rate feedback, **load-bearing** (with it off the cars limit-cycle around centre; against *zero* it taxed every steady corner into a standing lateral offset — see the damper bullets above). The direct contact-avoidance push and the side-by-side heading match were deleted in builds 2508/2509; the rival walls are the only remaining rival-driven steering influence, and they bound the lane request rather than adding a steer offset.
 
 **No term is gated** — `ApplySteerLimits` and the slew rate only cap the output; the pursuit's gating story is the ungated-pursuit section above.
 
