@@ -186,8 +186,8 @@ namespace ARS
         readonly List<float> _threatTimesRight = new List<float>();
         readonly List<float> _threatFlanksLeft = new List<float>();
         readonly List<float> _threatFlanksRight = new List<float>();
-        const float WallMovePerSecond = 8f; // symmetric wall slew rate, exponential only shaping
-        const float WallMoveCapPerSecond = 8f; // symmetric linear ceiling on wall travel, both directions
+        const float WallMovePerSecond = 15f; // symmetric wall slew rate, exponential only shaping
+        const float WallMoveCapPerSecond = 40f; // symmetric linear ceiling on wall travel, both directions
         readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMoveCapPerSecond);
         readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMoveCapPerSecond);
         const float CarriedLaneRatePerSecond = 12f;
