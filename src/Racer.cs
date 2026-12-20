@@ -1532,6 +1532,7 @@ namespace ARS
         const float ThreatTimeMaxSeconds = 2f;
         const int ThreatTopCount = 3;
         const float ThreatBehindMeters = 3f;
+        const float WallSideDeadbandMetres = 0.25f;
 
         bool RivalInThreatBand(Rival r, out Vector3 forward, out float along, out float sideGap)
         {
@@ -1637,8 +1638,9 @@ namespace ARS
                 float leftBlocker = r.NodeOffset - rivalWidth;
                 float rightBlocker = r.NodeOffset + rivalWidth;
                 bool requestedLaneInsideRival = requestedLane > leftBlocker && requestedLane < rightBlocker;
-                /* An overlapping or tailgating rival always pins the wall on the side the car is on */
-                bool wantLeft = along <= 0f || requestedLaneInsideRival
+                /* An overlapping or tailgating rival pins the wall on the side the car is on — unless the lanes are level within the deadband, where jitter would flip the side every tick; there the ask decides */
+                bool lanesLevel = Math.Abs(ownLane - r.NodeOffset) <= WallSideDeadbandMetres;
+                bool wantLeft = (along <= 0f || requestedLaneInsideRival) && !lanesLevel
                     ? ownLane <= r.NodeOffset
                     : requestedLane <= leftBlocker;
 
@@ -1713,10 +1715,14 @@ namespace ARS
             }
 
             /* Crossed walls simply mean there is no space: the wall to respect is the midpoint between
-               them, a WallSlotWidth window so the car does not follow an exact line */
+               them, in a window wide enough that our own half-width corrections in ClampLaneToWalls
+               cannot re-cross the bounds — at least WallSlotWidth, and never narrower than the car
+               plus the centre margins, so the aim clamps inside the corridor instead of being
+               replaced by the collapsed midpoint */
             if (targetLeftWall > targetRightWall)
             {
-                float corridorHalfWidth = Math.Min(WallSlotWidth * 0.5f, trackWidth);
+                float carHalfWidth = VehicleData.SlidingWidthMetres * 0.5f;
+                float corridorHalfWidth = Math.Min(Math.Max(WallSlotWidth * 0.5f, carHalfWidth + WallCentreMarginMetres), trackWidth);
                 float corridorCentre = ARS.Clamp((targetLeftWall + targetRightWall) * 0.5f, -trackWidth + corridorHalfWidth, trackWidth - corridorHalfWidth);
                 targetLeftWall = corridorCentre - corridorHalfWidth;
                 targetRightWall = corridorCentre + corridorHalfWidth;
