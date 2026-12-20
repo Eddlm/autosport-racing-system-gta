@@ -189,6 +189,7 @@ namespace ARS
         const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
         const bool AvoidAheadEnabled = false; // temporary: AvoidAhead pass-lane system off for testing; walls alone bound the lane request
         const bool SideBySideSteerEnabled = false; // temporary: side-by-side steer correction off for testing
+        const bool DefendLaneEnabled = false; // temporary: DefendLane card off for testing; its lane ask can never arm
 
         public float RivalLeftWall => _rivalLeftWall;
         public float RivalRightWall => _rivalRightWall;
@@ -3779,6 +3780,7 @@ namespace ARS
 
         bool TryPlayDefendLaneCard()
         {
+            if (!DefendLaneEnabled) return false;
             if (!CardCooled(ManeuverType.DefendLane)) return false;
             if (Brain.Corner == null) return false;
             if (!CornerAsksForBraking()) return false;
