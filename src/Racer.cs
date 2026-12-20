@@ -180,10 +180,9 @@ namespace ARS
         readonly List<float> _threatTimesRight = new List<float>();
         readonly List<float> _threatFlanksLeft = new List<float>();
         readonly List<float> _threatFlanksRight = new List<float>();
-        const float WallClosingMps = 36f;    // exponential closing rate, no speed cap
-        const float WallOpeningMps = 9f;    // exponential opening rate (closing : opening = 4 : 1)
-        readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
-        readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
+        const float WallMovePerSecond = 8f; // symmetric wall slew rate, exponential only shaping
+        readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMovePerSecond);
+        readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMovePerSecond);
         const float CarriedLaneRatePerSecond = 12f;
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
         const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
@@ -1529,7 +1528,7 @@ namespace ARS
             return Math.Abs(along) < halfLengthSum;
         }
 
-        const float ThreatSideMarginMeters = 20f;
+        const float ThreatSideMarginMeters = 5f;
         const float ThreatTimeMaxSeconds = 2f;
         const int ThreatTopCount = 3;
         const float ThreatBehindMeters = 3f;
@@ -1735,8 +1734,8 @@ namespace ARS
             float rightTarget = isHoldingRight ? targetRightWall : roadRightEdge;
 
             /* Step each wall toward its target */
-            StepWallToward(_leftWallSmooth, leftTarget, closing: leftTarget > _leftWallSmooth.Value);
-            StepWallToward(_rightWallSmooth, rightTarget, closing: rightTarget < _rightWallSmooth.Value);
+            StepWallToward(_leftWallSmooth, leftTarget);
+            StepWallToward(_rightWallSmooth, rightTarget);
             _rivalLeftWall = _leftWallSmooth.Value;
             _rivalRightWall = _rightWallSmooth.Value;
             _activeRivalWallCount = (_rivalLeftWall > roadLeftEdge ? 1 : 0) + (_rivalRightWall < roadRightEdge ? 1 : 0);
@@ -1745,12 +1744,12 @@ namespace ARS
             return ClampLaneToWalls(requestedLane, trackWidth, isHoldingLeft, isHoldingRight, ownLane);
         }
 
-        void StepWallToward(SmoothFloat wall, float target, bool closing)
+        void StepWallToward(SmoothFloat wall, float target)
         {
-            /* Each bound is a SmoothFloat like the pedals: closing uses the close rate, opening the open rate;
+            /* Each bound is a SmoothFloat like the pedals, slewing symmetrically toward its target;
                no speed cap — the exponential is the only shaping. */
             wall.Target = target;
-            wall.RatePerSecond = closing ? WallClosingMps : WallOpeningMps;
+            wall.RatePerSecond = WallMovePerSecond;
             wall.CapPerSecond = float.PositiveInfinity;
             wall.Advance(TickScale);
         }
