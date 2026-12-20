@@ -184,7 +184,7 @@ namespace ARS
         const float WallOpeningMps = 9f;    // exponential opening rate (closing : opening = 4 : 1)
         readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
         readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
-        const float CarriedLaneRatePerSecond = 6f;
+        const float CarriedLaneRatePerSecond = 12f;
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
 
         public float RivalLeftWall => _rivalLeftWall;
