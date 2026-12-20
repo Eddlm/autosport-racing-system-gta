@@ -2529,7 +2529,7 @@ namespace ARS
                         DrawLine(leftWallFront, rightWallFront, Color.Red);
 
                         /* The steering aim itself: car to the exact point pursuit steers for */
-                        if (racer.SteerAimPoint.LengthSquared() > 0.01f) DrawLine(carPos, racer.SteerAimPoint, Color.White);
+                        if ((racer.SteerAimPoint - racer.Car.Position).LengthSquared() > 0.01f) DrawLine(carPos, racer.SteerAimPoint, Color.White);
                     }
                 }
 
