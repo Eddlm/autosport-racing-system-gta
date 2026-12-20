@@ -1684,7 +1684,7 @@ namespace ARS
             float clampLeft = leftHeld ? Math.Max(_rivalLeftWall + carHalfWidth, -trackWidth) : Math.Max(_rivalLeftWall, -trackWidth);
             float clampRight = rightHeld ? Math.Min(_rivalRightWall - carHalfWidth, trackWidth) : Math.Min(_rivalRightWall, trackWidth);
 
-            /* No wall penetration: a held wall stays at least our half width plus `WallCentreMarginMetres` from our centre, so the centre boundary may aim at most that margin toward the rival — the road edge reapplies last */
+            /* No wall penetration at the centre boundary: a held wall may push the aim at most `WallCentreMarginMetres` toward the rival from our centre — the red wall target itself can still draw inside the body in a deep overlap, pushing the aim away, and the road edge reapplies last */
             if (leftHeld || rightHeld)
             {
                 float carLane = Brain.CurrentPerception.CurrentLaneOffsetMetres;
