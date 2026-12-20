@@ -196,8 +196,8 @@ namespace ARS
         public static NearbyCarsMode NearbyCars = NearbyCarsMode.Ignore;
         const float NearbyCarsRadius = 30f;
         const int NearbyPreviewRefreshMs = 1000;
-        // Shipped threshold for the stale-build reminder; lowered only for a deliberate firing test, then restored.
-        const int StaleBuildReminderDays = 21;
+        // TEST threshold for the stale-build reminder: 5 minutes so the firing path can be seen; shipped threshold is 3 weeks — restore to TimeSpan.FromDays(21) after the test.
+        static readonly TimeSpan StaleBuildReminderThreshold = TimeSpan.FromMinutes(5);
         static DateTime _builtUtc;
         static bool _staleBuildNotified;
         static readonly Vector3 TrackChevronRotation = new Vector3(180f, 0f, 0f);
@@ -508,9 +508,9 @@ namespace ARS
 
         public static void NotifyStaleBuildIfOld()
         {
-            /* Once a session, and only once the build is weeks old: the age the startup toast shows, repeated at a crossing the player will see. */
+            /* Once a session, and only once the build is past `StaleBuildReminderThreshold`: the age the startup toast shows, repeated at a crossing the player will see. */
             if (_staleBuildNotified || _builtUtc.Year < 2000) return;
-            if ((DateTime.UtcNow - _builtUtc).TotalDays < StaleBuildReminderDays) return;
+            if ((DateTime.UtcNow - _builtUtc) < StaleBuildReminderThreshold) return;
             _staleBuildNotified = true;
             UI.Notify("~b~[ARS]:~w~ This build is " + BuildAgeText(_builtUtc) + " - check for updates.");
         }
