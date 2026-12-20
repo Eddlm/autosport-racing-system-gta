@@ -184,6 +184,8 @@ namespace ARS
         const float WallOpeningMps = 9f;    // exponential opening rate (closing : opening = 4 : 1)
         readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
         readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallClosingMps, WallClosingMps);
+        const float CarriedLaneRatePerSecond = 3f;
+        readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
 
         public float RivalLeftWall => _rivalLeftWall;
         public float RivalRightWall => _rivalRightWall;
@@ -900,6 +902,8 @@ namespace ARS
             _laneHeldCorner = null;
             _laneApproachRefused = false;
             _laneTurnSign = 0;
+            _carriedLaneSmooth.Value = _carriedLaneSmooth.Target = 0f;
+            _carriedLane = 0f;
 
             Car.Repair();
         }
@@ -1081,7 +1085,18 @@ namespace ARS
             _laneRequest = laneRequest;
             _laneRequestReason = laneReason;
             if (laneReason == LaneReason.Avoidance) _laneAvoidAt = Game.GameTime;
-            _carriedLane = laneRequest;
+
+            /* Carried lane inertia: the aim glides onto the walled request instead of stepping with it — recovery and the debug lock re-seed */
+            if (laneReason == LaneReason.RecoveryEdge || laneReason == LaneReason.DebugLock)
+            {
+                _carriedLaneSmooth.Value = _carriedLaneSmooth.Target = laneRequest;
+            }
+            else
+            {
+                _carriedLaneSmooth.Target = laneRequest;
+                _carriedLaneSmooth.Advance(TickScale);
+            }
+            _carriedLane = _carriedLaneSmooth.Value;
             if (Game.GameTime > _laneTraceAt)
             {
                 _laneTraceAt = Game.GameTime + 1000;
