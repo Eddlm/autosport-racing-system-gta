@@ -1526,6 +1526,7 @@ namespace ARS
         const float OvertakePrepSeconds = 1f;
         const float WallSlotWidth = 1f;
         const float Buffer = 0.25f;
+        const float WallCentreMarginMetres = 0.2f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
 
@@ -1683,12 +1684,12 @@ namespace ARS
             float clampLeft = leftHeld ? Math.Max(_rivalLeftWall + carHalfWidth, -trackWidth) : Math.Max(_rivalLeftWall, -trackWidth);
             float clampRight = rightHeld ? Math.Min(_rivalRightWall - carHalfWidth, trackWidth) : Math.Min(_rivalRightWall, trackWidth);
 
-            /* Wall penetration floor: a held wall may push the centre boundary at most a third of our half width past our surface, so the aim keeps 2/3 of the half width toward the rival — the road edge reapplies last */
+            /* No wall penetration: a held wall stays at least our half width plus `WallCentreMarginMetres` from our centre, so the centre boundary may aim at most that margin toward the rival — the road edge reapplies last */
             if (leftHeld || rightHeld)
             {
                 float carLane = Brain.CurrentPerception.CurrentLaneOffsetMetres;
-                if (leftHeld) clampLeft = Math.Max(Math.Min(clampLeft, carLane - (2f / 3f) * carHalfWidth), -trackWidth);
-                if (rightHeld) clampRight = Math.Min(Math.Max(clampRight, carLane + (2f / 3f) * carHalfWidth), trackWidth);
+                if (leftHeld) clampLeft = Math.Min(Math.Max(clampLeft, carLane - WallCentreMarginMetres), trackWidth);
+                if (rightHeld) clampRight = Math.Max(Math.Min(clampRight, carLane + WallCentreMarginMetres), -trackWidth);
             }
             if (clampLeft > clampRight)
             {
