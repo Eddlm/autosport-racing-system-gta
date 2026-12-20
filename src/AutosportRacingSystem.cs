@@ -2527,12 +2527,22 @@ namespace ARS
                         Vector3 rightWallFront = DrawWall(racer.RivalRightWall, Color.Red);
                         DrawLine(leftWallFront, rightWallFront, Color.Red);
 
-                        /* The same corridor at the steer-reference point, in that point's frame: the gate the aim settles inside */
-                        if (racer.LookAheads.TryGetValue(Racer.LookAhead.SteerRef, out TrackPoint steerRefPoint) && steerRefPoint != null)
+                        /* Final lane-request range at the steer-reference point — the same post-wall, post-cap, post-road-limit interval the request is clamped into */
+                        if (racer.LaneRequestRangeValid && racer.LookAheads.TryGetValue(Racer.LookAhead.SteerRef, out TrackPoint steerRefPoint) && steerRefPoint != null)
                         {
                             Vector3 steerRightRef = Vector3.Cross(steerRefPoint.Direction, Vector3.WorldUp).Normalized;
                             Vector3 steerBase = steerRefPoint.Position + lift;
-                            DrawLine(steerBase + steerRightRef * racer.RivalLeftWall, steerBase + steerRightRef * racer.RivalRightWall, Color.Red);
+                            float rangeLeft = racer.LaneRequestRangeLeft;
+                            float rangeRight = racer.LaneRequestRangeRight;
+                            if (Math.Abs(rangeRight - rangeLeft) < 0.01f)
+                            {
+                                Vector3 forced = steerBase + steerRightRef * (rangeLeft + rangeRight) * 0.5f;
+                                World.DrawMarker(MarkerType.DebugSphere, forced, Vector3.Zero, Vector3.Zero, new Vector3(0.35f, 0.35f, 0.35f), Color.Red);
+                            }
+                            else
+                            {
+                                DrawLine(steerBase + steerRightRef * rangeLeft, steerBase + steerRightRef * rangeRight, Color.Red);
+                            }
                         }
 
                         /* The steering aim itself: car to the exact point pursuit steers for */

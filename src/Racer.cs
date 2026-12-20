@@ -171,6 +171,12 @@ namespace ARS
         float _rivalLeftWall = 0f;
         float _rivalRightWall = 0f;
         float _wallRoadWide = 0f;
+        float _wallClampLeft = 0f;
+        float _wallClampRight = 0f;
+        bool _wallClampCrossed = false;
+        float _laneRequestRangeLeft = 0f;
+        float _laneRequestRangeRight = 0f;
+        bool _laneRequestRangeValid = false;
         int _activeRivalWallCount = 0;
         bool _rivalWallsInitialized = false;
         readonly List<Rival> _squeezedRivals = new List<Rival>();
@@ -193,6 +199,9 @@ namespace ARS
         public float RivalLeftWall => _rivalLeftWall;
         public float RivalRightWall => _rivalRightWall;
         public float WallRoadWide => _wallRoadWide;
+        public float LaneRequestRangeLeft => _laneRequestRangeLeft;
+        public float LaneRequestRangeRight => _laneRequestRangeRight;
+        public bool LaneRequestRangeValid => _laneRequestRangeValid;
         public Vector3 SteerAimPoint => _steerAimPoint;
 
         float _laneRequest = 0f;
@@ -908,6 +917,7 @@ namespace ARS
 
         public void ComputeSteering()
         {
+            _laneRequestRangeValid = false;
             _countersteerDemand01 = 0f;
             _slideShare = 0f;
             _steerContextHeld = true;
@@ -1066,6 +1076,19 @@ namespace ARS
             laneRequest = walledLane;
             if (ARS.DebugToggles[Options.LockLaneCentre]) { laneRequest = LaneLockTestOffsetMeters; laneReason = LaneReason.DebugLock; }
             laneRequest = ARS.Clamp(laneRequest, -laneLimit, laneLimit);
+
+            /* Final lane-request range: compose the wall interval with the last track limit — a collapsed wall interval or the debug lock leaves one forced value */
+            if (laneReason == LaneReason.DebugLock || _wallClampCrossed)
+            {
+                _laneRequestRangeLeft = _laneRequestRangeRight = laneRequest;
+            }
+            else
+            {
+                _laneRequestRangeLeft = ARS.Clamp(_wallClampLeft, -laneLimit, laneLimit);
+                _laneRequestRangeRight = ARS.Clamp(_wallClampRight, -laneLimit, laneLimit);
+            }
+            _laneRequestRangeValid = true;
+
             _laneRequest = laneRequest;
             _laneRequestReason = laneReason;
 
@@ -1593,7 +1616,10 @@ namespace ARS
                 if (leftHeld) clampLeft = Math.Min(Math.Max(clampLeft, carLane - WallCentreMarginMetres), trackWidth);
                 if (rightHeld) clampRight = Math.Max(Math.Min(clampRight, carLane + WallCentreMarginMetres), -trackWidth);
             }
-            if (clampLeft > clampRight)
+            _wallClampLeft = clampLeft;
+            _wallClampRight = clampRight;
+            _wallClampCrossed = clampLeft > clampRight;
+            if (_wallClampCrossed)
             {
 
                 /* Bounds crossed (a smoothed-wall transient): take the bound nearest the authored
