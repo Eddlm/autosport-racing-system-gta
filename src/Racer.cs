@@ -195,6 +195,7 @@ namespace ARS
         const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
         const bool SideBySideSteerEnabled = false; // temporary: side-by-side steer correction off for testing
         const bool DefendLaneEnabled = false; // temporary: DefendLane card off for testing; its lane ask can never arm
+        const bool LaneLimitEnabled = false; // temporary: laneLimit off for the avoidance A/B; the final road-edge clamp stays at the steer-ref half-width
 
         public float RivalLeftWall => _rivalLeftWall;
         public float RivalRightWall => _rivalRightWall;
@@ -969,8 +970,9 @@ namespace ARS
             // runs 12 -> 9 -> 6 m) the ask was legal where it was aimed and a metre past the edge where
             // the car actually was — the AI driving itself off its own road, which the corner-speed
             // learner then booked as a corner taken too fast.
+            /* LaneLimit A/B: off, the dynamic lean cap and final track clamp fall back to the steer-ref road half-width — the walls and their avoidance logic are untouched */
             float laneWidthNow = Math.Min(roadHalfWidthMetres, CurrentTrackPoint.TrackHalfWidth);
-            float laneLimit = Math.Max(laneWidthNow - carHalfWidth, 0f);
+            float laneLimit = LaneLimitEnabled ? Math.Max(laneWidthNow - carHalfWidth, 0f) : roadHalfWidthMetres;
 
             int probeApexNode = lineCorner != null ? lineCorner.Node : -1;
             if (probeApexNode != _probeApexNode)

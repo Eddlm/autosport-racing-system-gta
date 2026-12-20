@@ -934,3 +934,7 @@ Build 2503 set the wall slew symmetric at 8/s and the threat side margin to 5 m;
 ## Lookahead lane-range line (build 2506 — compile-only, drive owed)
 
 The red segment at the steer-reference point now draws the final lane-request range rather than the raw wall offsets: the wall interval after the held-side half-width insets and centre cap, composed with the final `laneLimit` clamp. A collapsed range draws as a red point, and a debug lane lock draws the forced value. The car-side wall drawing and the lane requests themselves are unchanged. Drive question: does the red segment now match the effective request range in ordinary running, on a narrowing road and in a two-wall squeeze, without implying room that the final clamp removes?
+
+## LaneLimit A/B (build 2507 — compile-only, drive owed)
+
+`LaneLimitEnabled` is temporarily false. The dynamic lean cap and final track clamp now use the steer-reference road half-width instead of the narrower at-car/car-half `laneLimit`; the walls, their avoidance logic and the 2506 red range instrument are unchanged. This removes the at-car narrowing protection, so the A/B drive question is whether the walls avoid better without the outer road-fit ceiling — and whether the narrowing road exposes requests beyond the road under the car. Re-enable by restoring `LaneLimitEnabled`.
