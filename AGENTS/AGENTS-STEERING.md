@@ -896,7 +896,7 @@ The hill/crest grip floors are tuned as one knob; read the code for current valu
 - **Pedal gain is one linear map, no feedforward** (`Racer.cs:1247`), with the brake side divided by `BrakeErrorMultiplier` on top because braking is deliberately the softer side.
 Both pedals then ramp to that target at a fixed slew rate.
 - **Throttle limits are per-reason (`1ebbd2c`)**: every limiter owns a `MaxThrottleFrom<X>` level field in `UpdateThrottleReasonCaps` (`Racer.cs:1672`), and `ComposeThrottleCap` (`Racer.cs:1765`) takes `min(base, reasons)` **pre-slew**, naming the winner into `ThrottleReason` — the standing answer to "why isn't the pedal full".
-The fields cut at the shared rate and recover more slowly (`GlideCap` `Racer.cs:1665`); the brake side mirrors them (`UpdateBrakeReasonCaps` `Racer.cs:1745`, `ComposeBrakeCap` `Racer.cs:1795`), and the composed `MaxThrottle`/`MaxBrake` are no longer drawn.
+The fields are assigned directly from their levels each tick; the brake side mirrors them (`UpdateBrakeReasonCaps` `Racer.cs:1745`, `ComposeBrakeCap` `Racer.cs:1795`), and the composed `MaxThrottle`/`MaxBrake` are no longer drawn.
 Overrides (grid wait, countersteer, stuck recovery) re-tag after; offtrack re-tags the throttle side only, since the brake path stopped taking an off-track command in `6a3dfa3`.
 - **The overspeed reason is the incline-boost anti-cheat**: it compares measured forward Gs against the **total** wheel-pushed Gs with a deadband (`OverspeedExcessGs` `Racer.cs:3581`), so it fires whenever the car accelerates harder than its wheels are asking.
 It arms only on a straight line above its speed gate (`Racer.cs:1677`), which deliberately leaves the launch alone — the engine's assist there is exactly the excess it would otherwise read.

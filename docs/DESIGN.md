@@ -828,9 +828,9 @@ spurious lift. Arbitrating is when two sources disagree and
 one wins for now: take the lower of the model law and the measured one, or let the reading veto what the
 plan asked for — settled and forgotten, so the next lap meets it again from the same place. Adapting is
 state kept inside the loop while a condition lasts and released when it ends: an integrator rather than a
-memory. Its live instance is the glide every pedal cap moves on — cutting at one rate and recovering at
-half of it — which is also why a cap that snapped on and off would read as a step; the parked slip
-allowance and the older live-adjusting throttle control were the same shape. Learning is the
+memory. Its live instance is the stability cap's own fall and rise — cutting at one rate and recovering
+at another — and the pedal smooth chasing the composed pedal, which is also why a cap that snapped on and
+off would read as a step; the parked slip allowance and the older live-adjusting throttle control were the same shape. Learning is the
 durable meeting — state kept against an object rather than a moment, per car, per corner or per track,
 corrected on clean evidence and used to change the model next time. The test between the last two is
 whether the state outlives the condition that created it, and whether it is attached to something the car
@@ -871,7 +871,7 @@ corner speeds again over the laps that follow, and nothing carries between sessi
 often mistaken for learning and are not: the memory layer
 *discovers* the game's own offsets once and caches them, and the stability check *calibrates* a car's
 at-rest ride height while the car is standing still, both of which are one-shot measurements rather than
-accumulating corrections. The pedal-side glides and the parked slip allowance are not learners either: they
+accumulating corrections. The pedal smoothing and the parked slip allowance are not learners either: they
 adapt within a tick or within a corner and forget immediately. Persisting either learner per car and per
 track is therefore a real and separable feature — and it would need an invalidation rule first, because a
 lesson is only worth keeping while the car and the track are still the same.
@@ -1037,7 +1037,7 @@ one speed while nitrous pushes it.
 
 **Goal:** keep the AI from driving into the back of a slower same-lane rival without taking the throttle away from it. The lift is a ceiling on acceleration, not a stopping device: the pedal can fall to `RivalLiftFloor`, never to zero, and the brake is untouched.
 
-**Two ramps, one ceiling.** Every same-lane rival ahead we are closing on contributes a bumper-gap ramp (`RivalLiftMeters` down to `RivalLiftFloor`) and a time-to-bumper ramp built from the closing speed (`RivalLiftTimeMaxSeconds` down to `RivalLiftTimeMinSeconds`, same floor), with the lowest level across all of them winning through the shared glide and the old classification gate gone so the ceiling holds all the way to contact. The time ramp catches fast hits and the distance ramp catches slow ones; a rival we are not closing on contributes nothing, and the published front gap and time-to-reach fields keep their previous definitions for their other readers.
+**Two ramps, one ceiling.** Every same-lane rival ahead we are closing on contributes a bumper-gap ramp (`RivalLiftMeters` down to `RivalLiftFloor`) and a time-to-bumper ramp built from the closing speed (`RivalLiftTimeMaxSeconds` down to `RivalLiftTimeMinSeconds`, same floor), with the lowest level across all of them winning and the old classification gate gone so the ceiling holds all the way to contact. The time ramp catches fast hits and the distance ramp catches slow ones; a rival we are not closing on contributes nothing, and the published front gap and time-to-reach fields keep their previous definitions for their other readers.
 
 ## What this file does not cover yet
 

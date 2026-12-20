@@ -34,8 +34,8 @@ Split from `AGENTS.md` (`8447d75`). Holds the size-trimmed depth and long-form r
 ## The Gs correction reaches the player as power, not as pedal
 
 GTA lets an uphill car accelerate beyond what its wheel power should produce, measured as the excess of `measuredGs` over `wheelGs`, less the margin `UpdatePerceivedGrip` takes
-(`VehicleData.OverspeedExcessGs`, sampled on its own excess-Gs timer). The AI's answer is a pedal cap — `MaxThrottleFromOverspeed`, glided
-at `ReasonCapSlewRate` down and `ReasonCapRecoveryScale` of that back up. **The player's pedal is not ARS's to cap**, so the same glided level is multiplied
+(`VehicleData.OverspeedExcessGs`, sampled on its own excess-Gs timer). The AI's answer is a pedal cap — `MaxThrottleFromOverspeed`, assigned
+directly from `OverspeedThrottleLevel()`. **The player's pedal is not ARS's to cap**, so the same level is multiplied
 into `CheatPowerIncrease` instead: for an input the engine reads as a full 1.0, cutting the drive force is as close to
 capping the pedal as the mod can get, and it costs the same thing — acceleration, not speed.
 
@@ -115,7 +115,7 @@ smallest per-wheel `m_fRotAngVel` (`wheel+0x170`, rad/s, absolute value) and `Up
 rate-limited to twice a second. `Control.MaxBrakeFromABS` is assigned outright every tick from `AbsCapLevel()`: full pedal up to
 `AbsKneeSlip`, linear to `AbsBrakeFloor` at `AbsLockSlip`, and straight to the floor when a wheel has actually stopped.
 There is no glide and no rate to tune - `AbsBrakeFallPerSecond` never existed in this tree. A car with no ABS of its own is the
-case that shows it, because the engine does not clamp `+0x174` for it; `GlideCap` remains for the throttle fields only.
+case that shows it, because the engine does not clamp `+0x174` for it; the other reason caps are assigned directly from their levels too — the shared cap glide was removed in build 2515 and the pedal smooth shapes the applied pedal.
 
 **The brake factor learning law (build 1944).** The old three-band learner is gone. The current analyser keeps one `BrakeFactor` per corner: it starts at `0.60`, is clamped to `0.50–1.30`, and scales `BrakingDecel`; the old separate lag term is gone. At the corner's own ramp-end node — `ApexSpeedBuffer` nodes behind the apex, seed 15 since build 2116, a fixed 15 m before that — only if the plan asked for braking, it computes `delta = forwardSpeed - cornerArrivalSpeed` (including the corner speed's corner offset and chicane bump), then applies `factor += (BrakeRampIdealDeltaMps - delta) / 50`. `BrakeRampIdealDeltaMps` is a shared hard-coded constant (`0.5 m/s` over target), used by the learner and the menu description; ideal arrivals hold the factor, hotter arrivals lower it, cooler arrivals raise it. `BrakeLearning` gates the adjustment; `BrakeLearningNotify` gates only the notice. The line logs corner id, signed delta and before/after factor. Non-braking corners are ignored. The old write behaviour below is history, not current code.
 

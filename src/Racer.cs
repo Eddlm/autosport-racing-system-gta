@@ -3061,7 +3061,6 @@ namespace ARS
             return Math.Abs((float)Math.Atan2(to.Z - from.Z, horizDist));
         }
         const float OffTrackTargetShare = 0.5f;
-        const float ReasonCapSlewRate = 3.5f;
         const float TcsCapFloor = 0.2f;
         static readonly float TaperNormaliser = (float)(1.0 / Math.Tanh(1.0));
 
@@ -3084,27 +3083,6 @@ namespace ARS
         const float OverspeedArmMinSpeedMph = 30f;
         const float OverspeedArmMinForwardGs = 0.1f;
         const float OverspeedCutStartGs = 0.2f;
-        const float ReasonCapRecoveryScale = 0.5f;
-
-        const float OverspeedRecoveryPerSecond = 1f;
-        const float OverspeedPlayerRecoveryPerSecond = 0.5f;
-
-        static float Glide(float current, float level, float fallRate, float riseRate, float tickScale)
-        {
-            float rate = level < current ? fallRate : riseRate;
-            float step = rate * tickScale;
-            return ARS.Clamp(current + ARS.Clamp(level - current, -step, step), 0f, 1f);
-        }
-
-        float GlideCap(float current, float level)
-        {
-            return GlideCap(current, level, ReasonCapSlewRate * ReasonCapRecoveryScale);
-        }
-
-        float GlideCap(float current, float level, float risePerSecond)
-        {
-            return Glide(current, level, ReasonCapSlewRate, risePerSecond, TickScale);
-        }
 
         float SlideBrakePedalCap()
         {
@@ -3130,7 +3108,7 @@ namespace ARS
         void UpdateThrottleReasonCaps()
         {
 
-            Control.MaxThrottleFromTCS = _kickPlaying ? 1f : GlideCap(Control.MaxThrottleFromTCS, TcsCapLevel());
+            Control.MaxThrottleFromTCS = _kickPlaying ? 1f : TcsCapLevel();
             _tcsSmooth.Target = Control.MaxThrottleFromTCS;
             _tcsSmooth.Advance(TickScale);
             int wheelsOffGround = ARS.WheelsOffGround(Car);
@@ -3142,9 +3120,7 @@ namespace ARS
             _stabSmooth.Target = Control.MaxThrottleFromStability;
             _stabSmooth.Advance(TickScale);
 
-            Control.MaxThrottleFromOverspeed = Game.GameTime < _nitrousActiveUntil
-                ? 1f
-                : GlideCap(Control.MaxThrottleFromOverspeed, OverspeedThrottleLevel(), OverspeedRecoveryPerSecond);
+            Control.MaxThrottleFromOverspeed = Game.GameTime < _nitrousActiveUntil ? 1f : OverspeedThrottleLevel();
 
             float rivalLevel = 1f;
             foreach (Rival r in Brain.Rivals)
@@ -3164,10 +3140,10 @@ namespace ARS
                 float gapLevel = ARS.Remap(bumperGap, 0f, RivalLiftMeters, RivalLiftFloor, 1f, true);
                 rivalLevel = Math.Min(rivalLevel, Math.Min(timeLevel, gapLevel));
             }
-            Control.MaxThrottleFromRival = GlideCap(Control.MaxThrottleFromRival, rivalLevel);
+            Control.MaxThrottleFromRival = rivalLevel;
 
-            Control.MaxThrottleFromChillOut = GlideCap(Control.MaxThrottleFromChillOut, ActiveManeuver.Type == ManeuverType.ChillOut ? ChillThrottleCap : 1f);
-            Control.MaxThrottleFromYield = GlideCap(Control.MaxThrottleFromYield, ActiveManeuver.Type == ManeuverType.Yield && ActiveManeuver.Target != null ? YieldThrottleLevel : 1f);
+            Control.MaxThrottleFromChillOut = ActiveManeuver.Type == ManeuverType.ChillOut ? ChillThrottleCap : 1f;
+            Control.MaxThrottleFromYield = ActiveManeuver.Type == ManeuverType.Yield && ActiveManeuver.Target != null ? YieldThrottleLevel : 1f;
 
             float offTrackThrottle = 1f;
             if (TrackSpeed.OffTrackThrottle && SignedMetresBeyondTrackEdge() > 0f)
@@ -3175,11 +3151,11 @@ namespace ARS
                 float level = ProjectionClosingOnCentre() ? OffTrackRecoverThrottle : OffTrackWideningThrottle;
                 offTrackThrottle = ARS.Remap(ARS.MpsToMph(Car.Velocity.Length()), OffTrackSafeSpeedMph, OffTrackFullThrottleMph, level, 1f, true);
             }
-            Control.MaxThrottleFromOffTrack = GlideCap(Control.MaxThrottleFromOffTrack, offTrackThrottle);
+            Control.MaxThrottleFromOffTrack = offTrackThrottle;
 
             float recoveryThrottle = 1f;
             if (_stuckPhase == StuckPhase.Drive) recoveryThrottle = ARS.Remap(ARS.MpsToMph(Car.Velocity.Length()), RecoveryDriveMph + RecoveryCoastBandMph, RecoveryDriveMph, 0f, 1f, true);
-            Control.MaxThrottleFromRecovery = GlideCap(Control.MaxThrottleFromRecovery, recoveryThrottle);
+            Control.MaxThrottleFromRecovery = recoveryThrottle;
         }
 
         static float SlipForShare(int sharePercent)
@@ -3209,9 +3185,8 @@ namespace ARS
         {
             bool countersteering = IsFullCountersteer();
             Control.MaxBrakeFromABS = AbsCapLevel();
-            Control.MaxBrakeFromCountersteer = GlideCap(Control.MaxBrakeFromCountersteer,
-                countersteering && !_brakePlanActive ? CountersteerPedalCap : 1f);
-            Control.MaxBrakeFromSlide = GlideCap(Control.MaxBrakeFromSlide, SlideBrakePedalCap());
+            Control.MaxBrakeFromCountersteer = countersteering && !_brakePlanActive ? CountersteerPedalCap : 1f;
+            Control.MaxBrakeFromSlide = SlideBrakePedalCap();
 
             if (ARS.AbsEnabled && Math.Abs(Control.Brake) > 0.2f && Game.GameTime > _absLoggedAt)
             {
@@ -4429,8 +4404,7 @@ namespace ARS
 
             if (ControlledByPlayer)
             {
-                _overspeedPowerLevel = GlideCap(_overspeedPowerLevel, OverspeedThrottleLevel(),
-                    OverspeedPlayerRecoveryPerSecond);
+                _overspeedPowerLevel = OverspeedThrottleLevel();
                 counter *= _overspeedPowerLevel;
             }
 
