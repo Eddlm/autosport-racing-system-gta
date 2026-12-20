@@ -659,8 +659,10 @@ namespace ARS
         const int CardMinDwellMs = 1000;
         const int CardCooldownMs = 1000;
 
-        const float RivalLiftMeters = 3f;
-        const float RivalLiftFloor = 0.1f;
+        const float RivalLiftMeters = 1f;
+        const float RivalLiftFloor = 0.05f;
+        const float RivalLiftTimeMinSeconds = 1f;
+        const float RivalLiftTimeMaxSeconds = 2f;
         const float RivalHeightGateMeters = 2f;
         const float RocketBoostMinimumCurveRadius = 600f;
 
@@ -3147,8 +3149,19 @@ namespace ARS
             float rivalLevel = 1f;
             foreach (Rival r in Brain.Rivals)
             {
-                if (r.RivalRacer == null || r.RelativePosition != RelativePos.Ahead) continue;
-                rivalLevel = Math.Min(rivalLevel, ARS.Remap(r.FrontGapMetres, 0f, RivalLiftMeters, RivalLiftFloor, 1f, true));
+                if (r.RivalRacer == null || r.RivalRacer.Car == null || !r.RivalRacer.Car.Exists()) continue;
+                /* Same-lane rival ahead: overlap by half-width sum, ahead by route gap */
+                if (r.RouteGapAhead <= 0f) continue;
+                if (Math.Abs(r.NodeOffset - Brain.CurrentPerception.CurrentLaneOffsetMetres) > r.CombinedSize.X) continue;
+                /* Bumper gap from route gap, then time to reach it at the current closing speed */
+                float halfLengthSum = (VehicleData.ModelDimensions.Y + r.RivalRacer.VehicleData.ModelDimensions.Y) * 0.5f;
+                float bumperGap = r.RouteGapAhead - halfLengthSum;
+                float closing = AlongTrackSpeed - r.RivalRacer.AlongTrackSpeed;
+                float timeToBumper = closing > 0.001f ? Math.Max(bumperGap, 0f) / closing : float.PositiveInfinity;
+                /* Two ramps feed the one ceiling: each eases toward the floor as its range closes */
+                float timeLevel = ARS.Remap(timeToBumper, RivalLiftTimeMinSeconds, RivalLiftTimeMaxSeconds, RivalLiftFloor, 1f, true);
+                float gapLevel = ARS.Remap(bumperGap, 0f, RivalLiftMeters, RivalLiftFloor, 1f, true);
+                rivalLevel = Math.Min(rivalLevel, Math.Min(timeLevel, gapLevel));
             }
             Control.MaxThrottleFromRival = GlideCap(Control.MaxThrottleFromRival, rivalLevel);
 

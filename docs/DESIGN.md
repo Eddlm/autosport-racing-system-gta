@@ -1033,6 +1033,12 @@ one speed while nitrous pushes it.
 
 **Where the goal stops, and what was rejected.** The check is literal-only: a key declared in a loop, a computed default and a computed domain are counted and reported, never verified. It can also only judge whether a value is spelled legally, never whether it is right, so a setting that persists correctly and does the wrong thing is outside it. The rejected shape is trusting the load-time passes alone, which can only rule on the file they are handed: a key the code invents looks persistent for a whole session and is deleted at the next load, which is exactly how a governor switch once appeared to persist.
 
+## Rival lift — a throttle ceiling, never a brake
+
+**Goal:** keep the AI from driving into the back of a slower same-lane rival without taking the throttle away from it. The lift is a ceiling on acceleration, not a stopping device: the pedal can fall to `RivalLiftFloor`, never to zero, and the brake is untouched.
+
+**Two ramps, one ceiling.** Every same-lane rival ahead contributes a bumper-gap ramp (`RivalLiftMeters` down to `RivalLiftFloor`) and a time-to-bumper ramp built from the closing speed (`RivalLiftTimeMaxSeconds` down to `RivalLiftTimeMinSeconds`, same floor), and the lowest level across all of them wins through the shared glide. The old classification gate is gone, so the ceiling holds all the way to contact instead of dropping out once the nose enters the ahead buffer; the published front gap and time-to-reach fields keep their previous definitions for their other readers.
+
 ## What this file does not cover yet
 
 The damper's law, the slide blend and its countersteer, the steer limiter's ceiling and the brake side's own
