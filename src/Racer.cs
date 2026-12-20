@@ -966,7 +966,7 @@ namespace ARS
             // the car actually was — the AI driving itself off its own road, which the corner-speed
             // learner then booked as a corner taken too fast.
             float laneWidthNow = Math.Min(roadHalfWidthMetres, CurrentTrackPoint.TrackHalfWidth);
-            float laneLimit = Math.Max(laneWidthNow - carHalfWidth - (IsWithinCorner(lineCorner) ? 0f : EdgeEmptySpaceMeters), 0f);
+            float laneLimit = Math.Max(laneWidthNow - carHalfWidth, 0f);
 
             int probeApexNode = lineCorner != null ? lineCorner.Node : -1;
             if (probeApexNode != _probeApexNode)
@@ -1406,7 +1406,6 @@ namespace ARS
         public const float LaneTaperNearMeters = 2.5f;
 
         const float RequirementLookaheadSeconds = 3.95f;
-        const float EdgeEmptySpaceMeters = 0.5f;
         const float IdealLineBlendWidthFactor = 6f;
         const float IdealLineBlendMinMeters = 20f;
         public const float IdealLineMaxRadiusMeters = 50f;
@@ -3595,22 +3594,6 @@ namespace ARS
             return corner != null && corner.Node >= 0 && SignedMetresToNode(corner.Node) - lookaheadMetres > 0f;
         }
 
-        bool IsWithinCorner(CornerPoint corner)
-        {
-            if (corner == null || corner.StartNode < 0 || corner.EndNode < 0) return false;
-
-            if (ARS.IsPointToPoint)
-                return CurrentTrackPoint.Node >= corner.StartNode
-                    && CurrentTrackPoint.Node <= corner.EndNode;
-
-            if (corner.StartNode <= corner.EndNode)
-                return CurrentTrackPoint.Node >= corner.StartNode
-                    && CurrentTrackPoint.Node <= corner.EndNode;
-
-            return CurrentTrackPoint.Node >= corner.StartNode
-                || CurrentTrackPoint.Node <= corner.EndNode;
-        }
-
         void UpdateNitrous()
         {
 
@@ -3828,7 +3811,7 @@ namespace ARS
             float hisLane = ARS.SignedLaneOffset(defender.Car.Position, defender.CurrentTrackPoint.Position, defender.CurrentTrackPoint.Direction);
             float combinedWidth = Math.Abs(VehicleData.ModelDimensions.X) + Math.Abs(defender.VehicleData.ModelDimensions.X);
             float clearance = (Math.Abs(VehicleData.SlidingWidthMetres) + Math.Abs(defender.VehicleData.SlidingWidthMetres)) * 0.5f;
-            float reachable = Math.Abs(CurrentTrackPoint.TrackHalfWidth) - Math.Abs(VehicleData.SlidingWidthMetres) * 0.5f - EdgeEmptySpaceMeters;
+            float reachable = Math.Abs(CurrentTrackPoint.TrackHalfWidth) - Math.Abs(VehicleData.SlidingWidthMetres) * 0.5f;
             float inward = -defendTurn;
 
             if (Math.Abs(hisLane + inward * clearance) > reachable) return false;
