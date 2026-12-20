@@ -1455,7 +1455,8 @@ namespace ARS
         const float ThreatSideMarginMeters = 5f;
         const float ThreatTimeMaxSeconds = 2f;
         const int ThreatTopCount = 3;
-        const float ThreatBehindMeters = 3f;
+        /* A/B: a rival behind us with any clear tail gap is out of the wall band; only a genuine body overlap remains */
+        const float ThreatBehindMeters = 0f;
         const float WallSideDeadbandMetres = 0.25f;
 
         bool RivalInThreatBand(Rival r, out Vector3 forward, out float along, out float sideGap)
