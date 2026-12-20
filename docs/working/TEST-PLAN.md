@@ -880,9 +880,9 @@ With the input smoothing settled at 20/s, the upstream degrees slew rises from i
 
 1. **Combination feel.** The wheel should reach lock roughly three times faster through the slew while the SmoothFloat still takes the single-tick corners off; report whether the cascade feels right or one stage now dominates.
 
-## Stale-build reminder at the lap 1→2 crossing (build 2480 — compile-only, drive owed)
+## Stale-build reminder at the lap 1→2 crossing (build 2480 — firing path and colors driver-verified on builds 2481–2483)
 
 As the player crosses the line from lap 1 to lap 2, the build's age (the `ARS.dll` write time the startup toast already shows) is checked against `StaleBuildReminderThreshold`. At or past it, one generic "[ARS] This build is … — remember to check for updates on 5mods or github" notification fires, once per session; a missing DLL timestamp never fires. The shipped threshold is three weeks; it stays lowered to 5 minutes until just before release, then it is restored.
 
-1. **Silent on a fresh build.** Cross the line to lap 2 as the player: no reminder, and the race is otherwise unchanged.
-2. **Firing path (owed, on a lowered-threshold build).** Expect exactly one reminder at the first lap-2 crossing of the session, with the build age in orange, 5mods and github in green, and the minimap flashing white at the same crossing; none at later crossings or races that session, and none for AI lap crossings.
+1. **Silent on a fresh build (owed until the threshold is restored before release).** Cross the line to lap 2 as the player: no reminder, and the race is otherwise unchanged.
+2. **Firing path (driver-verified on the lowered-threshold builds).** Expect exactly one reminder at the first lap-2 crossing of the session, with the build age in orange, 5mods and github in green, and the minimap flashing white at the same crossing; none at later crossings or races that session, and none for AI lap crossings. **Driver-verified:** the notification fires (build 2481), and the colors and wording are all good (build 2483).
