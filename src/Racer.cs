@@ -181,8 +181,9 @@ namespace ARS
         readonly List<float> _threatFlanksLeft = new List<float>();
         readonly List<float> _threatFlanksRight = new List<float>();
         const float WallMovePerSecond = 8f; // symmetric wall slew rate, exponential only shaping
-        readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMovePerSecond);
-        readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMovePerSecond);
+        const float WallMoveCapPerSecond = 8f; // symmetric linear ceiling on wall travel, both directions
+        readonly SmoothFloat _leftWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMoveCapPerSecond);
+        readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMoveCapPerSecond);
         const float CarriedLaneRatePerSecond = 12f;
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
         const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
@@ -1595,8 +1596,10 @@ namespace ARS
             if (clampLeft > clampRight)
             {
 
-                float collapsed = (clampLeft + clampRight) * 0.5f;
-                return ARS.Clamp(collapsed, -trackWidth, trackWidth);
+                /* Bounds crossed (a smoothed-wall transient): take the bound nearest the authored
+                   ask, never the midpoint — between straddling rivals the midpoint is our own lane */
+                float nearest = Math.Abs(lane - clampLeft) <= Math.Abs(lane - clampRight) ? clampLeft : clampRight;
+                return ARS.Clamp(nearest, -trackWidth, trackWidth);
             }
             return ARS.Clamp(lane, clampLeft, clampRight);
         }
@@ -1739,9 +1742,13 @@ namespace ARS
             float leftTarget = isHoldingLeft ? targetLeftWall : roadLeftEdge;
             float rightTarget = isHoldingRight ? targetRightWall : roadRightEdge;
 
-            /* Step each wall toward its target */
+            /* Step each wall toward its target, then hold the smoothed walls inside this tick's
+               target interval — a stale wall from before a side swap must not sit across the
+               corridor and cross the bounds (the transient collapse) */
             StepWallToward(_leftWallSmooth, leftTarget);
             StepWallToward(_rightWallSmooth, rightTarget);
+            _leftWallSmooth.Value = Math.Min(_leftWallSmooth.Value, rightTarget);
+            _rightWallSmooth.Value = Math.Max(_rightWallSmooth.Value, leftTarget);
             _rivalLeftWall = _leftWallSmooth.Value;
             _rivalRightWall = _rightWallSmooth.Value;
             _activeRivalWallCount = (_rivalLeftWall > roadLeftEdge ? 1 : 0) + (_rivalRightWall < roadRightEdge ? 1 : 0);
@@ -1753,10 +1760,11 @@ namespace ARS
         void StepWallToward(SmoothFloat wall, float target)
         {
             /* Each bound is a SmoothFloat like the pedals, slewing symmetrically toward its target;
-               no speed cap — the exponential is the only shaping. */
+               the linear cap makes far moves travel at the same speed in and out — uncapped, the
+               exponential would cover a big gap at rate × gap and read as a jump one way only */
             wall.Target = target;
             wall.RatePerSecond = WallMovePerSecond;
-            wall.CapPerSecond = float.PositiveInfinity;
+            wall.CapPerSecond = WallMoveCapPerSecond;
             wall.Advance(TickScale);
         }
         const float SlidingFraction = 0.3f;
