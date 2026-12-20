@@ -187,7 +187,6 @@ namespace ARS
         const float CarriedLaneRatePerSecond = 12f;
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
         const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
-        const bool AvoidAheadEnabled = false; // temporary: AvoidAhead pass-lane system off for testing; walls alone bound the lane request
         const bool SideBySideSteerEnabled = false; // temporary: side-by-side steer correction off for testing
         const bool DefendLaneEnabled = false; // temporary: DefendLane card off for testing; its lane ask can never arm
 
@@ -514,7 +513,6 @@ namespace ARS
         float _throttleConfidence;
         int _cornerModeApexPassedAt = -1;
         readonly HashSet<int> _cornerSpeedLocked = new HashSet<int>();
-        int _laneAvoidAt;
         int _sideBySideSteerAt;
         public float BrakeFactorForApex(int apexNode) => TryGetCornerContext(apexNode, out CornerContext context) ? context.BrakeFactor : CornerContext.BrakeFactorSeed;
 
@@ -695,10 +693,6 @@ namespace ARS
         readonly int[] _slideSampleAt = new int[SlideAverageSlots];
         int _slideSampleIndex;
         int _slideSampleCount;
-        float _defendLaneOffset = 0f;
-        float _passLaneValue;
-        bool _passLaneLatched;
-        Racer _passLaneTarget;
         float _appliedThrottleLastFrame = 1f;
         int _powerCounterLoggedAt = 0;
 
@@ -1029,7 +1023,7 @@ namespace ARS
                 leanLookahead * (float)Math.Sin(ARS.DegToRad(leanDeg)));
             bool dynamicOwns = false;
             float dynamicAsk = steerRefOffset + ARS.LaneInsideSign * LaneTurnSignToAim(ARS.TrackPoints[steerRefPoint.Node]) * dynamicInset;
-            dynamicOwns = !following && Lap > 0 && aimRadius <= ARS.LaneDynamicRadius;
+            dynamicOwns = !following && Lap > 0;
             laneRequest = dynamicOwns ? dynamicAsk : steerRefOffset;
             if (following)
             {
@@ -1064,34 +1058,19 @@ namespace ARS
                 laneReason = LaneReason.CurveLean;
             }
             else if (dynamicOwns) laneReason = LaneReason.CurveLean;
-            CornerPoint laneRef = laneApex;
-            if (laneRef != null && !following)
-            {
 
-                float outward = TrackTurnSign(CurrentTrackPoint.Node, laneRef.Node, 0);
-                if (outward != 0f && (laneRequest - steerRefOffset) * outward > 0f) laneRequest = steerRefOffset;
-            }
-            float requestLimit = following ? laneEdge : laneLimit;
-            laneRequest = ARS.Clamp(laneRequest, -requestLimit, requestLimit);
-
-            if (ActiveManeuver.Type == ManeuverType.DefendLane && SignedMetresToNode(_defendApexNode) > OutsideGateMeters(steerRefPoint))
-            {
-                laneRequest = ARS.Clamp(_defendLaneOffset, -laneLimit, laneLimit);
-                laneReason = LaneReason.CommitCard;
-            }
-            float avoidAheadLane = AvoidAheadEnabled ? ComputeAvoidAheadLane(roadHalfWidthMetres) : 0f;
-            if (avoidAheadLane != 0f) { laneRequest = avoidAheadLane; laneReason = LaneReason.Avoidance; }
-            if (_stuckPhase == StuckPhase.Drive && SignedMetresBeyondTrackEdge() > 0f) { laneRequest = NearestEdgeLane(steerRefOffset, laneLimit); laneReason = LaneReason.RecoveryEdge; }
-            float walledLane = ApplyRivalWalls(laneRequest, roadHalfWidthMetres);
+            /* Rival walls clamp the authored ask; the track limit clamps last, so the rival range can never force the lane off the road */
+            float preWallLane = laneRequest;
+            float walledLane = ApplyRivalWalls(laneRequest, roadHalfWidthMetres, steerRefOffset);
             if (walledLane != laneRequest) laneReason = LaneReason.WallClamp;
             laneRequest = walledLane;
             if (ARS.DebugToggles[Options.LockLaneCentre]) { laneRequest = LaneLockTestOffsetMeters; laneReason = LaneReason.DebugLock; }
+            laneRequest = ARS.Clamp(laneRequest, -laneLimit, laneLimit);
             _laneRequest = laneRequest;
             _laneRequestReason = laneReason;
-            if (laneReason == LaneReason.Avoidance) _laneAvoidAt = Game.GameTime;
 
-            /* Carried lane inertia: the aim glides onto the walled request instead of stepping with it — recovery and the debug lock re-seed */
-            if (laneReason == LaneReason.RecoveryEdge || laneReason == LaneReason.DebugLock)
+            /* Carried lane inertia: the aim glides onto the walled request instead of stepping with it — the debug lock re-seeds */
+            if (laneReason == LaneReason.DebugLock)
             {
                 _carriedLaneSmooth.Value = _carriedLaneSmooth.Target = laneRequest;
             }
@@ -1131,7 +1110,7 @@ namespace ARS
                 ARS.Log(ARS.LogImportance.Info, "lane " + Name + ": node " + CurrentTrackPoint.Node
                     + " offset " + steerRefOffset.ToString("0.00")
                     + ", field " + _laneField.ToString("0.00") + " @lane node " + laneNode
-                    + ", asked " + _laneRequest.ToString("0.00") + " (" + _laneRequestReason + ")"
+                    + ", asked " + _laneRequest.ToString("0.00") + " (" + _laneRequestReason + "), pre-wall " + preWallLane.ToString("0.00")
                     + " | " + mode
                     + " apex " + (lineCorner != null ? lineCorner.Node.ToString() + " in " + toApex.ToString("0") : "-")
                     + " gs " + VehicleData.GetLongitudinalGs(Car.ForwardVector).ToString("+0.00;-0.00"));
@@ -1598,88 +1577,7 @@ namespace ARS
             return t <= ThreatTimeMaxSeconds ? t : float.PositiveInfinity;
         }
 
-        float ComputeAvoidAheadLane(float roadHalfWidthMetres)
-        {
-            float carHalfWidth = VehicleData.SlidingWidthMetres * 0.5f;
-            float trackWidth = roadHalfWidthMetres - carHalfWidth;
-            float aggroBuffer = ARS.Remap(Aggression, 100f, 0f, 0.2f, 1.2f, true);
-            float nodeOffset = Brain.CurrentPerception.CurrentLaneOffsetMetres;
-
-            Rival target = Brain.AvoidanceTarget;
-            if (target == null || target.RivalRacer == null) { _passLaneLatched = false; return 0f; }
-
-            bool latchHolds = _passLaneLatched && _passLaneTarget == target.RivalRacer
-                && Math.Abs(_passLaneValue - target.NodeOffset) >= target.CombinedWidth;
-            if (latchHolds) return _passLaneValue;
-
-            if (!TryPickAvoidanceSide(target, trackWidth, aggroBuffer, carHalfWidth, nodeOffset, out float avoidanceLane, out bool targetGoLeft))
-            {
-                _passLaneLatched = false;
-                return 0f;
-            }
-
-            foreach (Rival r in Brain.Rivals)
-            {
-                if (r.RivalRacer == null || r == target) continue;
-                if (r.RelativePosition != RelativePos.Ahead) continue;
-                if (!ARS.IsBetween(r.RouteGapAhead, 0f, SameSectionMaxGapMeters)) continue;
-                if (!ARS.IsBetween(Math.Abs(r.DirectionDiffDegrees), 0f, AvoidAngleGateDegrees)) continue;
-                if (!ARS.IsBetween(r.FrontGapMetres, 0f, 3f) && !ARS.IsBetween(r.TimeToReachSeconds, 0f, 5f)) continue;
-
-                if (!TryPickAvoidanceSide(r, trackWidth, aggroBuffer, carHalfWidth, nodeOffset, out float secondTarget, out bool secondGoLeft))
-                    continue;
-
-                if (secondGoLeft == targetGoLeft) continue;
-                _passLaneValue = (avoidanceLane + secondTarget) * 0.5f;
-                _passLaneLatched = true;
-                _passLaneTarget = target.RivalRacer;
-                return _passLaneValue;
-            }
-
-            _passLaneValue = avoidanceLane;
-            _passLaneLatched = true;
-            _passLaneTarget = target.RivalRacer;
-            return _passLaneValue;
-        }
-
-        bool TryPickAvoidanceSide(Rival rival, float trackWidth, float aggroBuffer, float carHalfWidth, float nodeOffset, out float passLane, out bool passLeft)
-        {
-            passLane = 0f;
-            passLeft = false;
-
-            float rivalLane = rival.NodeOffset;
-
-            float buffer = rival.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + aggroBuffer;
-
-            Vector3 predHalf = ProjectAhead(0.5f);
-            Vector3 predDir = ProjectAhead(1f) - predHalf;
-            float predLen = predDir.Length();
-            if (predLen > 1f) predDir /= predLen;
-            else predDir = Car.Velocity.Length() > 0.5f ? Car.Velocity.Normalized : Car.ForwardVector;
-            float rivalSide = Vector3.Dot(Vector3.Cross(predDir, Vector3.WorldUp), rival.RivalRacer.Car.Position - predHalf);
-            passLeft = rivalSide > 0f;
-
-            passLane = passLeft ? rivalLane - buffer - carHalfWidth : rivalLane + buffer + carHalfWidth;
-
-            const float SideFlipMinClearanceMeters = 1f;
-            bool canChangeSide = Math.Abs(rival.RouteGapAhead) >= SideFlipMinClearanceMeters;
-            // A blocked open side flips at any radius — the old 200 m floor refused exactly the corner passes it wants;
-            // the overflow check below still refuses what cannot physically fit.
-            if (canChangeSide && Math.Abs(passLane) > trackWidth)
-            {
-                passLane = passLeft ? rivalLane + buffer + carHalfWidth : rivalLane - buffer - carHalfWidth;
-                passLeft = !passLeft;
-            }
-
-            if (Math.Abs(passLane) > trackWidth) return false;
-
-            if (passLeft && nodeOffset <= passLane) return false;
-            if (!passLeft && nodeOffset >= passLane) return false;
-
-            return true;
-        }
-
-        float ClampLaneToWalls(float lane, float roadHalfWidthMetres, bool leftHeld, bool rightHeld)
+        float ClampLaneToWalls(float lane, float roadHalfWidthMetres, bool leftHeld, bool rightHeld, float ownLane)
         {
 
             float carHalfWidth = VehicleData.SlidingWidthMetres * 0.5f;
@@ -1690,7 +1588,7 @@ namespace ARS
             /* No wall penetration at the centre boundary: a held wall may push the aim at most `WallCentreMarginMetres` toward the rival from our centre — the red wall target itself can still draw inside the body in a deep overlap, pushing the aim away, and the road edge reapplies last */
             if (leftHeld || rightHeld)
             {
-                float carLane = Brain.CurrentPerception.CurrentLaneOffsetMetres;
+                float carLane = ownLane;
                 if (leftHeld) clampLeft = Math.Min(Math.Max(clampLeft, carLane - WallCentreMarginMetres), trackWidth);
                 if (rightHeld) clampRight = Math.Max(Math.Min(clampRight, carLane + WallCentreMarginMetres), -trackWidth);
             }
@@ -1703,7 +1601,7 @@ namespace ARS
             return ARS.Clamp(lane, clampLeft, clampRight);
         }
 
-        float ApplyRivalWalls(float requestedLane, float trackWidth)
+        float ApplyRivalWalls(float requestedLane, float trackWidth, float ownLane)
         {
 
             /* First call: walls start at the road edges */
@@ -1742,7 +1640,7 @@ namespace ARS
                 bool requestedLaneInsideRival = requestedLane > leftBlocker && requestedLane < rightBlocker;
                 /* An overlapping or tailgating rival always pins the wall on the side the car is on */
                 bool wantLeft = along <= 0f || requestedLaneInsideRival
-                    ? Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset
+                    ? ownLane <= r.NodeOffset
                     : requestedLane <= leftBlocker;
 
                 /* Seconds until our nose reaches his bumper; infinity = too far in time or not closing */
@@ -1798,7 +1696,7 @@ namespace ARS
                 float rivalWidth = r.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + Buffer;
                 float leftBlocker = r.NodeOffset - rivalWidth;
                 float rightBlocker = r.NodeOffset + rivalWidth;
-                bool carIsLeftOfRival = Brain.CurrentPerception.CurrentLaneOffsetMetres <= r.NodeOffset;
+                bool carIsLeftOfRival = ownLane <= r.NodeOffset;
                 float slotFlank = carIsLeftOfRival ? rightBlocker : leftBlocker;
                 isHoldingLeft = true;
                 isHoldingRight = true;
@@ -1844,7 +1742,7 @@ namespace ARS
             _activeRivalWallCount = (_rivalLeftWall > roadLeftEdge ? 1 : 0) + (_rivalRightWall < roadRightEdge ? 1 : 0);
 
             /* Clamp the lane request between the walls */
-            return ClampLaneToWalls(requestedLane, trackWidth, isHoldingLeft, isHoldingRight);
+            return ClampLaneToWalls(requestedLane, trackWidth, isHoldingLeft, isHoldingRight, ownLane);
         }
 
         void StepWallToward(SmoothFloat wall, float target, bool closing)
@@ -2078,7 +1976,6 @@ namespace ARS
             ActiveManeuver.Target = null;
             _divebombApexNode = -1;
             _defendApexNode = -1;
-            _defendLaneOffset = 0f;
             NextApexNode = -1;
             NextApexRadius = 999f;
             NextApexSpeed = 999f;
@@ -3809,7 +3706,6 @@ namespace ARS
 
             Racer defender = defenderTarget.RivalRacer;
             float hisLane = ARS.SignedLaneOffset(defender.Car.Position, defender.CurrentTrackPoint.Position, defender.CurrentTrackPoint.Direction);
-            float combinedWidth = Math.Abs(VehicleData.ModelDimensions.X) + Math.Abs(defender.VehicleData.ModelDimensions.X);
             float clearance = (Math.Abs(VehicleData.SlidingWidthMetres) + Math.Abs(defender.VehicleData.SlidingWidthMetres)) * 0.5f;
             float reachable = Math.Abs(CurrentTrackPoint.TrackHalfWidth) - Math.Abs(VehicleData.SlidingWidthMetres) * 0.5f;
             float inward = -defendTurn;
@@ -3820,8 +3716,6 @@ namespace ARS
             ActiveManeuver.Target = defender;
             ActiveManeuver.EnabledAtMs = Game.GameTime;
             _defendApexNode = apexNode;
-
-            _defendLaneOffset = ARS.Clamp(hisLane + inward * combinedWidth, -reachable, reachable);
             return true;
         }
 
@@ -5796,11 +5690,6 @@ namespace ARS
             }
 
             if (RecoveryExitHolds()) FinishStuckRecovery();
-        }
-
-        float NearestEdgeLane(float steerRefOffset, float laneLimit)
-        {
-            return steerRefOffset >= 0f ? laneLimit : -laneLimit;
         }
 
         float KickBearingCloseSeconds()

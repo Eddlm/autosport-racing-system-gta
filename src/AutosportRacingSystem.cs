@@ -236,7 +236,6 @@ namespace ARS
         public static int TcsSlipLimitPct = 100;
         public static int TcsTaperSpanPct = 200;
 
-        public const float LaneDynamicRadius = 400f;
         public const float LanePrepSeconds = 4f;
         // A corner adopted inside this much of its apex keeps no outside preparation: its run-in is
         // already behind or under the car, so the line there is the lean alone, never an out-and-back.
