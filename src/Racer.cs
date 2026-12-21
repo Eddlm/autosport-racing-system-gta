@@ -1745,13 +1745,17 @@ namespace ARS
             return 1f + slow;
         }
 
-        /* The slip target blends toward its full-throttle knob as the pedal comes on */
+        /* Tuning experiment, build 2551: peak slip target is driven by how much traction peak
+           (TRLateralAtSpeed) has narrowed with speed — half slip at the wide, low-speed end
+           and full slip once narrowing has finished — instead of the two fixed slip-target settings. */
         float PeakSlipTargetAtThrottle()
         {
-            float ramp = ARS.Clamp((AppliedThrottle - 0.10f) / 0.80f, 0f, 1f);
-            float standard = Math.Max(0.05f, ARS.PeakSlipTarget);
-            float fullThrottle = Math.Max(0.05f, ARS.PeakSlipTargetFullThrottle);
-            return standard + (fullThrottle - standard) * ramp;
+            float widePeak = LateralPeakAtSpeed(0f);
+            float narrowPeak = LateralPeakAtSpeed(50f);
+            float speedShape = (widePeak > narrowPeak + 0.01f)
+                ? (widePeak - TRLateralAtSpeed) / (widePeak - narrowPeak)
+                : 1f;
+            return ARS.Clamp(0.5f + 0.5f * speedShape, 0.5f, 1f);
         }
 
         float AllowedSlipShare(float fwdSpeed)
