@@ -1179,34 +1179,27 @@ namespace ARS
             float slideDeg = VehicleData.SlideAngle;
             if (float.IsNaN(slideDeg) || float.IsInfinity(slideDeg)) slideDeg = 0f;
 
-            float slideShare = TRLateralAtSpeed > 0.01f ? Math.Abs(slideDeg) / TRLateralAtSpeed : 0f;
-            _slideShare = slideShare;
-            /* Slide share relative to peak grip: 1 = at the peak, 4 = fully slid. */
-            /* First band, 1.0..2.0: contributes 0.0..0.5 of countersteer. */
-            float distancePastStart = Math.Max(0f, slideShare - CountersteerBlendStart);
-            float firstBandWidth = CountersteerBlendMid - CountersteerBlendStart;
-            float firstBandProgress = Math.Min(distancePastStart, firstBandWidth) / firstBandWidth;
-            float firstBandCountersteer = 0.5f * firstBandProgress;
 
-            /* Second band, 2.0..4.0: contributes the remaining 0.0..0.5. */
-            float distancePastMid = Math.Max(0f, slideShare - CountersteerBlendMid);
-            float secondBandWidth = CountersteerBlendFull - CountersteerBlendMid;
-            float secondBandProgress = Math.Min(distancePastMid, secondBandWidth) / secondBandWidth;
-            float secondBandCountersteer = 0.5f * secondBandProgress;
+            float slideAbs = Math.Abs(slideDeg);
+            float slideRelativetoTrlat = TRLateralAtSpeed > 0.001f ? slideAbs / TRLateralAtSpeed : 0f;
 
-            float countersteerAmount = firstBandCountersteer + secondBandCountersteer;
 
-            bool rotationReversed = VehicleData.YawRotationPerSecondDegrees * Math.Sign(slideDeg) < 0f;
-            if (rotationReversed && countersteerAmount > 0f) countersteerAmount *= CountersteerRecoilShare;
+            //From half to full, none to half slide.
+            float intendedCountersteer = ARS.Remap(slideRelativetoTrlat, 1f, 2.5f, 0, Math.Abs(slideDeg)/2, true);
+            if (slideRelativetoTrlat > 2.5f) intendedCountersteer = ARS.Remap(slideRelativetoTrlat, 2.5f, 5f, Math.Abs(slideDeg)/2, Math.Abs(slideDeg), true);
 
-            _countersteerDemand01 = countersteerAmount;
-            if (countersteerAmount > 0f && !KickWantsSlide())
-                Control.SteerDegrees -= Math.Sign(slideDeg) * countersteerAmount * Math.Abs(slideDeg);
+            //The value lerp or blend from current steer to the countersteer
+            float counterAuthority = ARS.Remap(slideRelativetoTrlat, 0.5f, 1, 0, 1, true);
 
-            if (Math.Abs(_steerAimBearingDegrees) < SmallAimBearingDegrees && _countersteerDemand01 <= 0f) Control.SteerDegrees = 0f;
-
-            if (float.IsNaN(Control.SteerDegrees) || float.IsInfinity(Control.SteerDegrees))
-                Control.SteerDegrees = 0f;
+            /* Lerp from the usual steering to the countersteer as authority falls. */
+            float countersteerCommandDeg = -Math.Sign(slideDeg) * intendedCountersteer;
+            float currentSteerDeg = Control.SteerDegrees;
+            bool alreadyCounteringNaturally =
+                Math.Sign(currentSteerDeg) == Math.Sign(countersteerCommandDeg) &&
+                Math.Abs(currentSteerDeg) >= Math.Abs(countersteerCommandDeg);
+            if (!alreadyCounteringNaturally)
+                Control.SteerDegrees = ARS.Lerp(currentSteerDeg, countersteerCommandDeg, counterAuthority);
+            _countersteerDemand01 = counterAuthority;
 
             bool TryGetSteerContext(out TrackPoint localSteerRef, out float localRoadWide)
             {
@@ -1746,32 +1739,29 @@ namespace ARS
             if (fwdSpeed <= 0f) return new SlipState();
             return ARS.SlipFromMemory ? MeasureSlipFromMemory(fwdSpeed) : MeasureSlipFromTheory(fwdSpeed);
         }
-
-        float SlowCornerSlipShare(float fwdSpeed)
-        {
-
-            if (!SlowCornerSlipAllowance) return 1f;
-            float mph = ARS.MpsToMph(fwdSpeed);
-            float slow = ARS.Clamp((SlowCornerSlipFullMph - mph) / (SlowCornerSlipFullMph - SlowCornerSlipDoubleMph), 0f, 1f);
-            return 1f + slow;
-        }
-
         float PeakSlipTargetAtThrottle()
         {
+            float fwdSpeed = ARS.GetForwardSpeed(Car);
+            //More steer-in on low grip surfaces (assume offroad)
+            float groundMultExtra = ARS.Clamp(1 - GroundGripMultiplier, 0, 1) * 1.5f;
 
-            float targetPeakSlip = 0.55f;
-            
-            float throttlePullDown = ARS.Remap(ThrottleSmooth, 1f, 0f, -0.05f, 0.05f);
+            //At low speed high target, down to 0.75. as trlat narrows too much, rise target again
+            float targetPeakSlip =1f;
+            if (fwdSpeed < 25) targetPeakSlip = ARS.Remap(fwdSpeed, 25, 0f, 0.6f, 1f, true);
+            else targetPeakSlip=ARS.Remap(LateralPeakAtSpeed(fwdSpeed), LateralPeakAtSpeed(25),LateralPeakAtSpeed(50), 0.6f, 1f,true);
 
-            if(RacePosition==1) UI.ShowSubtitle((targetPeakSlip + throttlePullDown).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture),500);
-            return targetPeakSlip + throttlePullDown;
+            float throttlePullDown = ARS.Remap(ThrottleSmooth, 1f, 0f, -0.1f, 0.0f);
+
+            float total = ARS.Clamp(targetPeakSlip + throttlePullDown + (float)Math.Min(groundMultExtra, 0.5),0,1);
+            if (RacePosition == 1) UI.ShowSubtitle((total).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), 500);
+            return total;
         }
 
         float AllowedSlipShare(float fwdSpeed)
         {
             float peakDeg = LateralPeakAtSpeed(fwdSpeed);
             float toleranceShare = peakDeg > 0.01f ? ARS.PeakSlipToleranceDeg / peakDeg : 0f;
-            return PeakSlipTargetAtThrottle() * SlowCornerSlipShare(fwdSpeed) + toleranceShare;
+            return PeakSlipTargetAtThrottle() + toleranceShare;
         }
 
         SlipState MeasureSlipFromMemory(float fwdSpeed)

@@ -697,6 +697,13 @@ namespace ARS
             return min + t * (max - min);
         }
 
+        public static float Lerp(float from, float to, float amount)
+        {
+            if (amount < 0f) amount = 0f;
+            if (amount > 1f) amount = 1f;
+            return from + (to - from) * amount;
+        }
+
         public static float Clamp(float val, float min, float max)
         {
             if (val.CompareTo(min) < 0) return min;
