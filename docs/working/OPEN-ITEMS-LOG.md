@@ -4,6 +4,10 @@
 
 **Read this when**: starting a session, and you need to know what the last run left open before picking work.
 
+## 2026-12-21 — pending / immediate mention next session (Team Main stream)
+
+- `lane-lateral-speed-cap` — decided, not built: the current lane lateral speed is unbounded and results in large swerves on wide roads. Cap it at X metres left/right of the current car lane. Raised by Edd on 2026-12-21; precursor commit `232e79b` (build 2532, squeeze slot, compile-verified, drive owed).
+
 ## 2026-10-24 — run 1 · commits `648d9b1` (00:02) … `66e4f41` (16:01), 90 in the day
 
 **Decided and applied today**
