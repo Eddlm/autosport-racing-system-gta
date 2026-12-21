@@ -56,17 +56,27 @@ namespace ARS
             DrawPanelBars(racer, barWidth, speed);
             DrawPanelLabels(racer, barWidth);
             DrawScreenRect(SteerSquareLeft, SteerSquareTop, SteerSquareRight, SteerSquareBottom, Color.Black);
-            if (racer != null) DrawSteerBar(racer.Control.SteerInput);
+            if (racer != null)
+            {
+                float steeringLock = Math.Max(racer.VehicleData.SteeringLock, 0.01f);
+                float allowedFraction = Math.Min(Math.Max(Math.Abs(racer.SteerGrantedCeiling) / steeringLock, 0f), 1f);
+                DrawSteerBar(racer.Control.SteerInput, allowedFraction);
+            }
         }
 
-        static void DrawSteerBar(float steerInput)
+        static void DrawSteerBar(float steerInput, float allowedFraction = 1f)
         {
-            /* Centre-out bar - positive input fills left, negative fills right */
-            float level = Math.Min(Math.Max(steerInput, -1f), 1f);
+            /* Centre-out bar - positive input fills left, negative fills right. */
+            // Allowed-envelope band first, behind the applied steer.
+            allowedFraction = Math.Min(Math.Max(allowedFraction, 0f), 1f);
             float centre = (SteerSquareLeft + SteerSquareRight) * 0.5f;
             float halfWidth = (SteerSquareRight - SteerSquareLeft) * 0.5f;
             float top = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.0f;
             float bottom = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 1.0f;
+            float allowedHalf = halfWidth * allowedFraction;
+            DrawScreenRect(centre - allowedHalf, top, centre + allowedHalf, bottom, Color.FromArgb(110, 0, 0, 255));
+            /* Centre-out bar - positive input fills left, negative fills right */
+            float level = Math.Min(Math.Max(steerInput, -1f), 1f);
             float edge = centre - level * halfWidth;
             DrawScreenRect(Math.Min(centre, edge), top, Math.Max(centre, edge), bottom, Color.White);
             DrawScreenRect(centre - 0.0008f, top, centre + 0.0008f, bottom, Color.FromArgb(60, 60, 60));

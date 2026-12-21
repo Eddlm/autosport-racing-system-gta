@@ -266,6 +266,7 @@ namespace ARS
         public float StabSmooth { get { return _stabSmooth.Value; } }
         public float ThrottleSmooth { get { return _thrSmooth.Value; } }
         public float ThrottleDelta { get { return _thrDelta; } }
+        public float SteerGrantedCeiling { get { return _steerGrantedCeiling; } }
         public SpeedTerm ThrottleTerm { get { return _thrTerm; } }
 
         public int SpeedSourceNode { get { return Brain.CurrentIntention.TermNode; } }
