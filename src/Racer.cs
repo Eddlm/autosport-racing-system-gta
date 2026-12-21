@@ -2338,7 +2338,7 @@ namespace ARS
             float slideAbs = Math.Abs(VehicleData.SlideAngle);
             bool hasSlideLoad = TRLateralAtSpeed > 0.01f && slideAbs > ThrottleConfidenceMinSlideDegrees;
             bool projectionPastEdge = _projectionOutsideMeters > 0f;
-            bool cornering = CurrentTrackPoint.PreciseCurveRadius <= 500f && Math.Abs(Control.SteerDegrees) >= 2f;
+            bool cornering = CurrentTrackPoint.PreciseCurveRadius <= 500f;
             bool outsideProjection = cornering && projectionPastEdge
                 && Math.Sign(_projectionCenterOffset) == Math.Sign(Control.SteerDegrees);
             bool gateOffConfidence = (projectionPastEdge && !cornering) || outsideProjection;
