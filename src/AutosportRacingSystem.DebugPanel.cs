@@ -58,9 +58,8 @@ namespace ARS
             DrawScreenRect(SteerSquareLeft, SteerSquareTop, SteerSquareRight, SteerSquareBottom, Color.Black);
             if (racer != null)
             {
-                float steeringLock = Math.Max(racer.VehicleData.SteeringLock, 0.01f);
-                float allowedFraction = Math.Min(Math.Max(Math.Abs(racer.SteerGrantedCeiling) / steeringLock, 0f), 1f);
-                DrawSteerBar(racer.Control.SteerInput, allowedFraction);
+                float targetFraction = Math.Min(Math.Max(racer.PeakSlipTargetCurrent, 0f), 1f);
+                DrawSteerBar(racer.Control.SteerInput, targetFraction);
             }
         }
 
@@ -74,7 +73,7 @@ namespace ARS
             float top = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 0.0f;
             float bottom = SteerSquareTop + (SteerSquareBottom - SteerSquareTop) * 1.0f;
             float allowedHalf = halfWidth * allowedFraction;
-            DrawScreenRect(centre - allowedHalf, top, centre + allowedHalf, bottom, Color.FromArgb(110, 0, 0, 255));
+            DrawScreenRect(centre - allowedHalf, top, centre + allowedHalf, bottom, Color.FromArgb(120, 0, 0, 255));
             /* Centre-out bar - positive input fills left, negative fills right */
             float level = Math.Min(Math.Max(steerInput, -1f), 1f);
             float edge = centre - level * halfWidth;
