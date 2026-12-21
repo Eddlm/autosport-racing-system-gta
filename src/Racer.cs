@@ -1646,13 +1646,13 @@ namespace ARS
                 isHoldingRight = true;
                 if (carIsLeftOfRival)
                 {
-                    targetLeftWall = Math.Max(targetLeftWall, slotFlank);
-                    targetRightWall = Math.Min(targetRightWall, slotFlank + VehicleData.SlidingWidthMetres + Buffer);
+                    targetLeftWall = Math.Max(targetLeftWall, slotFlank + VehicleData.SlidingWidthMetres);
+                    targetRightWall = Math.Min(targetRightWall, slotFlank + VehicleData.SlidingWidthMetres * 2 + Buffer);
                 }
                 else
                 {
-                    targetLeftWall = Math.Max(targetLeftWall, slotFlank - VehicleData.SlidingWidthMetres - Buffer);
-                    targetRightWall = Math.Min(targetRightWall, slotFlank);
+                    targetLeftWall = Math.Max(targetLeftWall, slotFlank - VehicleData.SlidingWidthMetres * 2 - Buffer);
+                    targetRightWall = Math.Min(targetRightWall, slotFlank - VehicleData.SlidingWidthMetres);
                 }
                 LogRivalWall(r, leftBlocker, rightBlocker, trackWidth, "no room — slot on the rival's far (" + (carIsLeftOfRival ? "right" : "left") + ") flank");
             }
