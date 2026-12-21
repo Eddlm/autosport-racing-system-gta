@@ -268,6 +268,7 @@ namespace ARS
         public float ThrottleDelta { get { return _thrDelta; } }
         public float PeakSlipTargetCurrent { get { return PeakSlipTargetAtThrottle(); } }
         public float SteerGrantedCeiling { get { return _steerGrantedCeiling; } }
+        public bool SteerSlipCapped { get { return _steerSlipCapped; } }
         public SpeedTerm ThrottleTerm { get { return _thrTerm; } }
 
         public int SpeedSourceNode { get { return Brain.CurrentIntention.TermNode; } }
@@ -366,6 +367,7 @@ namespace ARS
         const float FrontSlipTheoryMinSpeedMps = 3f;
         const float FrontSlipTheoryMinCommandDeg = 0.05f;
         float _steerGrantedCeiling = 0f;
+        bool _steerSlipCapped;
 
         float _projectionOutsideMeters = 0f;
         float _projectionCenterOffset = 0f;
@@ -1883,6 +1885,7 @@ namespace ARS
             Control.SteerDegrees = ARS.Clamp(requestedSteer, -steerLimitRight, steerLimitLeft);
             _steerPreLimitDegrees = requestedSteer;
             _steerGrantedCeiling = requestedSteer >= 0f ? steerLimitLeft : steerLimitRight;
+            _steerSlipCapped = _slip.Readable && _slip.FrontPct > 100f;
         }
 
         bool IsFullCountersteer()

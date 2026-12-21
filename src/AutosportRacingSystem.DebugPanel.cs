@@ -59,11 +59,11 @@ namespace ARS
             if (racer != null)
             {
                 float targetFraction = Math.Min(Math.Max(racer.PeakSlipTargetCurrent, 0f), 1f);
-                DrawSteerBar(racer.Control.SteerInput, targetFraction);
+                DrawSteerBar(racer.Control.SteerInput, targetFraction, racer.SteerSlipCapped);
             }
         }
 
-        static void DrawSteerBar(float steerInput, float allowedFraction = 1f)
+        static void DrawSteerBar(float steerInput, float allowedFraction = 1f, bool slipCapped = false)
         {
             /* Centre-out bar - positive input fills left, negative fills right. */
             // Allowed-envelope band first, behind the applied steer.
@@ -77,7 +77,8 @@ namespace ARS
             /* Centre-out bar - positive input fills left, negative fills right */
             float level = Math.Min(Math.Max(steerInput, -1f), 1f);
             float edge = centre - level * halfWidth;
-            DrawScreenRect(Math.Min(centre, edge), top, Math.Max(centre, edge), bottom, Color.White);
+            Color inputColour = slipCapped ? Color.Red : Color.White;
+            DrawScreenRect(Math.Min(centre, edge), top, Math.Max(centre, edge), bottom, inputColour);
             DrawScreenRect(centre - 0.0008f, top, centre + 0.0008f, bottom, Color.FromArgb(60, 60, 60));
         }
 
