@@ -2337,7 +2337,12 @@ namespace ARS
             bool projectionMeasured = ARS.MpsToMph(Car.Velocity.Length()) >= ProjectionMinSpeedMph;
             float slideAbs = Math.Abs(VehicleData.SlideAngle);
             bool hasSlideLoad = TRLateralAtSpeed > 0.01f && slideAbs > ThrottleConfidenceMinSlideDegrees;
-            bool projectionInside = _projectionOutsideMeters <= 0f;
+            bool projectionPastEdge = _projectionOutsideMeters > 0f;
+            bool cornering = CurrentTrackPoint.PreciseCurveRadius <= 500f && Math.Abs(Control.SteerDegrees) >= 2f;
+            bool outsideProjection = cornering && projectionPastEdge
+                && Math.Sign(_projectionCenterOffset) == Math.Sign(Control.SteerDegrees);
+            bool gateOffConfidence = (projectionPastEdge && !cornering) || outsideProjection;
+            bool projectionInside = !gateOffConfidence;
             bool confidenceOpen = projectionMeasured && hasSlideLoad && projectionInside;
 
             /* The field rises only while that whole question is true, and unwinds on every other tick. */
