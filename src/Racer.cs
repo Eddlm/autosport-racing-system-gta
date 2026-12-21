@@ -2049,9 +2049,8 @@ namespace ARS
             bool countersteering = IsFullCountersteer();
 
             SplitCombinedInput(combinedInput, ref newThrottle, ref newBrake);
-            /* A bounded slide at part throttle earns more pedal; every cap still runs after this. */
+            /* The CONF field still tracks earned confidence every tick, for the bar only; it no longer feeds the throttle. */
             AccumulateThrottleConfidence(newThrottle);
-            newThrottle = Math.Min(ThrottleConfidenceCeiling, newThrottle + _throttleConfidence);
             if (countersteering)
             {
                 newThrottle = Math.Min(newThrottle, CountersteerPedalCap);
