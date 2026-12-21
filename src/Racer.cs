@@ -221,7 +221,6 @@ namespace ARS
         int _laneTraceAt;
         int _throttleLogAt;
 
-        float _thrDemand;
         float _brkWanted;
         float _brkFinal;
         // Whether the car is fed the smoothed pedals. On, this is Edd's "do smoothed pedals help exploit
@@ -264,7 +263,7 @@ namespace ARS
         float _routeOffsetSeedMph;
         float _cornerOffsetSeedMph;
 
-        public float ThrottleDemand { get { return _thrDemand; } }
+        public float ThrottleDemand { get { return Control.ThrottleDemand; } }
         public float ThrottleConfidence { get { return _throttleConfidence; } }
         public bool ThrottleConfidenceApplying { get { return _throttleConfidenceApplied; } }
         public float ThrottleRaw { get { return _thrRaw; } }
@@ -1114,10 +1113,10 @@ namespace ARS
                 {
                     _throttleLogAt = Game.GameTime + 1000;
                     ARS.Log(ARS.LogImportance.Info, "thr " + Name + ": "
-                        + _thrRaw.ToString("0.00") + " raw, " + _thrDemand.ToString("0.00") + " demand, "
+                        + _thrRaw.ToString("0.00") + " raw, " + Control.ThrottleDemand.ToString("0.00") + " demand, "
                         + " | brk " + _brkFinal.ToString("0.00") + " wanted " + _brkWanted.ToString("0.00")
                         + " (" + Control.BrakeReason + " cap " + Control.MaxBrake.ToString("0.00") + ")"
-                        + " | reason " + ARS.ThrottleCause(Control.ThrottleReason, _thrDelta, _thrDemand,
+                        + " | reason " + ARS.ThrottleCause(Control.ThrottleReason, _thrDelta, Control.ThrottleDemand,
                             ThrottleSlewLimited, _thrTerm)
                         + " | src " + ARS.SpeedSourceName(this)
                         + " | d " + _thrDelta.ToString("+0.00;-0.00") + " tgt " + _thrTarget.ToString("0.0")
@@ -2053,9 +2052,7 @@ namespace ARS
 
             SplitCombinedInput(combinedInput, ref newThrottle, ref newBrake);
             /* ThrottleBase: first throttle-only demand after speed-error conversion and projection cut,
-               before confidence, countersteer and reason-cap composition. Transient/local only, so it does
-               not become a fourth published pedal variable. */
-            float _thrBase = newThrottle;
+               before confidence, countersteer and reason-cap composition. Not persisted. */
             AccumulateThrottleConfidence(newThrottle, newBrake);
             if (newThrottle > 0f && Control.Brake < 0.1f && _throttleConfidence > newThrottle)
             {
@@ -2069,9 +2066,7 @@ namespace ARS
             }
 
             newThrottle = ComposeThrottleCap(newThrottle, countersteering);
-            _thrDemand = newThrottle;
-
-            newBrake = ComposeBrakeCap(newBrake, countersteering);
+                        newBrake = ComposeBrakeCap(newBrake, countersteering);
             _brkWanted = newBrake;
 
             _thrSlew = Math.Abs(newThrottle - Control.Throttle) > inputChange * 0.99f;
