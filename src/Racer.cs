@@ -2056,7 +2056,6 @@ namespace ARS
                before confidence, countersteer and reason-cap composition. Transient/local only, so it does
                not become a fourth published pedal variable. */
             float _thrBase = newThrottle;
-            // The ...
             AccumulateThrottleConfidence(newThrottle, newBrake);
             if (newThrottle > 0f && Control.Brake < 0.1f && _throttleConfidence > newThrottle)
             {
@@ -2070,7 +2069,7 @@ namespace ARS
             }
 
             newThrottle = ComposeThrottleCap(newThrottle, countersteering);
-_thrDemand = newThrottle;
+            _thrDemand = newThrottle;
 
             newBrake = ComposeBrakeCap(newBrake, countersteering);
             _brkWanted = newBrake;
