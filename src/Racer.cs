@@ -1092,15 +1092,15 @@ namespace ARS
             _laneRequest = laneRequest;
             _laneRequestReason = laneReason;
 
-        // Carried lane is made raw: no smoothing layer between the walled/tracked lane and the aim.
-        // The wall smooth remains the only lagged boundary element; the aim follows it directly.
-        _steerAimLane = laneRequest;
-        if (laneReason == LaneReason.DebugLock)
-        {
-            _carriedLaneSmooth.Value = _carriedLaneSmooth.Target = laneRequest;
-        }
+            // Carried lane is made raw: no smoothing layer between the walled/tracked lane and the aim.
+            // The wall smooth remains the only lagged boundary element; the aim follows it directly.
+            _steerAimLane = laneRequest;
+            if (laneReason == LaneReason.DebugLock)
+            {
+                _carriedLaneSmooth.Value = _carriedLaneSmooth.Target = laneRequest;
+            }
 
-        if (Game.GameTime > _laneTraceAt)
+            if (Game.GameTime > _laneTraceAt)
             {
                 _laneTraceAt = Game.GameTime + 1000;
                 string mode = following ? "ABS" : (laneReason == LaneReason.CurveLean ? "DYN" : "OWN");
@@ -1181,13 +1181,20 @@ namespace ARS
 
             float slideShare = TRLateralAtSpeed > 0.01f ? Math.Abs(slideDeg) / TRLateralAtSpeed : 0f;
             _slideShare = slideShare;
-            float countersteerAmount = 0f;
-            if (slideShare > CountersteerBlendStart)
-                countersteerAmount = 0.5f * Math.Min(slideShare - CountersteerBlendStart,
-                    CountersteerBlendMid - CountersteerBlendStart) / (CountersteerBlendMid - CountersteerBlendStart);
-            if (slideShare > CountersteerBlendMid)
-                countersteerAmount += 0.5f * Math.Min(slideShare - CountersteerBlendMid,
-                    CountersteerBlendFull - CountersteerBlendMid) / (CountersteerBlendFull - CountersteerBlendMid);
+            /* Slide share relative to peak grip: 1 = at the peak, 4 = fully slid. */
+            /* First band, 1.0..2.0: contributes 0.0..0.5 of countersteer. */
+            float distancePastStart = Math.Max(0f, slideShare - CountersteerBlendStart);
+            float firstBandWidth = CountersteerBlendMid - CountersteerBlendStart;
+            float firstBandProgress = Math.Min(distancePastStart, firstBandWidth) / firstBandWidth;
+            float firstBandCountersteer = 0.5f * firstBandProgress;
+
+            /* Second band, 2.0..4.0: contributes the remaining 0.0..0.5. */
+            float distancePastMid = Math.Max(0f, slideShare - CountersteerBlendMid);
+            float secondBandWidth = CountersteerBlendFull - CountersteerBlendMid;
+            float secondBandProgress = Math.Min(distancePastMid, secondBandWidth) / secondBandWidth;
+            float secondBandCountersteer = 0.5f * secondBandProgress;
+
+            float countersteerAmount = firstBandCountersteer + secondBandCountersteer;
 
             bool rotationReversed = VehicleData.YawRotationPerSecondDegrees * Math.Sign(slideDeg) < 0f;
             if (rotationReversed && countersteerAmount > 0f) countersteerAmount *= CountersteerRecoilShare;
@@ -1749,17 +1756,15 @@ namespace ARS
             return 1f + slow;
         }
 
-        /* Tuning experiment, build 2551: peak slip target is driven by how much traction peak
-           (TRLateralAtSpeed) has narrowed with speed — half slip at the wide, low-speed end
-           and full slip once narrowing has finished — instead of the two fixed slip-target settings. */
         float PeakSlipTargetAtThrottle()
         {
-            float widePeak = LateralPeakAtSpeed(0f);
-            float narrowPeak = LateralPeakAtSpeed(50f);
-            float speedShape = (widePeak > narrowPeak + 0.01f)
-                ? (widePeak - TRLateralAtSpeed) / (widePeak - narrowPeak)
-                : 1f;
-            return ARS.Clamp(0.5f + 0.5f * speedShape, 0.5f, 1f);
+
+            float targetPeakSlip = 0.55f;
+            
+            float throttlePullDown = ARS.Remap(ThrottleSmooth, 1f, 0f, -0.05f, 0.05f);
+
+            if(RacePosition==1) UI.ShowSubtitle((targetPeakSlip + throttlePullDown).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture),500);
+            return targetPeakSlip + throttlePullDown;
         }
 
         float AllowedSlipShare(float fwdSpeed)
@@ -2033,7 +2038,7 @@ namespace ARS
 
             /* Throttle floor is valid to apply */
             if (newThrottle > 0f && Control.Brake < 0.1f)
-            {                                
+            {
                 newThrottle = Math.Max(newThrottle, _throttleConfidence);
                 _throttleConfidenceApplied = true;
             }
