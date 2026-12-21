@@ -266,6 +266,7 @@ namespace ARS
 
         public float ThrottleWanted { get { return _thrWanted; } }
         public float ThrottleConfidence { get { return _throttleConfidence; } }
+        public bool ThrottleConfidenceApplying { get { return _throttleConfidenceApplied; } }
         public float ThrottleFinal { get { return _thrFinal; } }
         public float BrakeFinal { get { return _brkFinal; } }
         public float BrakeSmooth { get { return _brkSmooth.Value; } }
@@ -334,7 +335,7 @@ namespace ARS
         const float ThrottleConfidenceRisePerSecond = 1f;
         const float ThrottleConfidenceFallPerSecond = 2f;
         const float ThrottleConfidenceCeiling = 1f;
-        const float ThrottleConfidenceMinSlideDegrees = 0.5f;
+        const float ThrottleConfidenceMinSlideDegrees = 0.1f;
         const float ThrottleConfidenceMaxSlideShare = 2f;
         public const float FullThrottleSpeedErrorMps = 1f;
         public const float FullBrakeSpeedErrorMps = 4.5f;
@@ -520,6 +521,7 @@ namespace ARS
         float _cornerCoastRiseMps;
         float _routeCoastRiseMps;
         float _throttleConfidence;
+        bool _throttleConfidenceApplied;
         int _cornerModeApexPassedAt = -1;
         readonly HashSet<int> _cornerSpeedLocked = new HashSet<int>();
         public float BrakeFactorForApex(int apexNode) => TryGetCornerContext(apexNode, out CornerContext context) ? context.BrakeFactor : CornerContext.BrakeFactorSeed;
@@ -2031,6 +2033,7 @@ namespace ARS
             float inputChange = PedalSlewMaxPerTick;
             float newThrottle = 0f;
             float newBrake = 0f;
+            _throttleConfidenceApplied = false;
 
             ClampIntendedSpeedToCeiling();
             ApplyProjectionSpeedCut();
@@ -2049,8 +2052,13 @@ namespace ARS
             bool countersteering = IsFullCountersteer();
 
             SplitCombinedInput(combinedInput, ref newThrottle, ref newBrake);
-            /* The CONF field still tracks earned confidence every tick, for the bar only; it no longer feeds the throttle. */
-            AccumulateThrottleConfidence(newThrottle);
+            /* The CONF field is a throttle floor only when throttle already carries and raw brake has mostly decayed. */
+            AccumulateThrottleConfidence(newThrottle, newBrake);
+            if (newThrottle > 0f && Control.Brake < 0.1f && _throttleConfidence > newThrottle)
+            {
+                newThrottle = _throttleConfidence;
+                _throttleConfidenceApplied = true;
+            }
             if (countersteering)
             {
                 newThrottle = Math.Min(newThrottle, CountersteerPedalCap);
@@ -2361,14 +2369,13 @@ namespace ARS
             _routeCoastRiseMps = ARS.Clamp(_routeCoastRiseMps + step, 0f, CoastRiseMaxPerPassMps);
         }
 
-        void AccumulateThrottleConfidence(float throttleAsk)
+        void AccumulateThrottleConfidence(float throttleAsk, float brakeAsk)
         {
             bool projectionMeasured = ARS.MpsToMph(Car.Velocity.Length()) >= ProjectionMinSpeedMph;
             float slideAbs = Math.Abs(VehicleData.SlideAngle);
-            bool slidingInBand = TRLateralAtSpeed > 0.01f && slideAbs > ThrottleConfidenceMinSlideDegrees && slideAbs < TRLateralAtSpeed * ThrottleConfidenceMaxSlideShare;
-            bool askingPartThrottle = throttleAsk > 0f && throttleAsk < 1f;
+            bool hasSlideLoad = TRLateralAtSpeed > 0.01f && slideAbs > ThrottleConfidenceMinSlideDegrees;
             bool projectionInside = _projectionOutsideMeters <= 0f;
-            bool confidenceOpen = projectionMeasured && slidingInBand && askingPartThrottle && projectionInside;
+            bool confidenceOpen = projectionMeasured && hasSlideLoad && projectionInside;
 
             /* The field rises only while that whole question is true, and unwinds on every other tick. */
             float step = (confidenceOpen ? ThrottleConfidenceRisePerSecond : -ThrottleConfidenceFallPerSecond) * TickScale;

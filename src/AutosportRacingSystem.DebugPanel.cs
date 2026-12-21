@@ -76,7 +76,7 @@ namespace ARS
         {
             if (racer == null) return;
             DrawBar(racer.ThrottleSmooth, racer.NitrousWouldAllow ? NitrousThrottleColour : ThrottleAppliedColour, barWidth, 0);
-            DrawBar(racer.ThrottleConfidence, ThrottleAppliedColour, barWidth, 1);
+            DrawBar(racer.ThrottleConfidence, racer.ThrottleConfidenceApplying ? ThrottleAppliedColour : Color.Gray, barWidth, 1);
             DrawHangingBar(racer.TcsSmooth, ThrottleBoundColour, barWidth, 0);
             DrawBar(racer.StabSmooth, ThrottleBoundColour, barWidth, 2);
             SpeedTerm followed = racer.ThrottleTerm;
