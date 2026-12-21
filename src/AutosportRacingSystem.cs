@@ -4300,7 +4300,7 @@ namespace ARS
 
         void DrawThrottleReason(Racer racer)
         {
-            if (racer == null || racer.ThrottleFinal >= 0.98f) return;
+            if (racer == null || racer.ThrottleRaw >= 0.98f) return;
             if (Game.GameTime >= _thrHudAt)
             {
                 _thrHudAt = Game.GameTime + 100;

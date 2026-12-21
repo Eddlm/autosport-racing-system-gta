@@ -221,7 +221,7 @@ namespace ARS
         int _laneTraceAt;
         int _throttleLogAt;
 
-        float _thrWanted;
+        float _thrDemand;
         float _brkWanted;
         float _brkFinal;
         // Whether the car is fed the smoothed pedals. On, this is Edd's "do smoothed pedals help exploit
@@ -245,7 +245,7 @@ namespace ARS
         readonly SmoothFloat _brkSmooth = new SmoothFloat(0f, BrakeSmoothRate, PedalSmoothCapPerSecond);
         readonly SmoothFloat _tcsSmooth = new SmoothFloat(1f, TcsSmoothRate);
         readonly SmoothFloat _stabSmooth = new SmoothFloat(1f, StabSmoothRate);
-        float _thrFinal;
+        float _thrRaw;
         readonly SmoothFloat _thrSmooth = new SmoothFloat(0f, ThrottleSmoothRate, PedalSmoothCapPerSecond);
         readonly SmoothFloat _routeSmooth = new SmoothFloat(0f, RouteSmoothRate);
         readonly SmoothFloat _steerInputSmooth = new SmoothFloat(0f, SteerInputSmoothRate);
@@ -264,10 +264,10 @@ namespace ARS
         float _routeOffsetSeedMph;
         float _cornerOffsetSeedMph;
 
-        public float ThrottleWanted { get { return _thrWanted; } }
+        public float ThrottleDemand { get { return _thrDemand; } }
         public float ThrottleConfidence { get { return _throttleConfidence; } }
         public bool ThrottleConfidenceApplying { get { return _throttleConfidenceApplied; } }
-        public float ThrottleFinal { get { return _thrFinal; } }
+        public float ThrottleRaw { get { return _thrRaw; } }
         public float BrakeFinal { get { return _brkFinal; } }
         public float BrakeSmooth { get { return _brkSmooth.Value; } }
         public float TcsSmooth { get { return _tcsSmooth.Value; } }
@@ -1110,14 +1110,14 @@ namespace ARS
             {
                 _laneTraceAt = Game.GameTime + 1000;
                 string mode = following ? "ABS" : (laneReason == LaneReason.CurveLean ? "DYN" : "OWN");
-                if (_thrFinal < ThrottleLogBelow && Game.GameTime > _throttleLogAt)
+                if (_thrRaw < ThrottleLogBelow && Game.GameTime > _throttleLogAt)
                 {
                     _throttleLogAt = Game.GameTime + 1000;
                     ARS.Log(ARS.LogImportance.Info, "thr " + Name + ": "
-                        + _thrFinal.ToString("0.00") + " final, " + _thrWanted.ToString("0.00") + " wanted, "
+                        + _thrRaw.ToString("0.00") + " raw, " + _thrDemand.ToString("0.00") + " demand, "
                         + " | brk " + _brkFinal.ToString("0.00") + " wanted " + _brkWanted.ToString("0.00")
                         + " (" + Control.BrakeReason + " cap " + Control.MaxBrake.ToString("0.00") + ")"
-                        + " | reason " + ARS.ThrottleCause(Control.ThrottleReason, _thrDelta, _thrWanted,
+                        + " | reason " + ARS.ThrottleCause(Control.ThrottleReason, _thrDelta, _thrDemand,
                             ThrottleSlewLimited, _thrTerm)
                         + " | src " + ARS.SpeedSourceName(this)
                         + " | d " + _thrDelta.ToString("+0.00;-0.00") + " tgt " + _thrTarget.ToString("0.0")
@@ -2052,7 +2052,11 @@ namespace ARS
             bool countersteering = IsFullCountersteer();
 
             SplitCombinedInput(combinedInput, ref newThrottle, ref newBrake);
-            /* The CONF field is a throttle floor only when throttle already carries and raw brake has mostly decayed. */
+            /* ThrottleBase: first throttle-only demand after speed-error conversion and projection cut,
+               before confidence, countersteer and reason-cap composition. Transient/local only, so it does
+               not become a fourth published pedal variable. */
+            float _thrBase = newThrottle;
+            // The ...
             AccumulateThrottleConfidence(newThrottle, newBrake);
             if (newThrottle > 0f && Control.Brake < 0.1f && _throttleConfidence > newThrottle)
             {
@@ -2066,7 +2070,7 @@ namespace ARS
             }
 
             newThrottle = ComposeThrottleCap(newThrottle, countersteering);
-            _thrWanted = newThrottle;
+_thrDemand = newThrottle;
 
             newBrake = ComposeBrakeCap(newBrake, countersteering);
             _brkWanted = newBrake;
@@ -2075,8 +2079,8 @@ namespace ARS
             Control.Brake += ARS.Clamp(newBrake - Control.Brake, -inputChange, inputChange);
             Control.Throttle += ARS.Clamp(newThrottle - Control.Throttle, -inputChange, inputChange);
 
-            _thrFinal = Control.Throttle;
-            _thrSmooth.Target = _thrFinal;
+            _thrRaw = Control.Throttle;
+            _thrSmooth.Target = _thrRaw;
             _thrSmooth.Advance(TickScale);
             _brkFinal = Control.Brake;
             _brkSmooth.Target = _brkFinal;
