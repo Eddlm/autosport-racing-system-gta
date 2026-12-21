@@ -192,7 +192,7 @@ namespace ARS
         readonly SmoothFloat _rightWallSmooth = new SmoothFloat(0f, WallMovePerSecond, WallMoveCapPerSecond);
         const float CarriedLaneRatePerSecond = 12f;
         readonly SmoothFloat _carriedLaneSmooth = new SmoothFloat(0f, CarriedLaneRatePerSecond);
-        const bool SqueezedSlotSwitchEnabled = false; // temporary: squeezed far-flank slot switch off for testing
+        const bool SqueezedSlotSwitchEnabled = true; // now enabled for live iteration; compilation deliberately skipped per Edd's instruction
         const bool DefendLaneEnabled = false; // temporary: DefendLane card off for testing; its lane ask can never arm
         const bool LaneLimitEnabled = false; // temporary: laneLimit off for the avoidance A/B; the final road-edge clamp stays at the steer-ref half-width
 
@@ -206,7 +206,7 @@ namespace ARS
 
         float _laneRequest = 0f;
         LaneReason _laneRequestReason = LaneReason.OwnLane;
-        float _carriedLane = 0f;
+        float _steerAimLane = 0f;
 
         float _pursuitRawBearingDeg;
         float _pursuitAimDistanceM;
@@ -319,7 +319,7 @@ namespace ARS
         float _laneField;
         int _laneTurnSign = 0;
         bool _laneOverride = false;
-        public float CarriedLane { get { return _carriedLane; } }
+        public float CarriedLane { get { return _steerAimLane; } }
 
         public int LineCornerNode { get { return _laneApexNode; } }
         public LaneReason LaneRequestReason { get { return _laneRequestReason; } }
@@ -817,7 +817,13 @@ namespace ARS
             Handling.Acceleration = Function.Call<float>(Hash.GET_VEHICLE_ACCELERATION, Car);
 
             VehicleData.SteeringLock = ARS.RadToDeg(VehicleMemory.GetSteerLock(Car));
-            if (VehicleData.SteeringLock < 1 || VehicleData.SteeringLock > 100) VehicleData.SteeringLock = 40;
+            if (float.IsNaN(VehicleData.SteeringLock) || float.IsInfinity(VehicleData.SteeringLock)
+                || VehicleData.SteeringLock < 1f || VehicleData.SteeringLock > 100f)
+            {
+                ARS.Log(ARS.LogImportance.Info, "steertrace SteeringLock recovered to 40 from "
+                    + VehicleData.SteeringLock.ToString("0.000") + " for " + Name);
+                VehicleData.SteeringLock = 40f;
+            }
             ARS.Log(ARS.LogImportance.Info, "Steerlock for " + Car.DisplayName + ":" + VehicleData.SteeringLock + "º");
 
             VehicleData.WheelBaseMetres = ARS.GetWheelBase(Car);
@@ -907,7 +913,7 @@ namespace ARS
             _laneApproachRefused = false;
             _laneTurnSign = 0;
             _carriedLaneSmooth.Value = _carriedLaneSmooth.Target = 0f;
-            _carriedLane = 0f;
+            _steerAimLane = 0f;
 
             Car.Repair();
         }
@@ -1090,18 +1096,15 @@ namespace ARS
             _laneRequest = laneRequest;
             _laneRequestReason = laneReason;
 
-            /* Carried lane inertia: the aim glides onto the walled request instead of stepping with it — the debug lock re-seeds */
-            if (laneReason == LaneReason.DebugLock)
-            {
-                _carriedLaneSmooth.Value = _carriedLaneSmooth.Target = laneRequest;
-            }
-            else
-            {
-                _carriedLaneSmooth.Target = laneRequest;
-                _carriedLaneSmooth.Advance(TickScale);
-            }
-            _carriedLane = _carriedLaneSmooth.Value;
-            if (Game.GameTime > _laneTraceAt)
+        // Carried lane is made raw: no smoothing layer between the walled/tracked lane and the aim.
+        // The wall smooth remains the only lagged boundary element; the aim follows it directly.
+        _steerAimLane = laneRequest;
+        if (laneReason == LaneReason.DebugLock)
+        {
+            _carriedLaneSmooth.Value = _carriedLaneSmooth.Target = laneRequest;
+        }
+
+        if (Game.GameTime > _laneTraceAt)
             {
                 _laneTraceAt = Game.GameTime + 1000;
                 string mode = following ? "ABS" : (laneReason == LaneReason.CurveLean ? "DYN" : "OWN");
@@ -1136,12 +1139,12 @@ namespace ARS
                     + " apex " + (lineCorner != null ? lineCorner.Node.ToString() + " in " + toApex.ToString("0") : "-")
                     + " gs " + VehicleData.GetLongitudinalGs(Car.ForwardVector).ToString("+0.00;-0.00"));
             }
-            _laneOverride = laneReason != LaneReason.OwnLane || Math.Abs(_carriedLane - steerRefOffset) > LaneOverrideHoldMeters;
+            _laneOverride = laneReason != LaneReason.OwnLane || Math.Abs(_steerAimLane - steerRefOffset) > LaneOverrideHoldMeters;
 
             Vector3 steerRight = Vector3.Cross(steerRefPoint.Direction, Vector3.WorldUp).Normalized;
             float offsetAtProjection = ARS.SignedLaneOffset(ProjectAhead(SteerPreviewSeconds), steerRefPoint.Position, steerRefPoint.Direction);
 
-            float aimLane = _carriedLane;
+            float aimLane = _steerAimLane;
             float aimPointOffset = aimLane - GsPreviewBlend * (offsetAtProjection - steerRefOffset);
             Vector3 aimPoint = steerRefPoint.Position + steerRight * aimPointOffset;
             _steerAimPoint = aimPoint;
@@ -1606,23 +1609,27 @@ namespace ARS
             if (leftWinner != null)
             {
                 float rivalWidth = leftWinner.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + Buffer;
-                float neededRoom = VehicleData.SlidingWidthMetres + Buffer;
-                bool fitsRight = trackWidth - (leftWinner.NodeOffset + rivalWidth) >= neededRoom;
+                float neededRoom = VehicleData.SlidingWidthMetres;
+                bool fitsRight = trackWidth - (leftWinner.NodeOffset + rivalWidth) >= neededRoom + 0.5f;
+                bool fitsLeft = trackWidth + (leftWinner.NodeOffset - rivalWidth) >= neededRoom;
                 targetLeftWall = leftWinner.NodeOffset + rivalWidth;
                 isHoldingLeft = true;
-                leftSqueezed = fitsRight ? null : leftWinner;
+                leftSqueezed = (!fitsRight && fitsLeft) ? leftWinner : null;
             }
             if (rightWinner != null)
             {
                 float rivalWidth = rightWinner.RivalRacer.VehicleData.SlidingWidthMetres * 0.5f + Buffer;
-                float neededRoom = VehicleData.SlidingWidthMetres + Buffer;
-                bool fitsLeft = trackWidth + (rightWinner.NodeOffset - rivalWidth) >= neededRoom;
+                float neededRoom = VehicleData.SlidingWidthMetres;
+                bool fitsLeft = trackWidth + (rightWinner.NodeOffset - rivalWidth) >= neededRoom + 0.5f;
+                bool fitsRight = trackWidth - (rightWinner.NodeOffset + rivalWidth) >= neededRoom;
                 targetRightWall = rightWinner.NodeOffset - rivalWidth;
                 isHoldingRight = true;
-                rightSqueezed = fitsLeft ? null : rightWinner;
+                rightSqueezed = (!fitsLeft && fitsRight) ? rightWinner : null;
             }
             if (leftSqueezed != null && SqueezedSlotSwitchEnabled) _squeezedRivals.Add(leftSqueezed);
             if (rightSqueezed != null && SqueezedSlotSwitchEnabled) _squeezedRivals.Add(rightSqueezed);
+
+
 
             targetLeftWall = ARS.Clamp(targetLeftWall, -wallLimit, wallLimit);
             targetRightWall = ARS.Clamp(targetRightWall, -wallLimit, wallLimit);
@@ -1640,11 +1647,11 @@ namespace ARS
                 if (carIsLeftOfRival)
                 {
                     targetLeftWall = Math.Max(targetLeftWall, slotFlank);
-                    targetRightWall = Math.Min(targetRightWall, slotFlank + WallSlotWidth);
+                    targetRightWall = Math.Min(targetRightWall, slotFlank + VehicleData.SlidingWidthMetres + Buffer);
                 }
                 else
                 {
-                    targetLeftWall = Math.Max(targetLeftWall, slotFlank - WallSlotWidth);
+                    targetLeftWall = Math.Max(targetLeftWall, slotFlank - VehicleData.SlidingWidthMetres - Buffer);
                     targetRightWall = Math.Min(targetRightWall, slotFlank);
                 }
                 LogRivalWall(r, leftBlocker, rightBlocker, trackWidth, "no room — slot on the rival's far (" + (carIsLeftOfRival ? "right" : "left") + ") flank");
@@ -2711,6 +2718,14 @@ namespace ARS
             /* Applied input smoothing - exponential toward the remapped target, degrees untouched */
             _steerInputSmooth.Target = targetInput;
             _steerInputSmooth.Advance(TickScale);
+            if (float.IsNaN(_steerInputSmooth.Value) || float.IsInfinity(_steerInputSmooth.Value))
+            {
+                ARS.Log(ARS.LogImportance.Info, "steertrace NaN at smoothing end — input was " + targetInput.ToString("0.000")
+                    + ", steerdegrees=" + Control.SteerDegrees.ToString("0.00")
+                    + ", lock=" + VehicleData.SteeringLock.ToString("0.0")
+                    + ", tracklock=pending");
+                _steerInputSmooth.Value = 0f;
+            }
             Control.SteerInput = _steerInputSmooth.Value;
 
         }
