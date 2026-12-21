@@ -2021,11 +2021,14 @@ namespace ARS
             /* ThrottleBase: first throttle-only demand after speed-error conversion and projection cut,
                before confidence, countersteer and reason-cap composition. Not persisted. */
             AccumulateThrottleConfidence(newThrottle, newBrake);
-            if (newThrottle > 0f && Control.Brake < 0.1f && _throttleConfidence > newThrottle)
-            {
-                newThrottle = _throttleConfidence;
+
+            /* Throttle floor is valid to apply */
+            if (newThrottle > 0f && Control.Brake < 0.1f)
+            {                                
+                newThrottle = Math.Max(newThrottle, _throttleConfidence);
                 _throttleConfidenceApplied = true;
             }
+
             if (countersteering)
             {
                 newThrottle = Math.Min(newThrottle, CountersteerPedalCap);
