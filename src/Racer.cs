@@ -1759,7 +1759,7 @@ namespace ARS
             float speedShape = (widePeak > narrowPeak + 0.01f)
                 ? (widePeak - TRLateralAtSpeed) / (widePeak - narrowPeak)
                 : 1f;
-            return ARS.Clamp(0.25f + 0.25f * speedShape, 0.25f, 0.5f);
+            return ARS.Clamp(0.5f + 0.5f * speedShape, 0.5f, 1f);
         }
 
         float AllowedSlipShare(float fwdSpeed)
