@@ -219,10 +219,7 @@ namespace ARS
         int _protoTurnLoggedApex = -1;
 
         int _laneTraceAt;
-        int _throttleLogAt;
 
-        float _brkWanted;
-        float _brkFinal;
         // Whether the car is fed the smoothed pedals. On, this is Edd's "do smoothed pedals help exploit
         // physics" experiment; off, the wires are byte-identical to the raw swap. The three boundary gates
         // below read through AppliedBrake so their verdicts match the pedal the car actually holds.
@@ -249,11 +246,8 @@ namespace ARS
         readonly SmoothFloat _routeSmooth = new SmoothFloat(0f, RouteSmoothRate);
         readonly SmoothFloat _steerInputSmooth = new SmoothFloat(0f, SteerInputSmoothRate);
         float _thrDelta;
-        float _thrTarget;
-        float _thrActualMps;
-        bool _thrSlew;
-        bool _brakePlanActive;
         SpeedTerm _thrTerm;
+        bool _brakePlanActive;
         float _speedCorner;
         float _speedCornerArrival;
         float _speedCornerRadius = 999f;
@@ -267,16 +261,13 @@ namespace ARS
         public float ThrottleConfidence { get { return _throttleConfidence; } }
         public bool ThrottleConfidenceApplying { get { return _throttleConfidenceApplied; } }
         public float ThrottleRaw { get { return _thrRaw; } }
-        public float BrakeFinal { get { return _brkFinal; } }
         public float BrakeSmooth { get { return _brkSmooth.Value; } }
         public float TcsSmooth { get { return _tcsSmooth.Value; } }
         public float StabSmooth { get { return _stabSmooth.Value; } }
         public float ThrottleSmooth { get { return _thrSmooth.Value; } }
         public float ThrottleDelta { get { return _thrDelta; } }
-        public float ThrottleTargetMps { get { return _thrTarget; } }
-        public float ThrottleActualMps { get { return _thrActualMps; } }
-        public bool ThrottleSlewLimited { get { return _thrSlew; } }
         public SpeedTerm ThrottleTerm { get { return _thrTerm; } }
+
         public int SpeedSourceNode { get { return Brain.CurrentIntention.TermNode; } }
         public float SpeedSourceMetres { get { return Brain.CurrentIntention.TermMetres; } }
         public float SpeedSourceRadius { get { return Brain.CurrentIntention.TermRadius; } }
@@ -1109,29 +1100,7 @@ namespace ARS
             {
                 _laneTraceAt = Game.GameTime + 1000;
                 string mode = following ? "ABS" : (laneReason == LaneReason.CurveLean ? "DYN" : "OWN");
-                if (_thrRaw < ThrottleLogBelow && Game.GameTime > _throttleLogAt)
-                {
-                    _throttleLogAt = Game.GameTime + 1000;
-                    ARS.Log(ARS.LogImportance.Info, "thr " + Name + ": "
-                        + _thrRaw.ToString("0.00") + " raw, " + Control.ThrottleDemand.ToString("0.00") + " demand, "
-                        + " | brk " + _brkFinal.ToString("0.00") + " wanted " + _brkWanted.ToString("0.00")
-                        + " (" + Control.BrakeReason + " cap " + Control.MaxBrake.ToString("0.00") + ")"
-                        + " | reason " + ARS.ThrottleCause(Control.ThrottleReason, _thrDelta, Control.ThrottleDemand,
-                            ThrottleSlewLimited, _thrTerm)
-                        + " | src " + ARS.SpeedSourceName(this)
-                        + " | d " + _thrDelta.ToString("+0.00;-0.00") + " tgt " + _thrTarget.ToString("0.0")
-                        + " corner " + (_speedCorner >= 900f ? "-" : _speedCorner.ToString("0.0"))
-                        + (_rampdownWindowBound ? " capped" : "")
-                        + " route " + (_speedRoute >= 900f ? "-" : _speedRoute.ToString("0.0"))
-                        + " now " + _thrActualMps.ToString("0.0") + " (" + _thrTerm + ")"
-                        + (ThrottleSlewLimited ? " | slew" : "")
-                        + " | tcs " + Control.MaxThrottleFromTCS.ToString("0.00")
-                        + " stab " + Control.MaxThrottleFromStability.ToString("0.00")
-                        + " over " + Control.MaxThrottleFromOverspeed.ToString("0.00")
-                        + " rival " + Control.MaxThrottleFromRival.ToString("0.00")
-                        + " offt " + Control.MaxThrottleFromOffTrack.ToString("0.00")
-                        + " rec " + Control.MaxThrottleFromRecovery.ToString("0.00"));
-                }
+                /* Throttle trace removed: throttle variables kept only for debug visuals now. */
                 ARS.Log(ARS.LogImportance.Info, "lane " + Name + ": node " + CurrentTrackPoint.Node
                     + " offset " + steerRefOffset.ToString("0.00")
                     + ", field " + _laneField.ToString("0.00") + " @lane node " + laneNode
@@ -2040,8 +2009,6 @@ namespace ARS
             float intendedSpeedChange = Brain.CurrentIntention.Speed - currentForwardSpeed;
             Brain.CurrentIntention.IntendedSpeedChange = intendedSpeedChange;
             _thrDelta = intendedSpeedChange;
-            _thrTarget = Brain.CurrentIntention.Speed;
-            _thrActualMps = currentForwardSpeed;
             _thrTerm = Brain.CurrentIntention.Term;
 
             float combinedInput = ComputeCombinedInput(intendedSpeedChange);
@@ -2066,18 +2033,13 @@ namespace ARS
             }
 
             newThrottle = ComposeThrottleCap(newThrottle, countersteering);
-                        newBrake = ComposeBrakeCap(newBrake, countersteering);
-            _brkWanted = newBrake;
-
-            _thrSlew = Math.Abs(newThrottle - Control.Throttle) > inputChange * 0.99f;
+            newBrake = ComposeBrakeCap(newBrake, countersteering);
             Control.Brake += ARS.Clamp(newBrake - Control.Brake, -inputChange, inputChange);
             Control.Throttle += ARS.Clamp(newThrottle - Control.Throttle, -inputChange, inputChange);
-
             _thrRaw = Control.Throttle;
             _thrSmooth.Target = _thrRaw;
             _thrSmooth.Advance(TickScale);
-            _brkFinal = Control.Brake;
-            _brkSmooth.Target = _brkFinal;
+            _brkSmooth.Target = Control.Brake;
             _brkSmooth.Advance(TickScale);
             _projectionPathColor = ProjectionPathColour();
 
