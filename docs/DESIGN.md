@@ -1000,6 +1000,12 @@ steering inside its gate, off the kerb's far side, above first gear, and past th
 and throttle gates read tolerances rather than exact ones, because both quantities converge onto their
 maximums and never land on them in float.
 
+**A rival in the lane refuses the burn.** The election also refuses while a rival sits in our lane, not yet
+bumper-clear, within `NitrousRivalInLaneMaxGapMeters` of bumper gap or `NitrousRivalInLaneMaxSeconds` at
+current closing (`RivalInLaneAhead`, `CanPlayNitrous` in `src/Racer.cs`). The closing judged is the pre-burn
+closing, so a car just past the gap bound at equal speed can still be reached inside a burn, and a chase burn
+on a faster rival inside the bounds stays refused until he pulls clear; both residuals are accepted holes the
+refusal line's gap and closing exist to price on a drive.
 
 **Known holes, kept on purpose.** **Edd's ruling (2026-12-13): a weakness found is documented and left in
 — the fix waits until it actually shows on the road.** The finish-line bypass is the first of them: a

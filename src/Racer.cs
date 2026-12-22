@@ -631,6 +631,8 @@ namespace ARS
         const float NitrousNearbyRivalDistance = 80f;
         const float NitrousFasterReachMeters = 30f;
         const float NitrousMaxSlideDegrees = 1f;
+        const float NitrousRivalInLaneMaxGapMeters = 20f;
+        const float NitrousRivalInLaneMaxSeconds = 4f;
         const float NitrousFinishExtraDistance = 100f;
         const string NitrousPtfxAsset = "veh_xs_vehicle_mods";
         const ulong CheatPowerIncreaseHash = 0xB59E4BD37AE292DB;
@@ -3444,8 +3446,45 @@ namespace ARS
             return false;
         }
 
-        // The election's check, read-only: the same gates in the same order, the refusal named in `reason`
-        // (null when the car may burn). Nothing here fires the bottle or logs — the panel asks this every frame.
+        /* Same-lane rival in the way: not yet bumper-clear and laterally overlapping our lane */
+        bool RivalInLaneAhead(out float bumperGapMetres, out float timeToBumperSeconds, out float closingMps)
+        {
+            bumperGapMetres = float.PositiveInfinity;
+            timeToBumperSeconds = float.PositiveInfinity;
+            closingMps = 0f;
+            bool found = false;
+            bool unreadable = false;
+            foreach (Rival r in Brain.Rivals)
+            {
+                if (r.RivalRacer == null || r.RivalRacer.Car == null || !r.RivalRacer.Car.Exists()) continue;
+                r.UpdateRouteGap(this);
+                float halfLengthSum = (Math.Abs(VehicleData.ModelDimensions.Y) + Math.Abs(r.RivalRacer.VehicleData.ModelDimensions.Y)) * 0.5f;
+                /* Unreadable route or dimensions fail closed: no proven clearance */
+                if (float.IsNaN(r.RouteGapAhead) || float.IsInfinity(r.RouteGapAhead) || halfLengthSum <= 0f) { unreadable = true; continue; }
+                /* Bumper-clear releases the rival: his centre is behind our rear bumper */
+                if (r.RouteGapAhead <= -halfLengthSum) continue;
+                float halfWidthSum = (VehicleData.SlidingWidthMetres + r.RivalRacer.VehicleData.SlidingWidthMetres) * 0.5f;
+                float lateral = Math.Abs(r.NodeOffset - Brain.CurrentPerception.CurrentLaneOffsetMetres);
+                if (float.IsNaN(lateral) || float.IsNaN(halfWidthSum) || halfWidthSum <= 0f) { unreadable = true; continue; }
+                if (lateral > halfWidthSum) continue;
+                float bumperGap = r.RouteGapAhead - halfLengthSum;
+                float closing = AlongTrackSpeed - r.RivalRacer.AlongTrackSpeed;
+                /* Unreadable numbers fail closed, as the slide gate does */
+                if (float.IsNaN(closing) || float.IsInfinity(closing) || float.IsNaN(bumperGap) || float.IsInfinity(bumperGap)) { unreadable = true; continue; }
+                float timeToBumper = closing > 0.001f ? Math.Max(bumperGap, 0f) / closing : float.PositiveInfinity;
+                if (bumperGap <= NitrousRivalInLaneMaxGapMeters || timeToBumper <= NitrousRivalInLaneMaxSeconds)
+                {
+                    if (bumperGap < bumperGapMetres) { bumperGapMetres = bumperGap; timeToBumperSeconds = timeToBumper; closingMps = closing; found = true; }
+                }
+            }
+            /* A readable trigger names itself; unreadable data refuses with no rival to name */
+            if (!found && unreadable) { bumperGapMetres = float.NaN; timeToBumperSeconds = float.NaN; closingMps = float.NaN; return true; }
+            return found;
+        }
+
+        // The election's check: the same gates in the same order, the refusal named in `reason` (null when
+        // the car may burn). Nothing here fires the bottle or logs; the in-lane scan refreshes each rival's
+        // route gap, which later same-tick readers see fresher. The panel preview is cached and focus-only.
         bool CanPlayNitrous(out string reason, bool preview = false)
         {
             reason = null;
@@ -3465,6 +3504,7 @@ namespace ARS
             if (Control.Throttle < NitrousMinThrottle) { reason = "throttle " + Control.Throttle.ToString("0.00") + " below " + NitrousMinThrottle; return false; }
             if (Function.Call<int>((Hash)CurrentDriveGearHash, Car) <= 1) { reason = "gear " + Function.Call<int>((Hash)CurrentDriveGearHash, Car) + " below 2"; return false; }
             if (NextApexNode < 0) { reason = "no apex node ahead to judge"; return false; }
+            if (RivalInLaneAhead(out float laneGap, out float laneTime, out float laneClosing)) { reason = float.IsNaN(laneGap) ? "rival ahead in lane, no readable gap" : "rival ahead in lane, gap " + laneGap.ToString("0.0") + " m, " + (float.IsPositiveInfinity(laneTime) ? "no closing" : laneTime.ToString("0.0") + " s to bumper") + ", closing " + ARS.MpsToMph(laneClosing).ToString("0") + " mph"; return false; }
 
             // Worth it: near the line, with a rival alongside, the bottle is spent whatever the road holds.
             float speed = Car.Velocity.Length();

@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2461** (`2c47e54f94295c7b`; 2460's was `c05d4a52286635eb`, 2459's was `e4eec1eed4ad6309`, 2458's was 91209d65a02df1b4, 2457's d174b55fef8375f7, 2456's b8cd86c6cfae6609, 2455's 4b059b306d8d8746, 2454's d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2600** (`1bd2c73c25d29235`; 2599's was `b1e3841ad5143815`; 2461's was `2c47e54f94295c7b`; 2460's was `c05d4a52286635eb`, 2459's was `e4eec1eed4ad6309`, 2458's was 91209d65a02df1b4, 2457's d174b55fef8375f7, 2456's b8cd86c6cfae6609, 2455's 4b059b306d8d8746, 2454's d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -101,6 +101,16 @@ Pass condition (drive owed): on a track with a crest before a corner, the load/r
 ✅ Verified in game at 2460 (Edd, 2026-12-18): «Tested and yeah I see the reductions. Bit aggressive too.» — the seed fires and shows; too many qualified. Drive-informed tightening at **2461** (`2c47e54f94295c7b`): the accept line moves from the blend zero (800 m) to `CrestSeedRadiusMaxMeters` (200), now a parameter of `CrestSitsWithinMetersBehind` — gentler crests no longer seed; tighter crests do. Pass condition for the tightened build as before, with the log line the evidence and gentler crests staying on 0.80.
 
 ✅ Verified in game at 2461 (Edd, 2026-12-19): «only tighter crests get a penalty now, gentle dont, so it works» — the tightening holds: tight crests seed, gentle crests stay on the raw seed.
+
+---
+
+## CB · 2026-12-22 (2600) — nitrous refused for a same-lane rival ahead (compile-only)
+
+The burn no longer starts into a car dead ahead: `CanPlayNitrous` refuses while a rival in our lane is not yet bumper-clear and laterally overlapping, when the bumper gap is within 20 m (`NitrousRivalInLaneMaxGapMeters`) or time-to-bumper at current closing is within 4 s (`NitrousRivalInLaneMaxSeconds`) — `RivalInLaneAhead` in `src/Racer.cs`, placed after the throttle/gear/apex gates so fire and preview refuse together and the finish-line spend gets no exemption. Lateral overlap is the rival lift's own same-lane test with fresh half-widths; the zone holds until bumpers clear, not until centres pass; the closest triggering rival is the one named, with gap, time and closing mph in the refusal line; unreadable route, dimension or speed data fails closed with «no readable gap». The slide gate is unchanged (strictly under 1 degree, Edd's ruling this pass). Pre-hook and post-hook verdicts amend; mechanical folds landed at 2600 (unreadable-flag reporting, explicit infinity handling, closing in the log, `Math.Abs` lengths). Plan: `docs/working/PLAN-NITROUS-RIVAL-AHEAD.md`.
+
+Known holes, accepted with the thresholds as ruled: closing is judged pre-burn, so an equal-speed rival just past 20 m can still be reached during the 3 s burn and no mid-burn abort exists; the 20 m clause is sign-blind, so chase and defence burns stay refused while a rival is in lane inside the bounds, until he pulls clear; rival membership is up to `RivalRefreshMs` (250) stale and the list holds 3 cars, so a fourth car dead ahead in a pack is invisible.
+
+Pass condition (drive owed): the «rival ahead in lane, gap … closing … mph» line appears when a rival sits in lane inside the bounds and no burn starts into him; a burn on a faster rival beyond the bounds still fires; the THR preview goes dark in the in-way window.
 
 ---
 
