@@ -542,7 +542,6 @@ namespace ARS
         }
 
         bool _isPassengerized = false;
-        const float NitrousLiftDeadbandMps = 0.25f;
         const int NitrousDurationMs = 3000;
         // The burn rule, the only road gate: a lattice mark inside this horizon that wants a slower speed than
         // the car would do 30 mph faster refuses the burn — a straightness test: only road takeable at
@@ -563,7 +562,6 @@ namespace ARS
 
         const float DefendCloseBehindMeters = 20f;
         const int CardMinDwellMs = 1000;
-        const int CardCooldownMs = 1000;
 
         int RivalsWithinDistance(float distance)
         {
@@ -580,6 +578,7 @@ namespace ARS
         void EndCard()
         {
 
+            const int CardCooldownMs = 1000;
             if (ActiveManeuver.Type != ManeuverType.Yield) _cardCooldownUntil[(int)ActiveManeuver.Type] = Game.GameTime + CardCooldownMs;
             ActiveManeuver.Type = ManeuverType.None;
             ActiveManeuver.Target = null;
@@ -591,7 +590,6 @@ namespace ARS
         int _nitroRefusalLoggedAt = 0;
         float _powerMultiplier = 1f;
         float _overspeedPowerLevel = 1f;
-        const float SlideAverageSeconds = 0.5f;
         const int SlideAverageSlots = 128;
         readonly float[] _slideSamples = new float[SlideAverageSlots];
         readonly float[] _steerSamples = new float[SlideAverageSlots];
@@ -1135,11 +1133,11 @@ namespace ARS
             return ARS.Remap(speedMph, RouteSteerAngleCapTightMph, RouteSteerAngleCapMinMph,
                 RouteSteerAngleCapTightDegrees, RouteSteerAngleCapWideDegrees, true);
         }
-        const float LaneCrossingLateralSpeedMps = 1f;
         static readonly bool LaneCrossingScale = false;
 
         static float LaneCrossingThresholdDegrees(float speedMps)
         {
+            const float LaneCrossingLateralSpeedMps = 1f;
             float sine = ARS.Clamp(LaneCrossingLateralSpeedMps / Math.Max(speedMps, 0.1f), 0f, 1f);
             return ARS.RadToDeg((float)Math.Asin(sine));
         }
@@ -1320,7 +1318,6 @@ namespace ARS
             return best;
         }
         const float SameSectionMaxGapMeters = 30f;
-        const float OvertakePrepSeconds = 1f;
         const float Buffer = 0.25f;
         const float WallCentreMarginMetres = 0.2f;
         internal const float EngineHealthHalf = 500f;
@@ -3725,6 +3722,7 @@ namespace ARS
             ARS.EnsureSpeedPointMarks();
             float reference = speed + ARS.MphToMps(NitrousGateSpeedAllowanceMph);
             float horizon = Math.Max(SpeedPointHorizonMinMetres, reference * NitrousSpeedPointHorizonSeconds);
+            const float NitrousLiftDeadbandMps = 0.25f;
             float liftThreshold = reference - NitrousLiftDeadbandMps;
             for (int i = 0; i < ARS.SpeedPointMarks.Count; i++)
             {
@@ -4210,6 +4208,7 @@ namespace ARS
             _slideSampleIndex = (_slideSampleIndex + 1) % SlideAverageSlots;
             if (_slideSampleCount < SlideAverageSlots) _slideSampleCount++;
 
+            const float SlideAverageSeconds = 0.5f;
             int windowMs = (int)(SlideAverageSeconds * 1000f);
             float slideSum = 0f;
             float steerSum = 0f;
@@ -4477,6 +4476,7 @@ namespace ARS
                 r.Update(this);
 
                 bool closingOnTarget = r.RivalRacer != null && AlongTrackSpeed > r.RivalRacer.AlongTrackSpeed;
+                const float OvertakePrepSeconds = 1f;
                 float overtakeGapMetres = closingOnTarget ? (AlongTrackSpeed - r.RivalRacer.AlongTrackSpeed) * OvertakePrepSeconds : -1f;
                 float overtakeRouteGapMetres = Math.Max(SameSectionMaxGapMeters, overtakeGapMetres + r.CombinedSize.Y);
                 bool isAvoidanceCandidate = r.RelativePosition == RelativePos.Ahead && ARS.IsBetween(r.RouteGapAhead, 0f, overtakeRouteGapMetres) && r.FrontGapMetres <= overtakeGapMetres;
