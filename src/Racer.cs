@@ -3022,10 +3022,6 @@ namespace ARS
         public const float YieldThrottleLevel = 0.5f;
 
         const float StabilityThrottleFloor = 0.66f;
-        const float OverspeedArmMaxSlideDegrees = 2f;
-        const float OverspeedArmMinSpeedMph = 30f;
-        const float OverspeedArmMinForwardGs = 0.1f;
-        const float OverspeedCutStartGs = 0.2f;
 
         float SlideBrakePedalCap()
         {
@@ -3036,6 +3032,10 @@ namespace ARS
 
         float OverspeedThrottleLevel()
         {
+            const float OverspeedArmMinForwardGs = 0.1f;
+            const float OverspeedArmMaxSlideDegrees = 2f;
+            const float OverspeedArmMinSpeedMph = 30f;
+            const float OverspeedCutStartGs = 0.2f;
             if (!TrackSpeed.OverspeedCorrection) return 1f;
 
             bool pulling = VehicleData.GetLongitudinalGs(Car.ForwardVector) > OverspeedArmMinForwardGs;
