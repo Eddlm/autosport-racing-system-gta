@@ -411,11 +411,6 @@ namespace ARS
         const bool BrakeBufferSteppingEnabled = false;
         public const float BrakeRampIdealDeltaMps = 1f;
         const float BrakeGraceBandMps = 0.05f;
-        const float CornerTightRadiusMetres = 50f;
-        const float RequirementExtrapolationScale = 0.9f;
-        const float TightCornerArmExcessMph = 10f;
-        const float WideCornerArmExcessMph = 25f;
-        const float BrakeHorizonMarginMetres = 40f;
         readonly Dictionary<int, CornerContext> _cornerContexts = new Dictionary<int, CornerContext>();
         int _cornersRevisionSeeded = -1;
         int _planLogApexNode = -1;
@@ -1290,7 +1285,6 @@ namespace ARS
 
         public const float LaneTaperNearMeters = 2.5f;
 
-        const float RequirementLookaheadSeconds = 3.95f;
         const float IdealLineBlendWidthFactor = 6f;
         const float IdealLineBlendMinMeters = 20f;
         public const float IdealLineMaxRadiusMeters = 50f;
@@ -4880,6 +4874,12 @@ namespace ARS
             float speed = Math.Max(Car.Velocity.Length(), 1f);
             float forwardGs = VehicleData.GetLongitudinalGs(Car.ForwardVector);
             bool flipped = false;
+            const float CornerTightRadiusMetres = 50f;
+            const float BrakeHorizonMarginMetres = 40f;
+            const float RequirementLookaheadSeconds = 3.95f;
+            const float RequirementExtrapolationScale = 0.9f;
+            const float TightCornerArmExcessMph = 10f;
+            const float WideCornerArmExcessMph = 25f;
 
             foreach (CornerPoint corner in ARS.Corners)
             {
