@@ -399,7 +399,6 @@ namespace ARS
 
         int _projectionLogAtMs = 0;
         const float BrakeFactorMin = 0.33f;
-        const float BrakeFactorMax = 1.30f;
         /* Crest seed: a crest sitting just upstream of a corner's start thins braking there, so it is born cautious. */
         const float CrestSeedLookbackMeters = 100f;
         const float CrestSeedBrakePenalty = 0.2f;
@@ -410,18 +409,8 @@ namespace ARS
         // The ApexSpeedBuffer stepping parks while the front-slip trim settles (2026-11-28): the ramp's aim holds its
         // node, the seed-15 standby stays the only guarantee, and the -5 closes return by flipping this to true.
         const bool BrakeBufferSteppingEnabled = false;
-        const float BrakeBufferStepNodes = 5f;
-        const float BrakeBufferMinNodes = 1f;
-        const float BrakeBufferMaxNodes = 30f;
-        // A big miss moves the dial one notch at a time: without the cap, a deep overshoot swings the factor half a
-        // notch at once and the next pass overcorrects. Binding begins at delta > 6 or < -4 m/s.
-        const float BrakeFactorStepLimit = 0.25f;
-        // A car arriving under the aim rises the factor by this flat step whatever the size of the overslow: the
-        // rise only reopens a brake point that was too early, while the fall stays proportional to the miss.
-        const float BrakeFactorRiseStep = 0.1f;
         public const float BrakeRampIdealDeltaMps = 1f;
         const float BrakeGraceBandMps = 0.05f;
-        const float BrakeRampErrorDivisor = 20f;
         const float CornerTightRadiusMetres = 50f;
         const float RequirementExtrapolationScale = 0.9f;
         const float TightCornerArmExcessMph = 10f;
@@ -2210,6 +2199,17 @@ namespace ARS
             float delta = ARS.GetForwardSpeed(Car) - targetSpeed;
             CornerContext context = CornerContextForWrite(apex);
             float before = context.BrakeFactor;
+            const float BrakeFactorMax = 1.30f;
+            const float BrakeBufferStepNodes = 5f;
+            const float BrakeBufferMinNodes = 1f;
+            const float BrakeBufferMaxNodes = 30f;
+            // A big miss moves the dial one notch at a time: without the cap, a deep overshoot swings the factor half a
+            // notch at once and the next pass overcorrects. Binding begins at delta > 6 or < -4 m/s.
+            const float BrakeFactorStepLimit = 0.25f;
+            // A car arriving under the aim rises the factor by this flat step whatever the size of the overslow: the
+            // rise only reopens a brake point that was too early, while the fall stays proportional to the miss.
+            const float BrakeFactorRiseStep = 0.1f;
+            const float BrakeRampErrorDivisor = 20f;
             float rawStep = 0f;
             if (delta > BrakeRampIdealDeltaMps + BrakeGraceBandMps)
                 rawStep = (BrakeRampIdealDeltaMps - delta) / BrakeRampErrorDivisor;
