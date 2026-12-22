@@ -333,9 +333,6 @@ namespace ARS
         const float RouteSpeedBrakeCap = 0.33f;
 
         readonly List<InputTrailSample> _inputTrail = new List<InputTrailSample>();
-        const float InputTrailSampleSpacing = 0.5f;
-        const int InputTrailMaxSamples = 80;
-        const float InputTrailChevronSpacing = 1f;
         const float InputTrailChevronSize = 2f;
         float _inputTrailChevronDistance = 0f;
 
@@ -4011,6 +4008,9 @@ namespace ARS
 
         void SampleInputTrail()
         {
+            const float InputTrailSampleSpacing = 0.5f;
+            const int InputTrailMaxSamples = 80;
+            const float InputTrailChevronSpacing = 1f;
             Vector3 position = Car.Position;
             if (_inputTrail.Count > 0 && position.DistanceTo2D(_inputTrail[_inputTrail.Count - 1].Position) < InputTrailSampleSpacing) return;
 
