@@ -57,7 +57,6 @@ namespace ARS
         public float NextApexRadius3 = 999f;
         public float NextApexSpeed3 = 999f;
         CornerPoint _nextApexCorner;
-        const int HeldApexCount = 3;
 
         public VehicleState VehicleData = new VehicleState();
         public HandlingData Handling = new HandlingData();
@@ -114,8 +113,6 @@ namespace ARS
 
         List<TrackPoint> _trackPositionScratch = new List<TrackPoint>(13);
         const int StuckRecoveryTimeMs = 6000;
-        const int StuckRecoveryCooldownMs = 2000;
-        const int RecoveryArmDelayMs = 15000;
         StuckPhase _stuckPhase = StuckPhase.None;
         int _stuckPhaseEndTime = 0;
         int _stuckRecoveryStartTime = 0;
@@ -141,11 +138,11 @@ namespace ARS
         float _kickAskDegrees = 0f;
 
         const float SteerPreviewSeconds = 0.5f;
-        const float SteerLookaheadMinNodes = 8f;
         public const float SteerLookaheadMaxNodes = 90f;
 
         public static float SteerLookaheadNodes(float speedMps)
         {
+            const float SteerLookaheadMinNodes = 8f;
             return ARS.Clamp(speedMps * SteerPreviewSeconds, SteerLookaheadMinNodes, SteerLookaheadMaxNodes);
         }
 
@@ -314,7 +311,6 @@ namespace ARS
 
         int _divebombApexNode = -1;
         int _defendApexNode = -1;
-        const float OffTrackSpeedFloorMph = 0f;
         const float ProjectionMinSpeedMph = 20f;
         public const float FullThrottleSpeedErrorMps = 1f;
         public const float FullBrakeSpeedErrorMps = 4.5f;
@@ -1822,6 +1818,7 @@ namespace ARS
             _insideEntryOffsetMps = 0f;
             BaseBehavior = RacerBaseBehavior.Race;
             Lap = 1;
+            const int RecoveryArmDelayMs = 15000;
             _stuckArmAllowedTime = Game.GameTime + RecoveryArmDelayMs;
             _kickPlaying = false;
             _kickPlayingSince = 0;
@@ -2060,6 +2057,7 @@ namespace ARS
 
         float ProjectionSpeedFloorMph()
         {
+            const float OffTrackSpeedFloorMph = 0f;
             return OffTrackSpeedFloorMph;
         }
 
@@ -4941,6 +4939,7 @@ namespace ARS
             }
 
             float speed = Car.Velocity.Length();
+            const int HeldApexCount = 3;
             while (selectedNodes.Count < HeldApexCount)
             {
                 int best = -1;
@@ -5747,6 +5746,7 @@ namespace ARS
             _stuckRecoveryStartTime = 0;
             _stuckAgainSince = 0;
             _stuckExitSince = 0;
+            const int StuckRecoveryCooldownMs = 2000;
             _stuckRecoveryCooldownEndTime = Game.GameTime + StuckRecoveryCooldownMs;
         }
 
