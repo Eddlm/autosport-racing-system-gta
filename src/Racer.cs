@@ -130,8 +130,6 @@ namespace ARS
         int _stuckMoveSampleTime = 0;
         const int StuckReverseMs = 1000;
         const int RecoveryTriggerMs = 2000;
-        const float RecoveryTriggerMph = 2f;
-        const float RecoveryPlanGapMph = 1f;
         const float RecoveryExitMph = 4f;
         const int RecoveryExitHoldMs = 500;
         const int StuckMoveSampleMs = 1000;
@@ -5563,6 +5561,8 @@ namespace ARS
 
         bool PlanWantsToMove()
         {
+            const float RecoveryTriggerMph = 2f;
+            const float RecoveryPlanGapMph = 1f;
             return ARS.MpsToMph(Car.Velocity.Length()) < RecoveryTriggerMph && Brain.CurrentIntention.Speed - Car.Velocity.Length() > ARS.MphToMps(RecoveryPlanGapMph);
         }
 
