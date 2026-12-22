@@ -107,10 +107,6 @@ namespace ARS
         static List<FileSpec> Schema { get { return _schema ?? (_schema = BuildSchema()); } }
 
         const string ConfigVersionKey = "ConfigVersion";
-        const int RaceConfigVersion = 2;
-        const int SettingsConfigVersion = 2;
-        const int DebugConfigVersion = 2;
-        const int DevelopmentConfigVersion = 2;
 
         static FileSpec Owned(string name, int version)
         {
@@ -121,6 +117,10 @@ namespace ARS
 
         static List<FileSpec> BuildSchema()
         {
+            const int RaceConfigVersion = 2;
+            const int SettingsConfigVersion = 2;
+            const int DebugConfigVersion = 2;
+            const int DevelopmentConfigVersion = 2;
             List<FileSpec> files = new List<FileSpec>();
 
             FileSpec race = Owned("Menu-Race.ini", RaceConfigVersion);
