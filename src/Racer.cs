@@ -4812,8 +4812,6 @@ namespace ARS
                 ? (int)ARS.Clamp(node, 0, count - 1)
                 : TrackLoader.Wrap(node, count);
         }
-        const float ApexBufferSeconds = ARS.LanePrepSeconds;
-        const float SecondaryApexMinSpeedGapMps = 5f;
 
         void UpdateApexLeapfrog()
         {
@@ -4996,6 +4994,8 @@ namespace ARS
 
         bool CornerWorthHolding(int node, float radius, List<int> selectedNodes, List<float> selectedRadii)
         {
+            const float ApexBufferSeconds = ARS.LanePrepSeconds;
+            const float SecondaryApexMinSpeedGapMps = 5f;
             int distance = ForwardNodeDistance(node);
             float candidateSpeed = ApexSpeedFor(node, radius);
             float nearestGap = float.MaxValue;
