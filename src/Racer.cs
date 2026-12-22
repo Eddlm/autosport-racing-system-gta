@@ -617,11 +617,7 @@ namespace ARS
         const float RivalSearchRangeMeters = 200f;
         const float NitrousPowerMultiplier = 5f;
         const float PlayerNitrousPowerMultiplier = 1f;
-        const float NitrousMaxSteerDegrees = 5f;
-        const float NitrousMinThrottle = 0.999f;   // Edd: the burn only at true full demand, to the last float.
-        const float NitrousStabilityGate = 0.999f; // And only on a full stability cap: float's last epsilon.
         const float NitrousLiftDeadbandMps = 0.25f;
-        const int NitrousArmDelayMs = 6000;
         const int NitrousDurationMs = 3000;
         // The burn rule, the only road gate: a lattice mark inside this horizon that wants a slower speed than
         // the car would do 30 mph faster refuses the burn — a straightness test: only road takeable at
@@ -632,16 +628,8 @@ namespace ARS
         // a few marks, but the burn covers road at the boosted speed regardless — permission asks by metres
         // when seconds would shrink under misfortune.
         public const float SpeedPointHorizonMinMetres = 200f;
-        // Smallest brake reading that counts as "the car is braking". A percentage: the smoothed pedal's
-        // exponential decay never reaches exact zero, so an exact-zero test would refuse forever.
-        const float NitrousBrakeEpsilon = 0.01f;
-        const float NitrousDefenseReachSeconds = 4f;
-        const float NitrousNearbyRivalDistance = 80f;
-        const float NitrousFasterReachMeters = 30f;
-        const float NitrousMaxSlideDegrees = 1f;
         const float NitrousRivalInLaneMaxGapMeters = 20f;
         const float NitrousRivalInLaneMaxSeconds = 4f;
-        const float NitrousFinishExtraDistance = 100f;
         const string NitrousPtfxAsset = "veh_xs_vehicle_mods";
         const ulong CheatPowerIncreaseHash = 0xB59E4BD37AE292DB;
         const ulong MaxDriveGearHash = 0x24910C3D66BA770D;
@@ -3478,6 +3466,16 @@ namespace ARS
         bool CanPlayNitrous(out string reason, bool preview = false)
         {
             reason = null;
+            const int NitrousArmDelayMs = 6000;
+            const float NitrousBrakeEpsilon = 0.01f;
+            const float NitrousStabilityGate = 0.999f; // only on a full stability cap: float's last epsilon
+            const float NitrousMaxSteerDegrees = 5f;
+            const float NitrousMaxSlideDegrees = 1f;
+            const float NitrousMinThrottle = 0.999f; // the burn only at true full demand, to the last float
+            const float NitrousNearbyRivalDistance = 80f;
+            const float NitrousFinishExtraDistance = 100f;
+            const float NitrousFasterReachMeters = 30f;
+            const float NitrousDefenseReachSeconds = 4f;
             if (!ARS.NitrousEnabled) { reason = "nitrous off"; return false; }
             if (!preview && Lap <= _nitrousLapUsed) { reason = "disabled or bottle already spent (lap " + Lap + ")"; return false; }
             if (!preview && ARS.RaceStartTime > 0 && Game.GameTime - ARS.RaceStartTime < NitrousArmDelayMs) { reason = "arm delay " + (Game.GameTime - ARS.RaceStartTime) + " of " + NitrousArmDelayMs + " ms"; return false; }
