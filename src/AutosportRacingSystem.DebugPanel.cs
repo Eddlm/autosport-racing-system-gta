@@ -27,12 +27,6 @@ namespace ARS
         static readonly Color SpeedMarginColour = Color.Orange;
         static readonly Color FollowedSpeedColour = Color.DodgerBlue;
         static readonly Color PanelLabelColour = Color.White;
-        const float PanelLabelY = 0.204f;
-        const float PanelLabelScale = 0.2625f;
-        const float PanelIntendedY = 0.006f;
-        const float PanelIntendedScale = 0.225f;
-        const float PanelRadiusY = 0.024f;
-        const float PanelRadiusScale = 0.195f;
         const float SpeedSentinelMps = 998f;
         static readonly string[] PanelLabels = { "THR", "CONF", "STB", "APEX", "ROUT", "BRAKE" };
         // Bottom-centre steering square: the focus car's applied steering input, centre-out.
@@ -132,6 +126,12 @@ namespace ARS
 
         static void DrawPanelLabels(Racer racer, float barWidth)
         {
+            const float PanelLabelY = 0.204f;
+            const float PanelLabelScale = 0.2625f;
+            const float PanelIntendedY = 0.006f;
+            const float PanelIntendedScale = 0.225f;
+            const float PanelRadiusY = 0.024f;
+            const float PanelRadiusScale = 0.195f;
             SpeedTerm followed = racer != null ? racer.ThrottleTerm : SpeedTerm.None;
             for (int i = 0; i < PanelLabels.Length; i++)
             {
