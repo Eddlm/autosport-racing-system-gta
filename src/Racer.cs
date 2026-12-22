@@ -140,10 +140,7 @@ namespace ARS
         const float DNFSlotOffsetMeters = 1f;
         const float DNFUnderTrackMeters = 5f;
 
-        const float KickMaxDriveBiasFront = 0.01f;
         const float KickPedalLevel = 1f;
-        const int KickArmSaturateMs = 1000;
-        const int KickWindowMs = 1250;
         const int KickCooldownMs = 1500;
         const float KickFoldSlideDegrees = 30f;
         const float KickGripMargin = 1.2f;
@@ -1647,7 +1644,6 @@ namespace ARS
             wall.Advance(TickScale);
         }
 
-        const float CountersteerBlendStart = 1f;
         const float CountersteerPedalCap = 0.5f;
         const float CountersteerMinSpeedMph = 10f;
 
@@ -5696,6 +5692,10 @@ namespace ARS
 
         void TryArmThrottleKick()
         {
+            const float KickMaxDriveBiasFront = 0.01f;
+            const float CountersteerBlendStart = 1f;
+            const int KickArmSaturateMs = 1000;
+            const int KickWindowMs = 1250;
             if (ControlledByPlayer || ARS.GetForwardSpeed(Car) <= 0f
                 || VehicleMemory.GetDriveBiasFront(Car) > KickMaxDriveBiasFront
                 || Game.GameTime < _kickCooldownUntil || !GearCanKick()
