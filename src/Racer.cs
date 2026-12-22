@@ -569,8 +569,6 @@ namespace ARS
 
         bool _isPassengerized = false;
         const float RivalSearchRangeMeters = 200f;
-        const float NitrousPowerMultiplier = 5f;
-        const float PlayerNitrousPowerMultiplier = 1f;
         const float NitrousLiftDeadbandMps = 0.25f;
         const int NitrousDurationMs = 3000;
         // The burn rule, the only road gate: a lattice mark inside this horizon that wants a slower speed than
@@ -4426,6 +4424,8 @@ namespace ARS
             float multiplier = _powerMultiplier;
             if (Game.GameTime < _nitrousActiveUntil)
             {
+                const float NitrousPowerMultiplier = 5f;
+                const float PlayerNitrousPowerMultiplier = 1f;
                 multiplier = ControlledByPlayer
                     ? PlayerNitrousPowerMultiplier
                     : NitrousPowerMultiplier * ARS.AiNitroPct * 0.01f;
