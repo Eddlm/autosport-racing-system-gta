@@ -129,8 +129,6 @@ namespace ARS
         int _stuckMoveSampleTime = 0;
         const int StuckReverseMs = 1000;
         const int RecoveryTriggerMs = 2000;
-        const float RecoveryExitMph = 4f;
-        const int RecoveryExitHoldMs = 500;
         const int StuckMoveSampleMs = 1000;
         const float StuckMoveMeters = 0.5f;
         const float KickPedalLevel = 1f;
@@ -5729,6 +5727,8 @@ namespace ARS
 
         bool RecoveryExitHolds()
         {
+            const float RecoveryExitMph = 4f;
+            const int RecoveryExitHoldMs = 500;
             bool onTrack = Math.Abs(Brain.CurrentPerception.CurrentLaneOffsetMetres) <= CurrentTrackPoint.TrackHalfWidth + VehicleData.SlidingWidthMetres * 0.5f;
             bool movingForward = ARS.MpsToMph(Vector3.Dot(Car.Velocity, Car.ForwardVector)) > RecoveryExitMph;
             if (!onTrack || !movingForward)
