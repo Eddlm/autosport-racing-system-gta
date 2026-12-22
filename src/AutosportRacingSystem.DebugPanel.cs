@@ -15,7 +15,6 @@ namespace ARS
         const float DebugPanelTop = 0f;
         const float DebugPanelBottom = 0.225f;
         const int PedalBars = 3;
-        const int PanelColumns = 6;
         const float PanelBarGap = 0.003f;
         // APEX/ROUT difference bars: target speed minus current speed, centred on the midline, saturating
         // at ±30 mph (13.4112 m/s) in both directions from that centre.
@@ -45,6 +44,7 @@ namespace ARS
         public static void DrawDebugPanel(Racer racer)
         {
             DrawScreenRect(DebugPanelLeft, DebugPanelTop, DebugPanelRight, DebugPanelBottom, Color.Black);
+            const int PanelColumns = 6;
             float barWidth = (DebugPanelRight - DebugPanelLeft - (PanelColumns - 1) * PanelBarGap) / PanelColumns;
             float speed = racer != null && CanWeUse(racer.Car) ? ARS.GetForwardSpeed(racer.Car) : 0f;
             DrawPanelBars(racer, barWidth, speed);

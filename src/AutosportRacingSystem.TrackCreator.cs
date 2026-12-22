@@ -18,7 +18,6 @@ namespace ARS
         Vector3 _previewAim = Vector3.Zero;
         int _previewRouteNodeCount = -1;
         int _previewWidth = 0;
-        const float PreviewRebuildDistance = 1f;
 
         void StartTrackCreator()
         {
@@ -170,6 +169,7 @@ namespace ARS
 
                         World.DrawMarker(MarkerType.DebugSphere, ray.HitCoords, Vector3.Zero, -Vector3.WorldDown, new Vector3(0.25f, 0.25f, 0.25f), Color.Blue);
 
+                        const float PreviewRebuildDistance = 1f;
                         bool aimMoved = _previewRouteNodeCount != RouteNodes.Count || Vector3.Distance(_previewAim, ray.HitCoords) > PreviewRebuildDistance;
                         if (aimMoved)
                         {

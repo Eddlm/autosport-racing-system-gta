@@ -32,17 +32,11 @@ namespace ARS
         bool _v2ParityIsPointToPoint;       // the pass's verdict on the draft, not the raced route's
 
         // Stage 2 knobs (drive-tuned constants; ini KeySpecs once values settle).
-        const float V2GrabRadius = 3f;        // metres, XY — click within this of an anchor grabs it
         const float V2MinSpanMeters = BiarcGenerator.MinSpanMetres;    // pitch floor — applies shorter than this refuse
-        const float V2DragCommitEpsilon = 0.01f; // metres — a grab released under this moves nothing
 
         // How far the creator draws: the spine and the apex overlay are culled to this radius —
         // nearby only, no whole-track view; curvature and apex visible.
         const float V2ViewRangeMeters = 300f;
-        // The spine is a sphere per node (~1 m apart), so it is culled closer: at 300 m it
-        // would be three hundred markers a frame for a line the markers already outline.
-        const float V2SpineRangeMeters = 150f;
-
         // Drag state: directions FROZEN during a drag, exactly the two flanking spans regenerate; the
         // apex table is rebuilt once the drag LANDS, never per frame.
         int _v2DragAnchor = -1;
@@ -53,7 +47,6 @@ namespace ARS
         // silently open a closed ring. The phantom anchor (a twin of anchor 0) keeps the lattice
         // invariant true with no special cases.
         bool _v2CircuitClosed = false;
-        const float V2ClosureRadius = 10f;   // metres, XY — aim within this of the start to offer closure
 
         void StartTrackCreatorV2()
         {
@@ -153,6 +146,7 @@ namespace ARS
             // closure zone: aim within one span of the start offers the closing arc — but
             // only once two real spans exist (>= 4 anchors), or the disc swallows the
             // second apply near the start line
+            const float V2ClosureRadius = 10f;   // metres, XY — aim within this of the start to offer closure
             float closeX = ray.HitCoords.X - _v2Anchors[0].X;
             float closeY = ray.HitCoords.Y - _v2Anchors[0].Y;
             bool closureZone = _v2Anchors.Count >= 4
@@ -241,6 +235,7 @@ namespace ARS
         // grab zone); -1 when the click is on open ground.
         int NearestV2Anchor(Vector3 hit)
         {
+            const float V2GrabRadius = 3f;        // metres, XY — click within this of an anchor grabs it
             int best = -1;
             float bestDist = V2GrabRadius;
             for (int k = 0; k < _v2Anchors.Count; k++)
@@ -390,6 +385,7 @@ namespace ARS
             _v2DragAnchor = -1;
             if (k < 0) return;
 
+            const float V2DragCommitEpsilon = 0.01f; // metres — a grab released under this moves nothing
             float moved = _v2Anchors[k].DistanceTo(_v2DragOriginalPos);
             if (moved < V2DragCommitEpsilon)
             {
@@ -860,6 +856,9 @@ namespace ARS
                 DrawLine(a + new Vector3(0, 0, 0.2f), b + new Vector3(0, 0, 0.2f), Color.White);
             }
 
+            // The spine is a sphere per node (~1 m apart), so it is culled closer: at 300 m it
+            // would be three hundred markers a frame for a line the markers already outline.
+            const float V2SpineRangeMeters = 150f;
             for (int i = 0; i < RouteNodes.Count; i += 2)   // every other node: pitch stays readable, half the markers
             {
                 Vector3 n = RouteNodes[i] + new Vector3(0, 0, 0.2f);
