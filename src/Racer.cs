@@ -1174,11 +1174,11 @@ namespace ARS
         const float MaxPursuitBearingDegrees = 90f;
 
         const float RouteSteerAngleCapMinMph = 20f;
-        const float RouteSteerAngleCapTightMph = 60f;
-        const float RouteSteerAngleCapWideDegrees = 45f;
-        const float RouteSteerAngleCapTightDegrees = 5f;
         static float RouteSteerAngleCapDegrees(float speedMph)
         {
+            const float RouteSteerAngleCapTightMph = 60f;
+            const float RouteSteerAngleCapWideDegrees = 45f;
+            const float RouteSteerAngleCapTightDegrees = 5f;
             return ARS.Remap(speedMph, RouteSteerAngleCapTightMph, RouteSteerAngleCapMinMph,
                 RouteSteerAngleCapTightDegrees, RouteSteerAngleCapWideDegrees, true);
         }
