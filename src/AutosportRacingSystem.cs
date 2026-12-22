@@ -2402,6 +2402,7 @@ namespace ARS
 
                 if (raceLive && DebugToggles[Options.ShowTrackAnalysis] && ARS.Corners.Count > 0)
                 {
+                    const float ApexMarkHeight = 1.6f;
                     for (int apexIndex = 0; apexIndex < ARS.Corners.Count; apexIndex++)
                     {
                         CornerPoint marked = ARS.Corners[apexIndex];
@@ -2443,6 +2444,9 @@ namespace ARS
 
                     if (DebugFocusRacer != null)
                     {
+                        const float LaneHeightCurrent = 0.100f;
+                        const float LaneHeightCarried = 0.125f;
+                        const float LaneHeightRequest = 0.150f;
                         Racer racer = DebugFocusRacer;
                         int currentNode = racer.CurrentTrackPoint.Node;
                         int count = ARS.TrackPoints.Count;
@@ -2451,6 +2455,8 @@ namespace ARS
                         float requestOffset = racer.LaneRequest;
                         Color laneColor = Racer.LaneMotionColor(racer.LaneRequestReason, 0f, 0);
 
+                        const int LaneBlinkPeriodMs = 400;
+                        const int LaneBlinkOnMs = 200;
                         if (Math.Abs(carriedOffset - nodeOffset) > Racer.LaneTaperNearMeters && Game.GameTime % LaneBlinkPeriodMs < LaneBlinkOnMs) laneColor = Color.White;
                         Color requestColor = Color.FromArgb(120, laneColor.R, laneColor.G, laneColor.B);
 
@@ -2507,6 +2513,7 @@ namespace ARS
                 if (DebugToggles[Options.ShowRivalry] && DebugFocusRacer != null && DebugFocusRacer.WallRoadWide > 0.01f)
                 {
                     Racer racer = DebugFocusRacer;
+                    const float LaneHeightWalls = 0.175f;
                     Vector3 lift = new Vector3(0, 0, LaneHeightWalls);
                     Vector3 carPos = racer.Car.Position + lift;
                     Vector3 trackDir = racer.CurrentTrackPoint.Direction;
@@ -3747,15 +3754,8 @@ namespace ARS
         {
             return _random.Next(min, max);
         }
-        const float ApexMarkHeight = 1.6f;
-        const int LaneBlinkPeriodMs = 400;
-        const int LaneBlinkOnMs = 200;
-        const float LaneHeightCurrent = 0.100f;
-        const float LaneHeightCarried = 0.125f;
-        const float LaneHeightRequest = 0.150f;
         const bool DrawLaneRequest = false;
         static readonly bool DrawTrackAnalysisExtras = false;
-        const float LaneHeightWalls = 0.175f;
 
         public static void DrawLine(Vector3 from, Vector3 to, Color color)
         {
