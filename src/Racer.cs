@@ -325,10 +325,10 @@ namespace ARS
         const float ProjectionMaxLift = 1f + 0.5f;
         const float OffTrackSpeedFloorMph = 0f;
         const float ProjectionMinSpeedMph = 20f;
-        const float ThrottleConfidenceRisePerSecond = 1f;
+        const float ThrottleConfidenceRisePerSecond = 0.5f;
         const float ThrottleConfidenceFallPerSecond = 2f;
         const float ThrottleConfidenceCeiling = 1f;
-        const float ThrottleConfidenceMinSlideDegrees = 0.1f;
+        const float ThrottleConfidenceMinSlideDegrees = 1f;
         const float ThrottleConfidenceMaxSlideShare = 2f;
         public const float FullThrottleSpeedErrorMps = 1f;
         public const float FullBrakeSpeedErrorMps = 4.5f;
@@ -1744,18 +1744,16 @@ namespace ARS
         float PeakSlipTargetAtThrottle()
         {
             float fwdSpeed = ARS.GetForwardSpeed(Car);
-            //More steer-in on low grip surfaces (assume offroad)
             float groundMultExtra = ARS.Clamp(1 - GroundGripMultiplier, 0, 1) * 1.5f;
 
-            //At low speed high target, down to 0.75. as trlat narrows too much, rise target again
             float targetPeakSlip =1f;
-            if (fwdSpeed < 25) targetPeakSlip = ARS.Remap(fwdSpeed, 25, 0f, 0.6f, 1f, true);
-            else targetPeakSlip=ARS.Remap(LateralPeakAtSpeed(fwdSpeed), LateralPeakAtSpeed(25),LateralPeakAtSpeed(50), 0.6f, 1f,true);
+            if (fwdSpeed < 25) targetPeakSlip = ARS.Remap(fwdSpeed, 25, 0f, 0.7f, 1f, true);
+            else targetPeakSlip=ARS.Remap(LateralPeakAtSpeed(fwdSpeed), LateralPeakAtSpeed(25),LateralPeakAtSpeed(50), 0.7f, 1f,true);
 
             float throttlePullDown = ARS.Remap(ThrottleSmooth, 1f, 0f, -0.1f, 0.0f);
 
             float total = ARS.Clamp(targetPeakSlip + throttlePullDown + (float)Math.Min(groundMultExtra, 0.5),0,1);
-            if (RacePosition == 1) UI.ShowSubtitle((total).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture), 500);
+            if (RacePosition == 1) UI.ShowSubtitle((total).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), 500);
             return total;
         }
 
@@ -2352,7 +2350,7 @@ namespace ARS
             bool confidenceOpen = projectionMeasured && hasSlideLoad && projectionInside;
 
             /* The field rises only while that whole question is true, and unwinds on every other tick. */
-            float step = (confidenceOpen ? ThrottleConfidenceRisePerSecond : -ThrottleConfidenceFallPerSecond) * TickScale;
+            float step = (confidenceOpen ? ThrottleConfidenceRisePerSecond : -ThrottleConfidenceFallPerSecond*2) * TickScale;
             _throttleConfidence = ARS.Clamp(_throttleConfidence + step, 0f, ThrottleConfidenceCeiling);
         }
 
