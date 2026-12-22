@@ -1606,8 +1606,6 @@ namespace ARS
         const float CountersteerPedalCap = 0.5f;
         const float CountersteerMinSpeedMph = 10f;
 
-        const float SlideBrakeCapStartShare = 0.5f;
-        const float SlideBrakeCapEndShare = 1.5f;
         const float SlideBrakeCap = 0.33f;
         const float SteerSlewRate = 360f;
 
@@ -2988,6 +2986,8 @@ namespace ARS
         float SlideBrakePedalCap()
         {
             if (!ARS.SlideBrakeCap || TRLateralAtSpeed <= 0.01f) return 1f;
+            const float SlideBrakeCapStartShare = 0.5f;
+            const float SlideBrakeCapEndShare = 1.5f;
             float t = ARS.Clamp((_slideShare - SlideBrakeCapStartShare) / (SlideBrakeCapEndShare - SlideBrakeCapStartShare), 0f, 1f);
             return 1f + (SlideBrakeCap - 1f) * t;
         }
