@@ -129,8 +129,6 @@ namespace ARS
         int _stuckMoveSampleTime = 0;
         const int StuckReverseMs = 1000;
         const int RecoveryTriggerMs = 2000;
-        const int StuckMoveSampleMs = 1000;
-        const float StuckMoveMeters = 0.5f;
         const float KickPedalLevel = 1f;
         const int KickCooldownMs = 1500;
         const float KickFoldSlideDegrees = 30f;
@@ -5601,8 +5599,10 @@ namespace ARS
 
             int now = Game.GameTime;
 
+            const int StuckMoveSampleMs = 1000;
             if (now - _stuckMoveSampleTime >= StuckMoveSampleMs)
             {
+                const float StuckMoveMeters = 0.5f;
                 bool couldNotMove = Car.Position.DistanceTo(_stuckMoveSamplePosition) < StuckMoveMeters;
                 bool escapeSpent = now - _stuckRecoveryStartTime >= StuckRecoveryTimeMs;
                 _stuckMoveSamplePosition = Car.Position;
