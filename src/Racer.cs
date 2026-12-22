@@ -1363,7 +1363,6 @@ namespace ARS
 
             return best;
         }
-        const float AvoidAngleGateDegrees = 20f;
         const float SameSectionMaxGapMeters = 30f;
         const float OvertakePrepSeconds = 1f;
         const float Buffer = 0.25f;
@@ -3539,11 +3538,12 @@ namespace ARS
         }
         const float FightWindowMinSeconds = 2f;
         const float FightWindowMaxSeconds = 6f;
-        const float DivebombReachSeconds = 0.75f;
-        const float DivebombFullThrottle = 0.99f;
 
         bool TryPlayDivebombCard()
         {
+            const float DivebombReachSeconds = 0.75f;
+            const float DivebombFullThrottle = 0.99f;
+            const float AvoidAngleGateDegrees = 20f;
             if (!CardCooled(ManeuverType.DiveBomb)) return false;
             if (Brain.Corner == null) return false;
             if (!CornerAsksForBraking()) return false;
