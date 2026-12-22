@@ -1560,6 +1560,7 @@ namespace ARS
             /* Region tightest: the region's first node is always a corner-signal node (radius under the ceiling), so the shared window's seed never binds here. */
             float tightestRadius = TightestSweepWindow(scanNodes[startPosition], 0, endPosition - startPosition, count);
 
+            const float ApexSameRadiusShare = 0.05f;
             int apexPosition = startPosition;
             float apexTolerance = tightestRadius * (1f + ApexSameRadiusShare);
             for (int position = startPosition; position <= endPosition; position++)
@@ -1662,6 +1663,9 @@ namespace ARS
                 return;
             }
 
+            const float AlignedCornerSeconds = 3f;
+            const float AlignedCornerDegrees = 15f;
+            const float SpanMergeRadiusGate = 50f;
             if (ARS.Corners.Count > 0)
             {
                 CornerPoint previous = ARS.Corners[ARS.Corners.Count - 1];
@@ -1722,12 +1726,8 @@ namespace ARS
         }
         const float SpanEntranceRadiusMultiple = 1.5f;
         const float SpanExitRadiusMultiple = 1.5f;
-        const float SpanMergeRadiusGate = 50f;
         const int SpanNodeLimit = 500;
         const int SpanMaxDistanceNodes = 40;
-        const float AlignedCornerSeconds = 3f;
-        const float AlignedCornerDegrees = 15f;
-        const float ApexSameRadiusShare = 0.05f;
         const float CornerWorthySpeedShare = 0.95f;
 
         static int ExitStep(int apexNode, float apexRadius, int maxStep, int count)
