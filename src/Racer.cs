@@ -1326,7 +1326,6 @@ namespace ARS
         internal static bool IsRaceFit(Vehicle car) =>
             car.EngineHealth >= EngineHealthHalf && car.BodyHealth >= Math.Max(car.MaxHealth, 1) * BodyHealthShare;
 
-        const float WallMaxTimeToBumperSeconds = 4f;
         const int WallRivalsPerSide = 3;
 
         bool RivalInWallBand(Rival r, out Vector3 forward, out float bufferedBumperGap, out float sideGap)
@@ -1374,6 +1373,7 @@ namespace ARS
             float closing = Vector3.Dot(Car.Velocity, forward) - Vector3.Dot(r.RivalRacer.Car.Velocity, forward);
             if (closing <= 0.01f) return float.PositiveInfinity;
             float t = bufferedBumperGap / closing;
+            const float WallMaxTimeToBumperSeconds = 4f;
             return t <= WallMaxTimeToBumperSeconds ? t : float.PositiveInfinity;
         }
 
@@ -1582,10 +1582,8 @@ namespace ARS
         }
 
         const float CountersteerPedalCap = 0.5f;
-        const float CountersteerMinSpeedMph = 10f;
 
         const float SlideBrakeCap = 0.33f;
-        const float SteerSlewRate = 360f;
 
         static readonly bool SlowCornerSlipAllowance = true;
         const bool SteerDampingEnabled = true;
@@ -1775,6 +1773,7 @@ namespace ARS
 
         bool IsFullCountersteer()
         {
+            const float CountersteerMinSpeedMph = 10f;
             if (KickWantsSlide()) return false;
             if (Vector3.Dot(Car.Velocity, Car.ForwardVector) < ARS.MphToMps(CountersteerMinSpeedMph)) return false;
             return _countersteerDemand01 >= 1f;
@@ -1860,7 +1859,6 @@ namespace ARS
             if (TeamRole == Team.Cop) Car.SirenActive = true;
 
         }
-        const float PedalSlewMaxPerTick = 0.5f;
         // The pedal smooth's cap on movement, 4 per second (Edd, frame-independent): big pedal moves climb
         // at 4/s instead of leaving at rate × gap; small trims keep the exponential's snap. Crossover is at
         // a gap of 4/5 = 0.8, so the cap governs only the top fifth of travel.
@@ -1880,6 +1878,7 @@ namespace ARS
             // smoothing lag already shaping the pedal, the rate and the lag stacked as two filters where
             // one suffices. The clamp is not a rate — it exists to survive a frame hitch, bounding the
             // pedal's jump to half scale however long a tick lasts.
+            const float PedalSlewMaxPerTick = 0.5f;
             float inputChange = PedalSlewMaxPerTick;
             float newThrottle = 0f;
             float newBrake = 0f;
@@ -2181,7 +2180,6 @@ namespace ARS
         }
 
         const float CoastRiseMpsPerSecond = 2f;
-        const float CoastRiseFallMpsPerSecond = 2f;
         const float CoastRiseMaxPerPassMps = 6f;
         const float CoastRiseMaxThrottle = 0.5f;
         const float CoastRiseMaxPedal = 0.1f;
@@ -2224,6 +2222,7 @@ namespace ARS
             bool coastRiseOpen = routeHasSpeed && movingForward && coasting && steering && projectionInside;
 
             /* The rise is the exception: every tick a gate is closed the field unwinds. */
+            const float CoastRiseFallMpsPerSecond = 2f;
             float step = (coastRiseOpen ? CoastRiseMpsPerSecond : -CoastRiseFallMpsPerSecond) * TickScale;
             _routeCoastRiseMps = ARS.Clamp(_routeCoastRiseMps + step, 0f, CoastRiseMaxPerPassMps);
         }
@@ -2583,6 +2582,7 @@ namespace ARS
 
             float error = Control.SteerDegrees - Control.LastAppliedSteerDegrees;
 
+            const float SteerSlewRate = 360f;
             float maxDeltaPerTick = SteerSlewRate * TickScale;
             float delta = ARS.Clamp(error, -maxDeltaPerTick, maxDeltaPerTick);
             Control.SteerDegrees = Control.LastAppliedSteerDegrees + delta;
