@@ -590,8 +590,6 @@ namespace ARS
 
         public const float ChillStandoffDistance = 20f;
 
-        const float DivebombReleaseGapMeters = 40f;
-        const float DivebombReleaseAngleDegrees = 25f;
         const float DefendLaterMarginSeconds = 1f;
         const float DefendCloseBehindMeters = 20f;
         const int CardMinDwellMs = 1000;
@@ -3237,6 +3235,8 @@ namespace ARS
                     divePartner = r;
                     break;
                 }
+                const float DivebombReleaseGapMeters = 40f;
+                const float DivebombReleaseAngleDegrees = 25f;
                 bool partnerLost = ActiveManeuver.Target == null || !ActiveManeuver.Target.Car.Exists() || divePartner == null || Math.Abs(divePartner.RouteGapAhead) > DivebombReleaseGapMeters || Math.Abs(divePartner.DirectionDiffDegrees) > DivebombReleaseAngleDegrees;
 
                 if ((partnerLost || HasPassedApex(_divebombApexNode)) && CardMayEnd)
