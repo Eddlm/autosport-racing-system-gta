@@ -577,7 +577,6 @@ namespace ARS
 
         public const float ChillStandoffDistance = 20f;
 
-        const float DefendLaterMarginSeconds = 1f;
         const float DefendCloseBehindMeters = 20f;
         const int CardMinDwellMs = 1000;
         const int CardCooldownMs = 1000;
@@ -3608,6 +3607,7 @@ namespace ARS
                 bool closeBehind = r.Distance < DefendCloseBehindMeters + combinedLength;
                 if (!closesSoon && !closeBehind) continue;
 
+                const float DefendLaterMarginSeconds = 1f;
                 float hisTimeToEntrance = r.RivalRacer.ForwardNodeDistance(entranceNode) / Math.Max(r.Speed, 1f);
                 if (hisTimeToEntrance > myTimeToEntrance + DefendLaterMarginSeconds) continue;
 
