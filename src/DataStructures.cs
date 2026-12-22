@@ -161,7 +161,6 @@ namespace ARS
         /* Live view of his published lane offset, refreshed on his own core tick — a pointer, never our copy */
         public float NodeOffset => RivalRacer == null ? 0f : RivalRacer.Brain.CurrentPerception.CurrentLaneOffsetMetres;
         public float CombinedWidth = 0f;
-        const float SlowRivalMps = 1f;
         public void Update(Racer me)
         {
             RelativePosition = RelativePos.Unreachable;
@@ -232,6 +231,7 @@ namespace ARS
             TimeToReachSeconds = ComputeTimeToReach(me);
 
             float mySpeedSquared = myVelocity.LengthSquared();
+            const float SlowRivalMps = 1f;
             if (mySpeedSquared < 0.01f || rivalVelocity.Length() < SlowRivalMps)
             {
                 DirectionDiffDegrees = 0f;

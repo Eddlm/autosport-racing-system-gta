@@ -4042,10 +4042,10 @@ namespace ARS
         static readonly Color SlipFloorColor = Color.Red;
         const float SlipSkidLevel = 2f;
         const float WheelSlipSphereSize = 0.35f;
-        const float ProjectionVerticalShare = 0.5f;
 
         Vector3 DampedVertical(Vector3 point, float baseZ)
         {
+            const float ProjectionVerticalShare = 0.5f;
             return new Vector3(point.X, point.Y, baseZ + (point.Z - baseZ) * ProjectionVerticalShare);
         }
 
@@ -4285,10 +4285,9 @@ namespace ARS
             t = ARS.Clamp(t, 0f, 1f);
             return Color.FromArgb((int)(from.A + (to.A - from.A) * t), (int)(from.R + (to.R - from.R) * t), (int)(from.G + (to.G - from.G) * t), (int)(from.B + (to.B - from.B) * t));
         }
-        const float LaneStillMps = 0.2f;
-
         public static Color LaneMotionColor(LaneReason reason, float rateMps, int cornerDir)
         {
+            const float LaneStillMps = 0.2f;
             if (reason == LaneReason.OwnLane) return Color.Gray;
             if (cornerDir == 0 || Math.Abs(rateMps) < LaneStillMps) return Color.DodgerBlue;
             return rateMps * cornerDir < 0f ? Color.Lime : Color.Yellow;
@@ -4698,14 +4697,12 @@ namespace ARS
             }
         }
 
-        const float RouteRadiusFarEndSeconds = 2f;
-        const float RouteRadiusSpanSeconds = 1f;
-
         // One lookahead window, slid forward with the car: the tightest radius between the car and the window's far
         // end wins — the lowest speed wins, because the law is monotone in radius — and the same span bakes the
         // steepest descent. No table, so no lattice phase and no hole: the window is wherever the car is.
         float RouteRadiusWindow(float endSeconds, ref int nearNode, ref int midNode, ref int farNode, out float downhill)
         {
+            const float RouteRadiusSpanSeconds = 1f;
             int count = ARS.TrackPoints.Count;
             float speed = Car.Velocity.Length();
             int span = Math.Min((int)(speed * RouteRadiusSpanSeconds), count - 1);
@@ -4765,6 +4762,7 @@ namespace ARS
             float downhill = 1f;
             if (ARS.RouteRadiusFar)
             {
+                const float RouteRadiusFarEndSeconds = 2f;
                 r = RouteRadiusWindow(RouteRadiusFarEndSeconds, ref LiveRouteRadiusNearNode, ref LiveRouteRadiusMidNode, ref LiveRouteRadiusFarNode, out downhill);
             }
             else
