@@ -295,6 +295,19 @@ def write_inventory(decls):
         return (f"| `{d['name']}` | {short(d['file'])}:{d['line']} | `{cell(d['init'])}` "
                 f"| {use}{meth} | {d['visibility'][:3]} |")
 
+    out = ROOT / "docs" / "working" / "CONSTANTS-SINGLE-REFERENCE-INVENTORY.md"
+    preserved_order = None
+    if out.exists():
+        existing = out.read_text(encoding="utf-8").splitlines()
+        try:
+            start = existing.index("## Proposed case order") + 1
+            end = next(i for i in range(start, len(existing)) if existing[i].startswith("## "))
+            body = existing[start:end]
+            if any(line.strip() for line in body) and not any("TODO-AGENT" in line for line in body):
+                preserved_order = body
+        except (ValueError, StopIteration):
+            pass
+
     lines = []
     lines.append("# Inventory — single-reference constants (move-to-method candidates)")
     lines.append("")
@@ -308,7 +321,10 @@ def write_inventory(decls):
     lines.append("")
     lines.append("## Proposed case order")
     lines.append("")
-    lines.append("TODO-AGENT")
+    if preserved_order:
+        lines.extend(preserved_order)
+    else:
+        lines.append("TODO-AGENT")
     lines.append("")
     lines.append(f"## Dead constants — zero references ({len(dead)})")
     lines.append("")

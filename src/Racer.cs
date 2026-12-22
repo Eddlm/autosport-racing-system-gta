@@ -329,7 +329,6 @@ namespace ARS
         const float ThrottleConfidenceFallPerSecond = 2f;
         const float ThrottleConfidenceCeiling = 1f;
         const float ThrottleConfidenceMinSlideDegrees = 1f;
-        const float ThrottleConfidenceMaxSlideShare = 2f;
         public const float FullThrottleSpeedErrorMps = 1f;
         public const float FullBrakeSpeedErrorMps = 4.5f;
 
@@ -1229,7 +1228,6 @@ namespace ARS
             return ARS.Remap(speedMph, RouteSteerAngleCapTightMph, RouteSteerAngleCapMinMph,
                 RouteSteerAngleCapTightDegrees, RouteSteerAngleCapWideDegrees, true);
         }
-        const float SmallAimBearingDegrees = 1f;
         const float LaneCrossingLateralSpeedMps = 1f;
         static readonly bool LaneCrossingScale = false;
 
@@ -1688,9 +1686,6 @@ namespace ARS
         const float SlidingFraction = 0.3f;
 
         const float CountersteerBlendStart = 1f;
-        const float CountersteerBlendMid = 2f;
-        const float CountersteerBlendFull = 4f;
-        const float CountersteerRecoilShare = 0.5f;
         const float CountersteerPedalCap = 0.5f;
         const float CountersteerMinSpeedMph = 10f;
 
@@ -1702,8 +1697,6 @@ namespace ARS
         const int AirborneSteerMinWheelsOff = 4;
         const float AirborneSteerShareOfSlide = 0.25f;
         static readonly bool SlowCornerSlipAllowance = true;
-        const float SlowCornerSlipFullMph = 15f;
-        const float SlowCornerSlipDoubleMph = 5f;
         const float DamperCrossingShare = 1f;
         const float DamperEffectScale = 1f;
         const bool SteerDampingEnabled = true;
@@ -1969,7 +1962,6 @@ namespace ARS
             if (TeamRole == Team.Cop) Car.SirenActive = true;
 
         }
-        const float ThrottleLogBelow = 0.9f;
         const float PedalSlewMaxPerTick = 0.5f;
         // The pedal smooth's cap on movement, 4 per second (Edd, frame-independent): big pedal moves climb
         // at 4/s instead of leaving at rate × gap; small trims keep the exponential's snap. Crossover is at
