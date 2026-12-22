@@ -641,10 +641,7 @@ namespace ARS
 
         public float Aggression = 50f;
         public float Pressure = 0f;
-        const float PressureRange = 100f;
         const float PressureProximityRange = 100f;
-        const float PressureRisePerSecond = 2f;
-        const float PressureFallPerSecond = 30f;
 
         public bool FromNearby;
 
@@ -5451,6 +5448,9 @@ namespace ARS
 
         void UpdatePressure()
         {
+            const float PressureRange = 100f;
+            const float PressureRisePerSecond = 2f;
+            const float PressureFallPerSecond = 30f;
             float closestDistance = float.MaxValue;
             if (BaseBehavior == RacerBaseBehavior.Race)
             {
