@@ -105,7 +105,6 @@ namespace ARS
         int _halfSecondDueMs = 0;
         int _oneSecondDueMs = 0;
         int _phaseOffsetMs = 0;
-        const int RivalRefreshMs = 250;
         int _rivalTick = 0;
         int _pressureTick = 0;
         int _apexUpdateTick = 0;
@@ -588,8 +587,6 @@ namespace ARS
         const float DefendCloseBehindMeters = 20f;
         const int CardMinDwellMs = 1000;
         const int CardCooldownMs = 1000;
-
-        const float RocketBoostMinimumCurveRadius = 600f;
 
         int RivalsWithinDistance(float distance)
         {
@@ -5345,6 +5342,7 @@ namespace ARS
 
             if (_rivalTick + _phaseOffsetMs < now)
             {
+                const int RivalRefreshMs = 250;
                 _rivalTick = now + RivalRefreshMs;
                 if (!ControlledByPlayer && BaseBehavior == RacerBaseBehavior.Race && ARS.Racers.Count >= 1) UpdateRivals();
             }
@@ -5380,6 +5378,7 @@ namespace ARS
                     }
                 }
 
+                const float RocketBoostMinimumCurveRadius = 600f;
                 if (BaseBehavior == RacerBaseBehavior.Race && Brain.CurrentPerception.HighSpeedCurveRadius > RocketBoostMinimumCurveRadius && Math.Abs(VehicleData.SlideAngle) < 0.5f && Math.Abs(Control.Throttle) > 0.9f) Function.Call((Hash)0x81E1552E35DC3839, Car, true);
 
                 if (Function.Call<bool>((Hash)0x3D34E80EED4AE3BE, Car) && AppliedBrake > 0.1f) Function.Call((Hash)0x81E1552E35DC3839, Car, false);
