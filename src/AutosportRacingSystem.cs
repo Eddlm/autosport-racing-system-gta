@@ -155,10 +155,10 @@ namespace ARS
         public static Dictionary<string, bool> ModelElectricCache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         public static Dictionary<string, string> ModelNameCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public static Dictionary<string, float> ModelPaceIndexCache = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
-        const float ElectricDrivePeak = 5f;
 
         public static float ComputePaceIndex(float topSpeedMph, float grip, float accelRaw, bool isElectric)
         {
+            const float ElectricDrivePeak = 5f;
             if (isElectric) accelRaw *= ElectricDrivePeak;
             float cornerSpeedMph = (float)(Math.Sqrt(grip * 9.8 * 50.0) * 2.23694);
             return topSpeedMph + cornerSpeedMph + accelRaw * 123.1f;
@@ -194,8 +194,6 @@ namespace ARS
         public static Racer PlayerRacer;
 
         public static NearbyCarsMode NearbyCars = NearbyCarsMode.Ignore;
-        const float NearbyCarsRadius = 30f;
-        const int NearbyPreviewRefreshMs = 1000;
         // Kept at 5 minutes until just before release so the firing path stays visible; shipped threshold is 3 weeks — restore to TimeSpan.FromDays(21) before release.
         static readonly TimeSpan StaleBuildReminderThreshold = TimeSpan.FromMinutes(5);
         static DateTime _builtUtc;
@@ -1635,7 +1633,6 @@ namespace ARS
             Log(LogImportance.Info, "Track instanced");
         }
 
-        const float CornerBlipScale = 0.7f;
         readonly List<Blip> _cornerBlips = new List<Blip>();
         string _cornerBlipTrackPath;
 
@@ -1648,6 +1645,7 @@ namespace ARS
             }
             if (_cornerBlipTrackPath == _selectedTrackPath && _cornerBlips.Count == ARS.Corners.Count) return;
             ClearCornerBlips();
+            const float CornerBlipScale = 0.7f;
             foreach (CornerPoint corner in ARS.Corners)
             {
                 int node = corner.Node;
@@ -2176,6 +2174,7 @@ namespace ARS
         {
             List<Vehicle> found = new List<Vehicle>();
             Vehicle mine = Game.Player.Character.CurrentVehicle;
+            const float NearbyCarsRadius = 30f;
             Vehicle[] around = World.GetNearbyVehicles(Game.Player.Character.Position, NearbyCarsRadius);
             foreach (Vehicle veh in around)
             {
@@ -2207,6 +2206,7 @@ namespace ARS
             }
 
             int now = Game.GameTime;
+            const int NearbyPreviewRefreshMs = 1000;
             if (now - _nearbyPreviewMs >= NearbyPreviewRefreshMs)
             {
                 _nearbyPreviewMs = now;
@@ -4116,7 +4116,6 @@ namespace ARS
             return mode;
         }
 
-        const int LogFlushMs = 1000;
         static readonly StringBuilder _logBuffer = new StringBuilder();
         static int _logFlushedAtMs;
 
@@ -4134,6 +4133,7 @@ namespace ARS
         {
             if (LogLevel > i) return;
             _logBuffer.Append('\n').Append('[').Append(DateTime.Now).Append("](").Append(i.ToString()).Append("): ").Append(text);
+            const int LogFlushMs = 1000;
             if (i >= LogImportance.Error || Environment.TickCount - _logFlushedAtMs >= LogFlushMs) FlushLog();
         }
 
