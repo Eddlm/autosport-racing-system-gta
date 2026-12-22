@@ -334,10 +334,6 @@ namespace ARS
         const float ProjectionMaxLift = 1f + 0.5f;
         const float OffTrackSpeedFloorMph = 0f;
         const float ProjectionMinSpeedMph = 20f;
-        const float ThrottleConfidenceRisePerSecond = 0.5f;
-        const float ThrottleConfidenceFallPerSecond = 2f;
-        const float ThrottleConfidenceCeiling = 1f;
-        const float ThrottleConfidenceMinSlideDegrees = 1f;
         public const float FullThrottleSpeedErrorMps = 1f;
         public const float FullBrakeSpeedErrorMps = 4.5f;
 
@@ -2300,6 +2296,10 @@ namespace ARS
 
         void AccumulateThrottleConfidence(float throttleAsk, float brakeAsk)
         {
+            const float ThrottleConfidenceRisePerSecond = 0.5f;
+            const float ThrottleConfidenceFallPerSecond = 2f;
+            const float ThrottleConfidenceCeiling = 1f;
+            const float ThrottleConfidenceMinSlideDegrees = 1f;
             bool projectionMeasured = ARS.MpsToMph(Car.Velocity.Length()) >= ProjectionMinSpeedMph;
             float slideAbs = Math.Abs(VehicleData.SlideAngle);
             bool hasSlideLoad = TRLateralAtSpeed > 0.01f && slideAbs > ThrottleConfidenceMinSlideDegrees;
