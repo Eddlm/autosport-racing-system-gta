@@ -136,10 +136,6 @@ namespace ARS
         const int RecoveryExitHoldMs = 500;
         const int StuckMoveSampleMs = 1000;
         const float StuckMoveMeters = 0.5f;
-        const int DNFSlotSpacingMeters = 5;
-        const float DNFSlotOffsetMeters = 1f;
-        const float DNFUnderTrackMeters = 5f;
-
         const float KickPedalLevel = 1f;
         const int KickCooldownMs = 1500;
         const float KickFoldSlideDegrees = 30f;
@@ -5496,6 +5492,9 @@ namespace ARS
 
         void ParkAtDNFSlot()
         {
+            const int DNFSlotSpacingMeters = 5;
+            const float DNFSlotOffsetMeters = 1f;
+            const float DNFUnderTrackMeters = 5f;
             int slot = ARS.ParkedDNFs++;
             int nodeCount = ARS.TrackPoints.Count;
             int node = ARS.IsPointToPoint ? Math.Min(slot * DNFSlotSpacingMeters, nodeCount - 1) : (slot * DNFSlotSpacingMeters) % nodeCount;
