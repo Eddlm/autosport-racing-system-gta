@@ -619,7 +619,6 @@ namespace ARS
         const int CardMinDwellMs = 1000;
         const int CardCooldownMs = 1000;
 
-        const float RivalHeightGateMeters = 2f;
         const float RocketBoostMinimumCurveRadius = 600f;
 
         int RivalsWithinDistance(float distance)
@@ -1395,16 +1394,17 @@ namespace ARS
         internal static bool IsRaceFit(Vehicle car) =>
             car.EngineHealth >= EngineHealthHalf && car.BodyHealth >= Math.Max(car.MaxHealth, 1) * BodyHealthShare;
 
-        const float WallSideMarginMeters = 5f;
         const float WallMaxTimeToBumperSeconds = 4f;
         const int WallRivalsPerSide = 3;
-        /* A/B: a rival behind us with any clear tail gap is out of the wall band; only a genuine body overlap remains */
-        const float WallBehindMarginMeters = 0f;
-        const float WallNoseBufferMeters = 0.9f; // ahead only: walls treat our nose as reaching this far
         const float WallSideDeadbandMetres = 0.25f;
 
         bool RivalInWallBand(Rival r, out Vector3 forward, out float bufferedBumperGap, out float sideGap)
         {
+            const float RivalHeightGateMeters = 2f;
+            /* A/B: a rival behind us with any clear tail gap is out of the wall band; only a genuine body overlap remains */
+            const float WallBehindMarginMeters = 0f;
+            const float WallSideMarginMeters = 5f;
+            const float WallNoseBufferMeters = 0.9f; // ahead only: walls treat our nose as reaching this far
             forward = Vector3.Zero;
             bufferedBumperGap = 0f;
             sideGap = 0f;
