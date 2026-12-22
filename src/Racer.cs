@@ -238,6 +238,18 @@ namespace ARS
         float AppliedTcsCap => SmoothedCapsApplied ? _tcsSmooth.Value : Control.MaxThrottleFromTCS;
         float AppliedStabilityCap => SmoothedCapsApplied ? _stabSmooth.Value : Control.MaxThrottleFromStability;
 
+        const float BrakeSmoothRate = 5f;
+        const float TcsSmoothRate = 6f;
+        const float StabSmoothRate = 6f;
+        // The UI follower's exponential rate per second: 95% after about half a second.
+        const float ThrottleSmoothRate = 5f;
+        // The route speed chases at half the gauges' rate: section switches take about a second, and the
+        // target chain's 2 s anticipation carries the lag.
+        const float RouteSmoothRate = 2f;
+        // The applied steering input chases its remapped target at this rate: the engine takes the
+        // smoothed -1..1 value, degrees untouched. No cap - the exponential closes a fraction of
+        // the gap per tick, so it approaches the target and never overshoots it.
+        const float SteerInputSmoothRate = 20f;
         readonly SmoothFloat _brkSmooth = new SmoothFloat(0f, BrakeSmoothRate, PedalSmoothCapPerSecond);
         readonly SmoothFloat _tcsSmooth = new SmoothFloat(1f, TcsSmoothRate);
         readonly SmoothFloat _stabSmooth = new SmoothFloat(1f, StabSmoothRate);
@@ -1967,18 +1979,6 @@ namespace ARS
         // at 4/s instead of leaving at rate × gap; small trims keep the exponential's snap. Crossover is at
         // a gap of 4/5 = 0.8, so the cap governs only the top fifth of travel.
         const float PedalSmoothCapPerSecond = 4f;
-        // The UI follower's exponential rate per second: 95% after about half a second.
-        const float ThrottleSmoothRate = 5f;
-        const float BrakeSmoothRate = 5f;
-        // The route speed chases at half the gauges' rate: section switches take about a second, and the
-        // target chain's 2 s anticipation carries the lag.
-        const float RouteSmoothRate = 2f;
-        const float TcsSmoothRate = 6f;
-        const float StabSmoothRate = 6f;
-        // The applied steering input chases its remapped target at this rate: the engine takes the
-        // smoothed -1..1 value, degrees untouched. No cap - the exponential closes a fraction of
-        // the gap per tick, so it approaches the target and never overshoots it.
-        const float SteerInputSmoothRate = 20f;
 
         Color ProjectionPathColour()
         {
