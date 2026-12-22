@@ -132,8 +132,6 @@ namespace ARS
         const int RecoveryTriggerMs = 2000;
         const float RecoveryTriggerMph = 2f;
         const float RecoveryPlanGapMph = 1f;
-        const float RecoveryDriveMph = 20f;
-        const float RecoveryCoastBandMph = 5f;
         const float RecoveryExitMph = 4f;
         const int RecoveryExitHoldMs = 500;
         const int StuckMoveSampleMs = 1000;
@@ -656,7 +654,6 @@ namespace ARS
         const int ChillCrowdCount = 5;
         const float ChillReleaseRadiusMeters = 50f;
         public const float ChillStandoffDistance = 20f;
-        const float ChillThrottleCap = 0.5f;
         const float ChillStandoffEscapeMargin = 2f;
         const float ChillMinSpeedMph = 30f;
 
@@ -667,10 +664,6 @@ namespace ARS
         const int CardMinDwellMs = 1000;
         const int CardCooldownMs = 1000;
 
-        const float RivalLiftMeters = 1f;
-        const float RivalLiftFloor = 0.05f;
-        const float RivalLiftTimeMinSeconds = 0f;
-        const float RivalLiftTimeMaxSeconds = 1f;
         const float RivalHeightGateMeters = 2f;
         const float RocketBoostMinimumCurveRadius = 600f;
 
@@ -3056,14 +3049,6 @@ namespace ARS
         }
         public const float YieldThrottleLevel = 0.5f;
 
-        const float OffTrackWideningThrottle = 0f;
-        const float OffTrackSafeSpeedMph = 20f;
-        const float OffTrackFullThrottleMph = 15f;
-        const float OffTrackRecoverThrottle = 0.25f;
-        const float StabilityFallPerWheelPerSecond = 0.2f;
-        const float StabilityRisePerSecond = 2f;
-
-        const float StabilityFloor = 0f;
         const float StabilityThrottleFloor = 0.66f;
         const float OverspeedArmMaxSlideDegrees = 2f;
         const float OverspeedArmMinSpeedMph = 30f;
@@ -3097,6 +3082,9 @@ namespace ARS
             Control.MaxThrottleFromTCS = _kickPlaying ? 1f : TcsCapLevel();
             _tcsSmooth.Target = Control.MaxThrottleFromTCS;
             _tcsSmooth.Advance(TickScale);
+            const float StabilityFallPerWheelPerSecond = 0.2f;
+            const float StabilityRisePerSecond = 2f;
+            const float StabilityFloor = 0f;
             int wheelsOffGround = ARS.WheelsOffGround(Car);
             if (TrackSpeed.StabilityCap && wheelsOffGround > 0)
                 Control.MaxThrottleFromStability -= StabilityFallPerWheelPerSecond * wheelsOffGround * TickScale;
@@ -3108,6 +3096,10 @@ namespace ARS
 
             Control.MaxThrottleFromOverspeed = Game.GameTime < _nitrousActiveUntil ? 1f : OverspeedThrottleLevel();
 
+            const float RivalLiftMeters = 1f;
+            const float RivalLiftFloor = 0.05f;
+            const float RivalLiftTimeMinSeconds = 0f;
+            const float RivalLiftTimeMaxSeconds = 1f;
             float rivalLevel = 1f;
             foreach (Rival r in Brain.Rivals)
             {
@@ -3128,9 +3120,14 @@ namespace ARS
             }
             Control.MaxThrottleFromRival = rivalLevel;
 
+            const float ChillThrottleCap = 0.5f;
             Control.MaxThrottleFromChillOut = ActiveManeuver.Type == ManeuverType.ChillOut ? ChillThrottleCap : 1f;
             Control.MaxThrottleFromYield = ActiveManeuver.Type == ManeuverType.Yield && ActiveManeuver.Target != null ? YieldThrottleLevel : 1f;
 
+            const float OffTrackWideningThrottle = 0f;
+            const float OffTrackSafeSpeedMph = 20f;
+            const float OffTrackFullThrottleMph = 15f;
+            const float OffTrackRecoverThrottle = 0.25f;
             float offTrackThrottle = 1f;
             if (TrackSpeed.OffTrackThrottle && SignedMetresBeyondTrackEdge() > 0f)
             {
@@ -3139,6 +3136,8 @@ namespace ARS
             }
             Control.MaxThrottleFromOffTrack = offTrackThrottle;
 
+            const float RecoveryDriveMph = 20f;
+            const float RecoveryCoastBandMph = 5f;
             float recoveryThrottle = 1f;
             if (_stuckPhase == StuckPhase.Drive) recoveryThrottle = ARS.Remap(ARS.MpsToMph(Car.Velocity.Length()), RecoveryDriveMph + RecoveryCoastBandMph, RecoveryDriveMph, 0f, 1f, true);
             Control.MaxThrottleFromRecovery = recoveryThrottle;
