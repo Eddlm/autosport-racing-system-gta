@@ -569,8 +569,6 @@ namespace ARS
         // a few marks, but the burn covers road at the boosted speed regardless — permission asks by metres
         // when seconds would shrink under misfortune.
         public const float SpeedPointHorizonMinMetres = 200f;
-        const float NitrousRivalInLaneMaxGapMeters = 20f;
-        const float NitrousRivalInLaneMaxSeconds = 4f;
         const string NitrousPtfxAsset = "veh_xs_vehicle_mods";
         const ulong CheatPowerIncreaseHash = 0xB59E4BD37AE292DB;
         const ulong MaxDriveGearHash = 0x24910C3D66BA770D;
@@ -3386,6 +3384,8 @@ namespace ARS
         /* Same-lane rival in the way: not yet bumper-clear and laterally overlapping our lane */
         bool RivalInLaneAhead(out float bumperGapMetres, out float timeToBumperSeconds, out float closingMps)
         {
+            const float NitrousRivalInLaneMaxGapMeters = 20f;
+            const float NitrousRivalInLaneMaxSeconds = 4f;
             bumperGapMetres = float.PositiveInfinity;
             timeToBumperSeconds = float.PositiveInfinity;
             closingMps = 0f;
