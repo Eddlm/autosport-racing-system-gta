@@ -323,8 +323,6 @@ namespace ARS
 
         int _divebombApexNode = -1;
         int _defendApexNode = -1;
-        const float ProjectionLiftPerSecond = 2f;
-        const float ProjectionMaxLift = 1f + 0.5f;
         const float OffTrackSpeedFloorMph = 0f;
         const float ProjectionMinSpeedMph = 20f;
         public const float FullThrottleSpeedErrorMps = 1f;
@@ -2022,6 +2020,8 @@ namespace ARS
             _projectionArmed = projectionMovingAhead;
             _projectionCutActive = _projectionArmed && _projectionOutsideMeters > 0f && ProjectionSteerGateOpen;
 
+            const float ProjectionLiftPerSecond = 2f;
+            const float ProjectionMaxLift = 1f + 0.5f;
             float projectionTargetLift = _projectionCutActive ? ProjectionMaxLift : 0f;
 
             float projectionStep = ProjectionLiftPerSecond * TickScale;
