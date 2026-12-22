@@ -3502,8 +3502,6 @@ namespace ARS
             return ARS.Remap(ARS.Clamp(Vector3.Angle(e.ForwardVector, e.Velocity.Normalized), 0f, 90f), 0f, 90f, e.Model.GetDimensions().X, e.Model.GetDimensions().Y);
         }
         const float DefaultWheelBase = 2.7f;
-        const float MinWheelBase = 1f;
-        const float MaxWheelBase = 6f;
 
         static public float GetWheelBase(Vehicle vehicle)
         {
@@ -3511,6 +3509,8 @@ namespace ARS
             Vector3 front, rear;
             if (!WheelAxleCentre(vehicle, "wheel_lf", "wheel_rf", out front)) return DefaultWheelBase;
             if (!WheelAxleCentre(vehicle, "wheel_lr", "wheel_rr", out rear)) return DefaultWheelBase;
+            const float MinWheelBase = 1f;
+            const float MaxWheelBase = 6f;
             float length = Math.Abs(Vector3.Dot(front - rear, vehicle.ForwardVector));
             if (float.IsNaN(length) || length < MinWheelBase || length > MaxWheelBase) return DefaultWheelBase;
             return length;
