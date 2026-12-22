@@ -10,8 +10,6 @@ namespace ARS
 {
     public static class UpdateChecker
     {
-        const string ReleasesApiUrl = "https://api.github.com/repos/Eddlm/autosport-racing-system-gta/releases/latest";
-        const string UserAgent = "ARS-UpdateChecker";
         const int RequestTimeoutMs = 5000;
 
         static string _latestTag;
@@ -29,6 +27,8 @@ namespace ARS
                 {
                     ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 
+                    const string ReleasesApiUrl = "https://api.github.com/repos/Eddlm/autosport-racing-system-gta/releases/latest";
+                    const string UserAgent = "ARS-UpdateChecker";
                     HttpWebRequest request = (HttpWebRequest)WebRequest.Create(ReleasesApiUrl);
                     request.UserAgent = UserAgent;
                     request.Timeout = RequestTimeoutMs;
