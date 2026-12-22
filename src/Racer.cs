@@ -366,10 +366,6 @@ namespace ARS
 
         float _chasingClampDeg = float.NaN;
 
-        const float SlipOpenDegPerSec = 72f;
-        const float SlipClosePerSecond = 15f;
-        const float SlipCloseMaxDegPerSec = 90f;
-
         SlipState _slip;
         const float FrontSlipNeutralSteerDeg = 0.5f;
         const float FrontSlipTheoryMinSpeedMps = 3f;
@@ -1673,8 +1669,6 @@ namespace ARS
         const float SlideBrakeCap = 0.33f;
         const float SteerSlewRate = 360f;
 
-        const int AirborneSteerMinWheelsOff = 4;
-        const float AirborneSteerShareOfSlide = 0.25f;
         static readonly bool SlowCornerSlipAllowance = true;
         const bool SteerDampingEnabled = true;
         const bool SteerDampingAimReference = true;
@@ -1796,6 +1790,11 @@ namespace ARS
             bool countersteering = Math.Sign(requestedSteer) != Math.Sign(VehicleData.YawRotationPerSecondDegrees);
             float speedCeiling = VehicleData.SteeringLock;
             _slip = MeasureFrontSlip(fwdSpeed);
+            const float SlipOpenDegPerSec = 72f;
+            const float SlipClosePerSecond = 15f;
+            const float SlipCloseMaxDegPerSec = 90f;
+            const int AirborneSteerMinWheelsOff = 4;
+            const float AirborneSteerShareOfSlide = 0.25f;
 
             if (_slip.Readable && _slip.FrontPct > 0.01f)
             {
