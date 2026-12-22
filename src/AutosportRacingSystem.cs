@@ -3761,9 +3761,6 @@ namespace ARS
         {
             Function.Call(Hash.DRAW_LINE, from.X, from.Y, from.Z, to.X, to.Y, to.Z, color.R, color.G, color.B, color.A);
         }
-        const float GLineMetresPerG = 1f;
-        const float GLineMaxGs = 4f;
-        const int GLineRestartMs = 200;
         readonly Vector3[] _playerAccelSamples = new Vector3[VehicleState.AccelWindow];
         int _playerAccelHead;
         int _playerAccelCount;
@@ -3772,6 +3769,9 @@ namespace ARS
 
         void UpdatePlayerGLine(Vehicle car)
         {
+            const float GLineMetresPerG = 1f;
+            const float GLineMaxGs = 4f;
+            const int GLineRestartMs = 200;
             Vector3 speed = Function.Call<Vector3>(Hash.GET_ENTITY_SPEED_VECTOR, car, false);
             int now = Game.GameTime;
             int elapsed = now - _playerAccelSampleTime;
