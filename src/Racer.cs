@@ -348,8 +348,6 @@ namespace ARS
 
         SlipState _slip;
         const float FrontSlipNeutralSteerDeg = 0.5f;
-        const float FrontSlipTheoryMinSpeedMps = 3f;
-        const float FrontSlipTheoryMinCommandDeg = 0.05f;
         float _steerGrantedCeiling = 0f;
         bool _steerSlipCapped;
 
@@ -1708,6 +1706,8 @@ namespace ARS
 
         SlipState MeasureSlipFromTheory(float fwdSpeed)
         {
+            const float FrontSlipTheoryMinSpeedMps = 3f;
+            const float FrontSlipTheoryMinCommandDeg = 0.05f;
             SlipState s = new SlipState();
             float gripGs = VehicleData.CurrentMechanicalGrip;
             float speed = Math.Abs(fwdSpeed);
