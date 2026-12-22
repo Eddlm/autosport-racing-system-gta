@@ -557,7 +557,7 @@ namespace ARS
             if (RouteNodes.Count == nodes.Count)
             {
                 // Integer centimetres, as the writer stores them: half a centimetre flips a bump
-                // across BumpMinLipDrop (measured on `Height`, 4 lips live vs 5 stored).
+                // across the loader's minimum lip drop (measured on `Height`, 4 lips live vs 5 stored).
                 for (int i = 0; i < nodes.Count; i++)
                     nodes[i] = new Vector3(nodes[i].X, nodes[i].Y,
                         (float)(int)Math.Round(RouteNodes[i].Z * 100f, MidpointRounding.AwayFromZero) / 100f);

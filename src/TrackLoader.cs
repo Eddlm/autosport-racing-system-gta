@@ -930,8 +930,6 @@ namespace ARS
         const float BumpMinRunMeters = 2f;
         const float BumpMaxRunMeters = 8f;
         const float BumpMinDepartureGrade = 0.03f;
-        const float BumpMinLipDrop = 0.02f;
-        const float BumpSeamMaxGrade = BumpMinDepartureGrade;
         const float BumpRiseGradeDrop = 0.01f;
         const float DensifyAboveMeters = 1.5f;
 
@@ -1176,6 +1174,7 @@ namespace ARS
             float seamGrade = 0f;
             if (!ARS.IsPointToPoint)
             {
+                const float BumpSeamMaxGrade = BumpMinDepartureGrade;
                 int across = NodeAhead(count - 1, 1f, count);
                 float seamRun = HorizontalDistance(ARS.TrackPoints[count - 1].Position, ARS.TrackPoints[across].Position);
                 seamGrade = seamRun > 0.01f ? Math.Abs(ARS.TrackPoints[across].Position.Z - ARS.TrackPoints[count - 1].Position.Z) / seamRun : 0f;
@@ -1192,6 +1191,7 @@ namespace ARS
                 if (grade < BumpMinDepartureGrade) continue;
 
                 int after = NodeAhead(node, BumpOnsetRungMeters, count);
+                const float BumpMinLipDrop = 0.02f;
                 float drop = grade - GradeAt(after, BumpDepartureRungMeters, count);
                 if (drop < BumpMinLipDrop) continue;
 
