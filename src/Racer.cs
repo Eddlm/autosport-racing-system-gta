@@ -429,16 +429,11 @@ namespace ARS
 
         const float ApexReachedMetres = 3f;
 
-        const float RouteSpeedLearnBrake = 0.5f;
         const float RouteSpeedLearnFullThrottle = 0.9f;
-        const float RouteSpeedLearnRateMph = 1f;
-        const float RouteSpeedLearnMinSlideShare = 0.2f;
         const float RouteSpeedLearnSteerMin = 0.05f;
         const float RouteSpeedLearnWidenMetres = 0.5f;
-        const float RouteSpeedLearnFallShareOfRate = 0.5f;
         const float RouteSpeedLearnLimitMph = 20f;
         static readonly bool RouteSpeedLearningEnabled = false; // parked while the trim is dialled: the offset then sits on its row
-        const float RouteSpeedLearnMinStabilityCap = 0.999f;
         int _cornerSpeedApexNode = -1;
         int _cornerSpeedLastSampleMs = -1;
         float _cornerSpeedMinOutsideClearanceMetres = float.MaxValue;
@@ -4135,6 +4130,11 @@ namespace ARS
 
         void UpdateRouteSpeedLearning()
         {
+            const float RouteSpeedLearnRateMph = 1f;
+            const float RouteSpeedLearnFallShareOfRate = 0.5f;
+            const float RouteSpeedLearnBrake = 0.5f;
+            const float RouteSpeedLearnMinSlideShare = 0.2f;
+            const float RouteSpeedLearnMinStabilityCap = 0.999f;
             float step = RouteSpeedLearnRateMph * TickScale;
 
             if (ARS.RouteOffsetMph != _routeOffsetSeedMph)
