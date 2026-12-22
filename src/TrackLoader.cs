@@ -615,13 +615,12 @@ namespace ARS
             return grip;
         }
 
-        const int ApexWindowNodes = 2;
-
         internal static bool ApexAllowsOutsideApproach(CornerPoint corner)
         {
             int count = ARS.TrackPoints.Count;
             if (corner == null || count == 0) return false;
 
+            const int ApexWindowNodes = 2;
             for (int step = -ApexWindowNodes; step <= ApexWindowNodes; step++)
             {
                 int node = ARS.IsPointToPoint ? corner.Node + step : Wrap(corner.Node + step, count);
@@ -630,8 +629,6 @@ namespace ARS
             }
             return true;
         }
-
-        const int SurfaceSampleNodes = 4;
 
         static void AssignSurfaceGrip()
         {
@@ -644,6 +641,7 @@ namespace ARS
             int rejected = 0;
             float grip = 1f;
             List<int> seen = new List<int>();
+            const int SurfaceSampleNodes = 4;
             for (int node = 0; node < count; node++)
             {
                 if (node % SurfaceSampleNodes == 0)
@@ -922,8 +920,6 @@ namespace ARS
         const float BumpMinRunMeters = 2f;
         const float BumpMaxRunMeters = 8f;
         const float BumpMinDepartureGrade = 0.03f;
-        const float BumpRiseGradeDrop = 0.01f;
-        const float DensifyAboveMeters = 1.5f;
 
         // ExpandRoute — ONE expansion entry (his ruling 2026-12-01: expand-then-hand-over).
         // Parse the anchors, run every span through the SAME generator the creator commits
@@ -1129,6 +1125,7 @@ namespace ARS
             List<Vector3> points = ARS.RouteNodes;
             List<Vector3> dense = new List<Vector3>(count + count / 20 + 8);
             List<float> widths = new List<float>(dense.Capacity);
+            const float DensifyAboveMeters = 1.5f;
             for (int node = 0; node < count; node++)
             {
                 float width = ARS.NodeHalfWidths.ContainsKey(node) ? ARS.NodeHalfWidths[node] : 5f;
@@ -1274,6 +1271,7 @@ namespace ARS
                 if (behind == node) break;
                 float behindGrade = GradeAt(behind, BumpOnsetRungMeters, count);
                 if (behindGrade <= 0f) break;
+                const float BumpRiseGradeDrop = 0.01f;
                 if (behindGrade > grade - BumpRiseGradeDrop)
                 {
                     flat++;
@@ -1522,6 +1520,7 @@ namespace ARS
 
         static bool IsWorthAnApex(CornerPoint previous, CornerPoint corner, int count)
         {
+            const float CornerWorthySpeedShare = 0.95f;
             if (corner.Speed < previous.Speed * CornerWorthySpeedShare) return true;
 
             int gap = ARS.IsPointToPoint ? corner.Node - previous.Node : Wrap(corner.Node - previous.Node, count);
@@ -1694,11 +1693,11 @@ namespace ARS
             return !float.IsNaN(angle) && !float.IsInfinity(angle) && Math.Abs(angle) <= degrees;
         }
         const int SpanConsecutiveNodes = 8;
-        const float SpanDoublingMultiple = 2f;
         const float MinCornerTurnDegrees = 10f;
 
         static int NodesToDoubleRadius(int apexNode, float apexRadius, int maxStep, int count)
         {
+            const float SpanDoublingMultiple = 2f;
             float threshold = apexRadius * SpanDoublingMultiple;
             for (int step = 1; step <= maxStep; step++)
             {
@@ -1709,6 +1708,7 @@ namespace ARS
 
         static int EntranceStep(int apexNode, float apexRadius, int maxStep, int count)
         {
+            const float SpanEntranceRadiusMultiple = 1.5f;
             float threshold = apexRadius * SpanEntranceRadiusMultiple;
             for (int step = 1; step <= maxStep; step++)
             {
@@ -1716,14 +1716,12 @@ namespace ARS
             }
             return maxStep;
         }
-        const float SpanEntranceRadiusMultiple = 1.5f;
-        const float SpanExitRadiusMultiple = 1.5f;
         const int SpanNodeLimit = 500;
         const int SpanMaxDistanceNodes = 40;
-        const float CornerWorthySpeedShare = 0.95f;
 
         static int ExitStep(int apexNode, float apexRadius, int maxStep, int count)
         {
+            const float SpanExitRadiusMultiple = 1.5f;
             float threshold = apexRadius * SpanExitRadiusMultiple;
             for (int step = 1; step <= maxStep; step++)
             {
