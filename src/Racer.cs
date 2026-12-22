@@ -599,11 +599,7 @@ namespace ARS
         const ulong FullyChargeNitrousHash = 0x1A2BCC8C636F9226;
         const ulong OverrideNitrousLevelHash = 0xC8E9B6B71B8E660D;
 
-        const float ChillRivalCrowdDistance = 40f;
-        const int ChillCrowdCount = 5;
-        const float ChillReleaseRadiusMeters = 50f;
         public const float ChillStandoffDistance = 20f;
-        const float ChillMinSpeedMph = 30f;
 
         const float DivebombReleaseGapMeters = 40f;
         const float DivebombReleaseAngleDegrees = 25f;
@@ -3311,6 +3307,10 @@ namespace ARS
 
         void ConsiderCrowdCard()
         {
+            const float ChillRivalCrowdDistance = 40f;
+            const int ChillCrowdCount = 5;
+            const float ChillReleaseRadiusMeters = 50f;
+            const float ChillMinSpeedMph = 30f;
             if (ControlledByPlayer || BaseBehavior != RacerBaseBehavior.Race || ARS.Racers.Count < 1) return;
 
             if (ActiveManeuver.Type == ManeuverType.ChillOut && CardMayEnd && RivalsWithinDistance(ChillReleaseRadiusMeters) < ChillCrowdCount - 1)
