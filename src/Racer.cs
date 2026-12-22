@@ -409,8 +409,6 @@ namespace ARS
 
         const float ApexReachedMetres = 3f;
 
-        const float RouteSpeedLearnFullThrottle = 0.9f;
-        const float RouteSpeedLearnSteerMin = 0.05f;
         const float RouteSpeedLearnWidenMetres = 0.5f;
         const float RouteSpeedLearnLimitMph = 20f;
         static readonly bool RouteSpeedLearningEnabled = false; // parked while the trim is dialled: the offset then sits on its row
@@ -4163,6 +4161,8 @@ namespace ARS
 
         bool IsWashingOut()
         {
+            const float RouteSpeedLearnFullThrottle = 0.9f;
+            const float RouteSpeedLearnSteerMin = 0.05f;
             if (Control.ThrottleDemand < RouteSpeedLearnFullThrottle) return false;
             float steer = Control.SteerInput;
             if (Math.Abs(steer) < RouteSpeedLearnSteerMin) return false;
