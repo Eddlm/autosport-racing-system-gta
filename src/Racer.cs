@@ -1236,8 +1236,6 @@ namespace ARS
 
         public const float LaneTaperNearMeters = 2.5f;
 
-        const float IdealLineBlendWidthFactor = 6f;
-        const float IdealLineBlendMinMeters = 20f;
         public const float IdealLineMaxRadiusMeters = 50f;
 
         internal static bool CornerIsLaned(CornerPoint corner) =>
@@ -3333,7 +3331,12 @@ namespace ARS
             return metres;
         }
 
-        float OutsideGateMeters(TrackPoint at) => Math.Max(2f * at.TrackHalfWidth * IdealLineBlendWidthFactor, IdealLineBlendMinMeters);
+        float OutsideGateMeters(TrackPoint at)
+        {
+            const float IdealLineBlendWidthFactor = 6f;
+            const float IdealLineBlendMinMeters = 20f;
+            return Math.Max(2f * at.TrackHalfWidth * IdealLineBlendWidthFactor, IdealLineBlendMinMeters);
+        }
 
         const float LaneTurnSignDeadband = 0.002f;
         int LaneTurnSignToAim(TrackPoint aim)
