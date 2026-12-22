@@ -315,8 +315,6 @@ namespace ARS
         public const float FullThrottleSpeedErrorMps = 1f;
         public const float FullBrakeSpeedErrorMps = 4.5f;
 
-        const float RouteSpeedBrakeCap = 0.33f;
-
         readonly List<InputTrailSample> _inputTrail = new List<InputTrailSample>();
         const float InputTrailChevronSize = 2f;
         float _inputTrailChevronDistance = 0f;
@@ -334,7 +332,6 @@ namespace ARS
         float _chasingClampDeg = float.NaN;
 
         SlipState _slip;
-        const float FrontSlipNeutralSteerDeg = 0.5f;
         float _steerGrantedCeiling = 0f;
         bool _steerSlipCapped;
 
@@ -387,10 +384,6 @@ namespace ARS
         const float CornerSpeedLearnMetreToOffset = 0.5f;
 
         const float CornerSpeedLearnVerdictMarginMetres = 1f;
-
-        const float CornerSpeedLearnReleaseMetres = 40f;
-
-        const float ApexReachedMetres = 3f;
 
         const float RouteSpeedLearnWidenMetres = 0.5f;
         const float RouteSpeedLearnLimitMph = 20f;
@@ -549,7 +542,6 @@ namespace ARS
         }
 
         bool _isPassengerized = false;
-        const float RivalSearchRangeMeters = 200f;
         const float NitrousLiftDeadbandMps = 0.25f;
         const int NitrousDurationMs = 3000;
         // The burn rule, the only road gate: a lattice mark inside this horizon that wants a slower speed than
@@ -1667,6 +1659,7 @@ namespace ARS
             float rawLeft = Math.Abs(slips[0]);
             float rawRight = Math.Abs(slips[1]);
 
+            const float FrontSlipNeutralSteerDeg = 0.5f;
             float rawOuter = Math.Abs(Control.SteerDegrees) < FrontSlipNeutralSteerDeg
                 ? 0.5f * (rawLeft + rawRight)
                 : Math.Min(rawLeft, rawRight);
@@ -2445,6 +2438,7 @@ namespace ARS
 
         CornerPoint NearestCornerAhead()
         {
+            const float ApexReachedMetres = 3f;
             CornerPoint best = null;
             float bestMetres = float.MaxValue;
             foreach (CornerPoint corner in ARS.Corners)
@@ -2514,6 +2508,7 @@ namespace ARS
         {
             if (_cornerSpeedLocked.Count == 0) return;
             List<int> released = null;
+            const float CornerSpeedLearnReleaseMetres = 40f;
             foreach (int node in _cornerSpeedLocked)
             {
                 if (SignedMetresToNode(node) >= -CornerSpeedLearnReleaseMetres) continue;
@@ -3162,6 +3157,7 @@ namespace ARS
 
         float ComposeBrakeCap(float baseBrake, bool countersteering)
         {
+            const float RouteSpeedBrakeCap = 0.33f;
             float routeCap = Brain.CurrentIntention.Term == SpeedTerm.Route ? RouteSpeedBrakeCap : 1f;
 
             Control.MaxBrake = Math.Min(Control.MaxBrakeFromABS, Control.MaxBrakeFromCountersteer);
@@ -5841,6 +5837,7 @@ namespace ARS
             Vector3 hoodPosition = myPosition + Car.ForwardVector;
             List<Racer> candidates = new List<Racer>();
             List<float> candidateDistances = new List<float>();
+            const float RivalSearchRangeMeters = 200f;
             foreach (Racer r in ARS.Racers)
             {
                 if (r.Car.Handle == Car.Handle) continue;
