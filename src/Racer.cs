@@ -158,7 +158,6 @@ namespace ARS
         int _kickSteerSign = 0;
         float _kickAskDegrees = 0f;
 
-        const float GsPreviewBlend = 0.5f;
         const float SteerPreviewSeconds = 0.5f;
         const float SteerLookaheadMinNodes = 8f;
         public const float SteerLookaheadMaxNodes = 90f;
@@ -966,11 +965,14 @@ namespace ARS
                         "apex passed · lap " + Lap + " · node " + CurrentTrackPoint.Node);
                 }
                 _laneHeldCorner = candidate;
+                // A corner adopted inside this much of its apex keeps no outside preparation: its run-in is
+                // already behind or under the car, so the line there is the lean alone, never an out-and-back.
+                const float LanePrepMinApexSeconds = 5f;
                 // One decision per corner, taken here and never re-taken: a corner born inside the
                 // prep's own horizon keeps no outside preparation for its whole life, and one born
                 // with room keeps it all the way to the apex.
                 _laneApproachRefused = candidate != null
-                    && SignedMetresToNode(candidate.Node) <= speedMps * ARS.LanePrepMinApexSeconds;
+                    && SignedMetresToNode(candidate.Node) <= speedMps * LanePrepMinApexSeconds;
                 if (_laneHeldCorner != null)
                     LogApexEvent("Lane", true, _laneHeldCorner.Node, null);
             }
@@ -1038,6 +1040,9 @@ namespace ARS
                 }
             }
 
+            const float LaneLeanMaxRadius = 800f;
+            const float LaneLeanMinRadius = 200f;
+            const float LaneLeanMaxDegrees = 20f;
             float leanDeg = ARS.Remap(aimRadius, LaneLeanMaxRadius, LaneLeanMinRadius, 0f, LaneLeanMaxDegrees, true);
             Vector3 toSteerRef = steerRefPoint.Position - Car.Position;
             toSteerRef.Z = 0f;
@@ -1087,6 +1092,7 @@ namespace ARS
             float walledLane = ApplyRivalWalls(laneRequest, roadHalfWidthMetres, steerRefOffset);
             if (walledLane != laneRequest) laneReason = LaneReason.WallClamp;
             laneRequest = walledLane;
+            const float LaneLockTestOffsetMeters = 0.1f;
             if (ARS.DebugToggles[Options.LockLaneCentre]) { laneRequest = LaneLockTestOffsetMeters; laneReason = LaneReason.DebugLock; }
             laneRequest = ARS.Clamp(laneRequest, -laneLimit, laneLimit);
 
@@ -1126,12 +1132,14 @@ namespace ARS
                     + " apex " + (lineCorner != null ? lineCorner.Node.ToString() + " in " + toApex.ToString("0") : "-")
                     + " gs " + VehicleData.GetLongitudinalGs(Car.ForwardVector).ToString("+0.00;-0.00"));
             }
+            const float LaneOverrideHoldMeters = 0.1f;
             _laneOverride = laneReason != LaneReason.OwnLane || Math.Abs(_steerAimLane - steerRefOffset) > LaneOverrideHoldMeters;
 
             Vector3 steerRight = Vector3.Cross(steerRefPoint.Direction, Vector3.WorldUp).Normalized;
             float offsetAtProjection = ARS.SignedLaneOffset(ProjectAhead(SteerPreviewSeconds), steerRefPoint.Position, steerRefPoint.Direction);
 
             float aimLane = _steerAimLane;
+            const float GsPreviewBlend = 0.5f;
             float aimPointOffset = aimLane - GsPreviewBlend * (offsetAtProjection - steerRefOffset);
             Vector3 aimPoint = steerRefPoint.Position + steerRight * aimPointOffset;
             _steerAimPoint = aimPoint;
@@ -1150,6 +1158,9 @@ namespace ARS
             _steerPursuitDeg = laneSteerDeg;
 
             const float steerKP = 1.0f;
+            const float SlidingFraction = 0.3f;
+            const float DamperEffectScale = 1f;
+            const float DamperCrossingShare = 1f;
 
             float fwdSpeed = ARS.GetForwardSpeed(Car);
 
@@ -1227,7 +1238,6 @@ namespace ARS
             }
         }
 
-        const float LaneLockTestOffsetMeters = 0.1f;
         const float PursuitGain = 2f;
         const float MaxPursuitBearingDegrees = 90f;
 
@@ -1308,18 +1318,12 @@ namespace ARS
         static readonly string[] LineVerdictNames = { "taken", "no apex", "apex passed", "radius 50 m or wider", "not fast enough", "beyond the window", "past the entrance", "aligned out", "inside the gate" };
         static readonly string[] LeanVerdictNames = { "lean in", "lean out", "lean off" };
 
-        const float LaneOverrideHoldMeters = 0.1f;
-
         public const float LaneTaperNearMeters = 2.5f;
 
         const float RequirementLookaheadSeconds = 3.95f;
         const float IdealLineBlendWidthFactor = 6f;
         const float IdealLineBlendMinMeters = 20f;
         public const float IdealLineMaxRadiusMeters = 50f;
-
-        const float LaneLeanMaxRadius = 800f;
-        const float LaneLeanMinRadius = 200f;
-        const float LaneLeanMaxDegrees = 20f;
 
         internal static bool CornerIsLaned(CornerPoint corner) =>
             corner != null && corner.DetectedRadius < IdealLineMaxRadiusMeters;
@@ -1695,7 +1699,6 @@ namespace ARS
             wall.CapPerSecond = WallMoveCapPerSecond;
             wall.Advance(TickScale);
         }
-        const float SlidingFraction = 0.3f;
 
         const float CountersteerBlendStart = 1f;
         const float CountersteerPedalCap = 0.5f;
@@ -1709,8 +1712,6 @@ namespace ARS
         const int AirborneSteerMinWheelsOff = 4;
         const float AirborneSteerShareOfSlide = 0.25f;
         static readonly bool SlowCornerSlipAllowance = true;
-        const float DamperCrossingShare = 1f;
-        const float DamperEffectScale = 1f;
         const bool SteerDampingEnabled = true;
         const bool SteerDampingAimReference = true;
         float SteerDampingFor()

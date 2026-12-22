@@ -237,9 +237,6 @@ namespace ARS
         public static int TcsTaperSpanPct = 200;
 
         public const float LanePrepSeconds = 4f;
-        // A corner adopted inside this much of its apex keeps no outside preparation: its run-in is
-        // already behind or under the car, so the line there is the lean alone, never an out-and-back.
-        public const float LanePrepMinApexSeconds = 5f;
         public const float LanePreviewSeconds = 1f;
         public const float LaneShapePreviewSeconds = 0.5f;
         public const float LaneShapeOutwardStepMetres = 1.5f;
