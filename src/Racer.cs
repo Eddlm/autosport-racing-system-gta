@@ -1149,9 +1149,6 @@ namespace ARS
             }
         }
 
-        const float PursuitGain = 2f;
-        const float MaxPursuitBearingDegrees = 90f;
-
         const float RouteSteerAngleCapMinMph = 20f;
         static float RouteSteerAngleCapDegrees(float speedMph)
         {
@@ -1178,6 +1175,8 @@ namespace ARS
 
         float PursuitSteerFromBearing(float bearing, float distance)
         {
+            const float PursuitGain = 2f;
+            const float MaxPursuitBearingDegrees = 90f;
             bearing = ARS.Clamp(bearing, -MaxPursuitBearingDegrees, MaxPursuitBearingDegrees);
             return ARS.RadToDeg((float)Math.Atan(PursuitGain * Math.Sin(ARS.DegToRad(bearing)) * VehicleData.WheelBaseMetres / distance));
         }
