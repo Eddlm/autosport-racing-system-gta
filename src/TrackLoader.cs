@@ -410,14 +410,6 @@ namespace ARS
         // at racing speeds; flatter than ~600 m the read goes soft, past the speed that would use it.
         const int CrestSampleNodes = 8;
 
-        const float SweepRadiusDegrees = 20f;
-        // 20 degrees of turn costs arc = r*0.349066. At the OPEN boundary (r = 999) that is
-        // 348.7 m of arc: V1's 350 cap fitted it by 1.3 nodes, but a V2 lattice runs
-        // 0.983-1.001 m pitch, the same sweeper can need 355 nodes — past the cap SweepEnd
-        // returns -1, SweptRadius reports 999/open and the AI would not slow for it.
-        // 400 leaves >=12% headroom at the shortest legal pitch (wider pitches just lengthen the scan).
-        const int SweepMaxNodes = 400;
-
         static void ComputePointGeometry(TrackPoint point, int nodeCount)
         {
             int windowNodes = GeometryWindowNodes;
@@ -1819,6 +1811,13 @@ namespace ARS
 
         static int SweepEnd(int node, int count, int direction)
         {
+            const float SweepRadiusDegrees = 20f;
+            // 20 degrees of turn costs arc = r*0.349066. At the OPEN boundary (r = 999) that is
+            // 348.7 m of arc: V1's 350 cap fitted it by 1.3 nodes, but a V2 lattice runs
+            // 0.983-1.001 m pitch, the same sweeper can need 355 nodes — past the cap SweepEnd
+            // returns -1, SweptRadius reports 999/open and the AI would not slow for it.
+            // 400 leaves >=12% headroom at the shortest legal pitch (wider pitches just lengthen the scan).
+            const int SweepMaxNodes = 400;
             float start = HeadingRadians(node, count);
             float window = SweepRadiusDegrees * (float)(Math.PI / 180.0);
             float sign = 0f;
