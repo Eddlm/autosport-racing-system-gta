@@ -1,6 +1,6 @@
 # VERIFY IN GAME — outstanding
 
-Build deployed: **2600** (`1bd2c73c25d29235`; 2599's was `b1e3841ad5143815`; 2461's was `2c47e54f94295c7b`; 2460's was `c05d4a52286635eb`, 2459's was `e4eec1eed4ad6309`, 2458's was 91209d65a02df1b4, 2457's d174b55fef8375f7, 2456's b8cd86c6cfae6609, 2455's 4b059b306d8d8746, 2454's d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
+Build deployed: **2602** (`4aeb491c8eed3882`; 2600's was `1bd2c73c25d29235`; 2599's was `b1e3841ad5143815`; 2461's was `2c47e54f94295c7b`; 2460's was `c05d4a52286635eb`, 2459's was `e4eec1eed4ad6309`, 2458's was 91209d65a02df1b4, 2457's d174b55fef8375f7, 2456's b8cd86c6cfae6609, 2455's 4b059b306d8d8746, 2454's d95d5769b80013e5, 2453's 9ed2632cbcb06083, 2452's f2c97c5e0b4b0608, 2451's d8a02d4b6c0ed0f0, 2450's was 17b93eef02a36015; 2445's dead-field deletion + 2447's Angle hardening — see BR — was 3a3f288d87d0719d at 2446 and 23a40f5777ab55a8 at 2448; 704ef9486d375862 at 2444, the corner apex radius as the speedpoint ±20-node window centred on the apex and clamped to the region, see BQ). What is ✅ is yours, verified in game; what is ⬜ is still **compile-only**. BB is driven and ruled (no fix, by his word) — see its section.
 Tick a line with `[x]` or tell me «verified N» and I update this file. Quotes in «…» are your own words,
 translated where you spoke Spanish.
 
@@ -111,6 +111,8 @@ The burn no longer starts into a car dead ahead: `CanPlayNitrous` refuses while 
 Known holes, accepted with the thresholds as ruled: closing is judged pre-burn, so an equal-speed rival just past 20 m can still be reached during the 3 s burn and no mid-burn abort exists; the 20 m clause is sign-blind, so chase and defence burns stay refused while a rival is in lane inside the bounds, until he pulls clear; rival membership is up to `RivalRefreshMs` (250) stale and the list holds 3 cars, so a fourth car dead ahead in a pack is invisible.
 
 Pass condition (drive owed): the «rival ahead in lane, gap … closing … mph» line appears when a rival sits in lane inside the bounds and no burn starts into him; a burn on a faster rival beyond the bounds still fires; the THR preview goes dark in the in-way window.
+
+✅ Verified in game on deployed 2602, which carries this gate: «Works nice» (Edd, 2026-12-22).
 
 ---
 
