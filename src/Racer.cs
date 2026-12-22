@@ -130,8 +130,6 @@ namespace ARS
         const int StuckReverseMs = 1000;
         const int RecoveryTriggerMs = 2000;
         const float KickPedalLevel = 1f;
-        const int KickCooldownMs = 1500;
-        const float KickFoldSlideDegrees = 30f;
         const float KickGripMargin = 1.2f;
         const float KickWheelLoadShare = 0.25f;
         bool _kickPlaying = false;
@@ -5677,6 +5675,8 @@ namespace ARS
             }
 
             int now = Game.GameTime;
+            const int KickCooldownMs = 1500;
+            const float KickFoldSlideDegrees = 30f;
             bool rotated = Math.Abs(VehicleData.SlideAngle) > KickFoldSlideDegrees;
             if (now < _kickWindowEnd && !rotated) return;
 
