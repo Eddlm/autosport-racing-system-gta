@@ -2969,8 +2969,6 @@ namespace ARS
             if (horizDist < 0.01f) return 0f;
             return Math.Abs((float)Math.Atan2(to.Z - from.Z, horizDist));
         }
-        const float OffTrackTargetShare = 0.5f;
-        const float TcsCapFloor = 0.2f;
         static readonly float TaperNormaliser = (float)(1.0 / Math.Tanh(1.0));
 
         static float TaperShare(float depth, float span)
@@ -3082,6 +3080,8 @@ namespace ARS
 
         float TcsCapLevel()
         {
+            const float OffTrackTargetShare = 0.5f;
+            const float TcsCapFloor = 0.2f;
             if (!ARS.TcsEnabled) return 1f;
             float wheelspin = ARS.MaxWheelSlip(Car);
 
