@@ -2962,8 +2962,6 @@ namespace ARS
         }
         public const float YieldThrottleLevel = 0.5f;
 
-        const float StabilityThrottleFloor = 0.66f;
-
         float SlideBrakePedalCap()
         {
             if (!ARS.SlideBrakeCap || TRLateralAtSpeed <= 0.01f) return 1f;
@@ -3078,7 +3076,6 @@ namespace ARS
         const float AbsLockRadPerSecond = 2f;
         const float AbsMinSpeedMph = 15f;
         const float AbsKneeSlip = 0.5f;
-        const float AbsLockSlip = 1f;
         const float AbsBrakeFloor = 0f;
         int _absLoggedAt = 0;
         bool _absWasLocked = false;
@@ -3110,6 +3107,7 @@ namespace ARS
             if (ARS.AnyWheelRotationBelow(Car, AbsLockRadPerSecond)) return AbsBrakeFloor;
             float slip = ARS.BrakeLockSlip(Car);
             if (slip <= AbsKneeSlip) return 1f;
+            const float AbsLockSlip = 1f;
             float overKnee = (slip - AbsKneeSlip) / Math.Max(AbsLockSlip - AbsKneeSlip, 0.01f);
             return Math.Max(AbsBrakeFloor, 1f - overKnee);
         }
@@ -3120,6 +3118,7 @@ namespace ARS
             bool kickRaises = _kickPlaying && baseThrottle < KickPedalLevel;
             if (kickRaises) baseThrottle = KickPedalLevel;
 
+            const float StabilityThrottleFloor = 0.66f;
             float stabilityCap = Math.Max(StabilityThrottleFloor, AppliedStabilityCap);
             float ceiling = Math.Min(AppliedTcsCap, stabilityCap);
             ceiling = Math.Min(ceiling, Control.MaxThrottleFromOverspeed);
@@ -3778,8 +3777,6 @@ namespace ARS
             else EndCard();
         }
 
-        const float ContactJumpGs = 3f;
-
         public int LastContactTime = -1;
         public int MsSinceContact() => LastContactTime < 0 ? int.MaxValue : Game.GameTime - LastContactTime;
 
@@ -3799,6 +3796,7 @@ namespace ARS
                 {
                     float jumpX = accel.X - _lastAccel.X;
                     float jumpY = accel.Y - _lastAccel.Y;
+                    const float ContactJumpGs = 3f;
                     if (Math.Sqrt(jumpX * jumpX + jumpY * jumpY) > ContactJumpGs * 9.8f) LastContactTime = now;
                 }
                 _lastAccel = accel;
@@ -4043,8 +4041,6 @@ namespace ARS
         static readonly Color SlipSkidColor = Color.Yellow;
         static readonly Color SlipFloorColor = Color.Red;
         const float SlipSkidLevel = 2f;
-        const float SlipFloorLevel = 2.5f;
-        const float WheelSlipSphereHeight = 1f;
         const float WheelSlipSphereSize = 0.35f;
         const float ProjectionVerticalShare = 0.5f;
 
@@ -4265,6 +4261,7 @@ namespace ARS
 
             float halfWidth = VehicleData.ModelDimensions.X * 0.5f;
             float halfBase = VehicleData.WheelBaseMetres * 0.5f;
+            const float WheelSlipSphereHeight = 1f;
             for (int i = 0; i < 4; i++)
             {
                 float lateral = i % 2 == 0 ? -halfWidth : halfWidth;
@@ -4279,6 +4276,7 @@ namespace ARS
             slip = Math.Abs(slip);
             if (slip <= 1f) return BlendColor(SlipRestColor, SlipPeakColor, slip);
             if (slip <= SlipSkidLevel) return BlendColor(SlipPeakColor, SlipSkidColor, slip - 1f);
+            const float SlipFloorLevel = 2.5f;
             return BlendColor(SlipSkidColor, SlipFloorColor, (slip - SlipSkidLevel) / (SlipFloorLevel - SlipSkidLevel));
         }
 
