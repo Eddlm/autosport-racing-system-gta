@@ -369,9 +369,7 @@ namespace ARS
         int _projectionLogAtMs = 0;
         const float BrakeFactorMin = 0.33f;
         /* Crest seed: a crest sitting just upstream of a corner's start thins braking there, so it is born cautious. */
-        const float CrestSeedLookbackMeters = 100f;
         const float CrestSeedBrakePenalty = 0.2f;
-        const float CrestSeedRadiusMaxMeters = 200f;
         // A factor rise means the car arrived under the commanded speed, so the corner's lead is longer than its
         // decel needs: the aim node steps toward the apex and the ramp ends later. One direction only - the factor
         // owns the other correction, so the two knobs cannot both lengthen the window.
@@ -523,6 +521,8 @@ namespace ARS
                 else
                 {
                     /* Crest seed: the corner is born cautious when a crest sits just upstream of its start. */
+                    const float CrestSeedLookbackMeters = 100f;
+                    const float CrestSeedRadiusMaxMeters = 200f;
                     bool crestBehindStart = TrackSpeed.CrestBrakeSeed && corner.StartNode >= 0;
                     int crestNode = -1;
                     float crestRadius = 0f;
