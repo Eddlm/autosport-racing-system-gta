@@ -569,12 +569,10 @@ namespace ARS
         // a few marks, but the burn covers road at the boosted speed regardless — permission asks by metres
         // when seconds would shrink under misfortune.
         public const float SpeedPointHorizonMinMetres = 200f;
-        const string NitrousPtfxAsset = "veh_xs_vehicle_mods";
         const ulong CheatPowerIncreaseHash = 0xB59E4BD37AE292DB;
         const ulong MaxDriveGearHash = 0x24910C3D66BA770D;
         const ulong CurrentDriveGearHash = 0x56185A25D45A0DCD;
 
-        const ulong FullyChargeNitrousHash = 0x1A2BCC8C636F9226;
         const ulong OverrideNitrousLevelHash = 0xC8E9B6B71B8E660D;
 
         public const float ChillStandoffDistance = 20f;
@@ -3685,6 +3683,8 @@ namespace ARS
 
         void StartNitrous()
         {
+            const string NitrousPtfxAsset = "veh_xs_vehicle_mods";
+            const ulong FullyChargeNitrousHash = 0x1A2BCC8C636F9226;
             Function.Call(Hash.REQUEST_NAMED_PTFX_ASSET, NitrousPtfxAsset);
             Function.Call((Hash)FullyChargeNitrousHash, Car);
             Function.Call((Hash)OverrideNitrousLevelHash, Car, true, 1.0f, 1.0f, 100.0f, false);
