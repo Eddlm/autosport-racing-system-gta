@@ -467,9 +467,6 @@ namespace ARS
                 + " m on the inside at the arc start (node " + arcStart + "), held speed -" + InsideEntryOffsetMph.ToString("0") + " mph until the apex");
         }
 
-        const int CornerVerdictMs = 2000;
-
-        const float CornerDeselectMps = 25f;
         // His law 2026-12-02: the braking envelope owns the last N seconds of road before the
         // apex, whatever the corner-mode latch decides. Worst-case braking from any speed down
         // to a standing apex is v/(2·decel) — 40 m/s at 8 m/s² is 2.5 s — so 3 s always covers
@@ -606,7 +603,6 @@ namespace ARS
         const int ChillCrowdCount = 5;
         const float ChillReleaseRadiusMeters = 50f;
         public const float ChillStandoffDistance = 20f;
-        const float ChillStandoffEscapeMargin = 2f;
         const float ChillMinSpeedMph = 30f;
 
         const float DivebombReleaseGapMeters = 40f;
@@ -2802,6 +2798,8 @@ namespace ARS
 
             if (_cornerMode)
             {
+                const int CornerVerdictMs = 2000;
+                const float CornerDeselectMps = 25f;
                 if (_cornerModeApexPassedAt < 0 && _cornerModeDistanceNodes >= _cornerModeApexTargetNodes)
                 {
                     _cornerModeApexPassedAt = Game.GameTime;
@@ -2943,6 +2941,7 @@ namespace ARS
                     .FirstOrDefault();
                 if (standoffRival != null && standoffRival.Distance < ChillStandoffDistance)
                 {
+                    const float ChillStandoffEscapeMargin = 2f;
                     float standoffMargin = ARS.Remap(standoffRival.Distance, 0f, ChillStandoffDistance, 0f, ChillStandoffEscapeMargin, true);
                     Brain.CurrentIntention.Speed = Math.Min(Brain.CurrentIntention.Speed, standoffRival.RivalRacer.Car.Velocity.Length() + standoffMargin);
                     Brain.CurrentIntention.Term = SpeedTerm.Standoff;
