@@ -13,8 +13,6 @@ namespace ARS
 
     public static class MenyooAppearance
     {
-        private const string MenyooSubPath = @"menyooStuff\Vehicle";
-
         private static List<string> _files;
         private static List<string> Files
         {
@@ -34,6 +32,7 @@ namespace ARS
             {
                 string root = GameRoot();
                 if (root == null) return new List<string>();
+                const string MenyooSubPath = @"menyooStuff\Vehicle";
                 string folder = Path.Combine(root, MenyooSubPath);
                 if (!Directory.Exists(folder)) return new List<string>();
                 return Directory.GetFiles(folder, "*.xml", SearchOption.AllDirectories).ToList();
@@ -211,15 +210,14 @@ namespace ARS
 
     static class FunctionWrapper
     {
-        const int NeonEnabledHash = unchecked((int)0x2AA720E4287BF269);
-        const int NeonColorHash = unchecked((int)0x8E0A58289A6BAAAB);
-
         public static void SetNeonEnabled(Vehicle car, bool left, bool right, bool front, bool back)
         {
+            const int NeonEnabledHash = unchecked((int)0x2AA720E4287BF269);
             Function.Call(unchecked((Hash)NeonEnabledHash), car, left, right, front, back);
         }
         public static void SetNeonColor(Vehicle car, int r, int g, int b)
         {
+            const int NeonColorHash = unchecked((int)0x8E0A58289A6BAAAB);
             Function.Call(unchecked((Hash)NeonColorHash), car, r, g, b);
         }
     }

@@ -36,8 +36,6 @@ namespace ARS
         public const float MinSpanMetres = 3.5f;
         const float ColinearEps = 1e-4f;          // ~0.0057 deg on |cross|
         const float MinChord = 0.01f;             // metres
-        const float LargeRadius = 1e3f;            // beyond: Taylor form (arc form loses to Taylor above ~1e3 in float)
-        const float MinRadius = 1f;               // validity floor; drivability is the caller's judgement
 
         // Node count law, ONE rounding site so every caller agrees:
         // round-half-up, so a midpoint length never splits its vote between call sites.
@@ -178,6 +176,7 @@ namespace ARS
             float sinHalf2 = (float)Math.Sin(Math.Abs(phi2) / 2.0);
             b.R1 = Math.Abs(phi1) < 1e-5f ? float.PositiveInfinity : s / (2f * sinHalf1);
             b.R2 = Math.Abs(phi2) < 1e-5f ? float.PositiveInfinity : s / (2f * sinHalf2);
+            const float MinRadius = 1f;               // validity floor; drivability is the caller's judgement
             if ((!float.IsInfinity(b.R1) && b.R1 < MinRadius) || (!float.IsInfinity(b.R2) && b.R2 < MinRadius))
             { b.Status = BiarcSpanStatus.RefusedNoJoint; b.RefuseReason = "radius floor (R1=" + b.R1.ToString("0.00") + " R2=" + b.R2.ToString("0.00") + ")"; return b; }
 
@@ -204,6 +203,7 @@ namespace ARS
 
         static Pt2 ArcPoint(Pt2 start, Pt2 startT, Pt2 centre, float r, float sweep, float s)
         {
+            const float LargeRadius = 1e3f;            // beyond: Taylor form (arc form loses to Taylor above ~1e3 in float)
             if (float.IsInfinity(r) || Math.Abs(sweep) < 1e-5f || r > LargeRadius)
             {
                 // Taylor form: P(s) = start + T*s + (k*s^2/2)*perpLeft(T), k = sign(sweep)/r
