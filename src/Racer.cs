@@ -5147,8 +5147,6 @@ namespace ARS
         const bool FlattenedRouteSpeedRiseEnabled = false;
         const float FlattenedRouteSpeedRiseGain = 1.03f;
         const float RouteSpeedCapRadiusM = 100f;
-        const float RouteSpeedRiseExponent = 0.125f;
-        const float RouteRadiusOpenM = 999f;
 
         // Debug display of the speedpoint lattice: the route-speed law exactly as the route term's first
         // stage, computed for this car's grip at a lattice node's radius.
@@ -5275,6 +5273,8 @@ namespace ARS
 
         float RouteIdealSpeedForRadius(float r)
         {
+            const float RouteSpeedRiseExponent = 0.125f;
+            const float RouteRadiusOpenM = 999f;
             float root = ApexSpeedWithDownforce(r);
             if (!FlattenedRouteSpeedRiseEnabled) return ARS.AdjustForTire(root);
             if (r >= RouteRadiusOpenM || r <= RouteSpeedCapRadiusM) return root * FlattenedRouteSpeedRiseGain;
