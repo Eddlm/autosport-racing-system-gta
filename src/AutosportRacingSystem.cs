@@ -3397,14 +3397,14 @@ namespace ARS
             if (float.IsNaN(multiplier) || float.IsInfinity(multiplier)) return 1f;
             return Clamp(multiplier, 0f, 1f);
         }
-        const float HillGripKPerDegree = 0.693147f / 15f;
-        const float HillGripMin = 0.5f;
         public static float HillGripFactorFromPitchAngle(float pitchDegrees)
         {
             // The hill grip loss is a ratio: traction and the along-slope pull both scale with whatever g
             // the car feels, so the pitch alone decides — the offroad flag's bigger g cancels and the
             // per-racer argument is gone (the gravity ratio here was double-counting the flag, 2.4-4.9
             // points at 3-8 degrees on top of the grip the flag already gives).
+            const float HillGripKPerDegree = 0.693147f / 15f;
+            const float HillGripMin = 0.5f;
             float effectiveDeg = Math.Abs(pitchDegrees);
             float factor = (float)Math.Exp(-HillGripKPerDegree * effectiveDeg);
             if (float.IsNaN(factor) || float.IsInfinity(factor)) return 1f;
