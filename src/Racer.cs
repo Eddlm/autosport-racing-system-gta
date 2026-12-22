@@ -343,11 +343,7 @@ namespace ARS
         const float InputTrailSampleSpacing = 0.5f;
         const int InputTrailMaxSamples = 80;
         const float InputTrailChevronSpacing = 1f;
-        const float InputTrailChevronGroundClearance = 1f;
-        const float InputTrailChevronHeightGain = 0.5f;
         const float InputTrailChevronSize = 2f;
-        const float InputTrailChevronPitch = 45f;
-        const int InputTrailFadeCount = 5;
         float _inputTrailChevronDistance = 0f;
 
         float _damperTermDeg = 0f;
@@ -4041,6 +4037,10 @@ namespace ARS
 
         void DrawInputTrail()
         {
+            const float InputTrailChevronGroundClearance = 1f;
+            const float InputTrailChevronHeightGain = 0.5f;
+            const float InputTrailChevronPitch = 45f;
+            const int InputTrailFadeCount = 5;
             int sites = 0;
             for (int i = 1; i < _inputTrail.Count; i++) if (_inputTrail[i].Chevron) sites++;
             if (sites == 0) return;
