@@ -1381,9 +1381,7 @@ namespace ARS
         const float AvoidAngleGateDegrees = 20f;
         const float SameSectionMaxGapMeters = 30f;
         const float OvertakePrepSeconds = 1f;
-        const float WallSlotWidth = 1f;
         const float Buffer = 0.25f;
-        const float WallEdgeMarginMetres = 0.25f; // virtual wall limit keeps our flank this far inside the track edge
         const float WallCentreMarginMetres = 0.2f;
         internal const float EngineHealthHalf = 500f;
         internal const float BodyHealthShare = 0.5f;
@@ -1393,7 +1391,6 @@ namespace ARS
 
         const float WallMaxTimeToBumperSeconds = 4f;
         const int WallRivalsPerSide = 3;
-        const float WallSideDeadbandMetres = 0.25f;
 
         bool RivalInWallBand(Rival r, out Vector3 forward, out float bufferedBumperGap, out float sideGap)
         {
@@ -1474,6 +1471,7 @@ namespace ARS
         float ApplyRivalWalls(float requestedLane, float trackWidth, float ownLane)
         {
 
+            const float WallEdgeMarginMetres = 0.25f; // virtual wall limit keeps our flank this far inside the track edge
             float carHalfWidth = VehicleData.SlidingWidthMetres * 0.5f;
             float wallLimit = Math.Max(trackWidth - carHalfWidth - WallEdgeMarginMetres, 0f);
 
@@ -1512,6 +1510,7 @@ namespace ARS
                 float rightBlocker = r.NodeOffset + rivalWidth;
                 bool requestedLaneInsideRival = requestedLane > leftBlocker && requestedLane < rightBlocker;
                 /* An overlapping or tailgating rival pins the wall on the side the car is on — unless the lanes are level within the deadband, where jitter would flip the side every tick; there the ask decides */
+                const float WallSideDeadbandMetres = 0.25f;
                 bool lanesLevel = Math.Abs(ownLane - r.NodeOffset) <= WallSideDeadbandMetres;
                 bool wantLeft = (bufferedBumperGap <= 0f || requestedLaneInsideRival) && !lanesLevel
                     ? ownLane <= r.NodeOffset
@@ -1601,6 +1600,7 @@ namespace ARS
                replaced by the collapsed midpoint */
             if (targetLeftWall > targetRightWall)
             {
+                const float WallSlotWidth = 1f;
                 float corridorHalfWidth = Math.Min(Math.Max(WallSlotWidth * 0.5f, carHalfWidth + WallCentreMarginMetres), wallLimit);
                 float corridorCentre = ARS.Clamp((targetLeftWall + targetRightWall) * 0.5f, -wallLimit + corridorHalfWidth, wallLimit - corridorHalfWidth);
                 targetLeftWall = corridorCentre - corridorHalfWidth;
