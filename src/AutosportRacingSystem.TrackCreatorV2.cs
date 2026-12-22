@@ -790,13 +790,13 @@ namespace ARS
             }
         }
 
-        // Culled closer than the spine: two lines per node is a close-up read.
-        const float V2WidthRangeMeters = 120f;
-        const int V2WidthBarStride = 10;
         static readonly Color V2WidthColor = Color.FromArgb(170, 80, 170, 255);
 
         void DrawV2WidthRibbon()
         {
+            // Culled closer than the spine: two lines per node is a close-up read.
+            const float V2WidthRangeMeters = 120f;
+            const int V2WidthBarStride = 10;
             int count = RouteNodes.Count;
             if (count < 2) return;
 
